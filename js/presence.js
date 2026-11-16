@@ -1,7 +1,6 @@
 // Presence: friends write a lastSeen heartbeat while the app is open, and the leaderboard
 // shows who's online (a heartbeat in the last 2 minutes) or when they were last seen.
 
-const PRESENCE_COLLECTION_ID = 'presence';
 const PRESENCE_HEARTBEAT_MS = 60 * 1000;
 const PRESENCE_ONLINE_MS = 2 * 60 * 1000;
 const PRESENCE_REPAINT_MS = 30 * 1000;
@@ -14,7 +13,7 @@ let presenceUnsubscribe = null;
 let presenceEventsBound = false;
 
 function canUsePresence() {
-  return Boolean(appwriteState.enabled && appwriteState.user?.labels?.includes('friends') && appwriteDatabases);
+  return Boolean(cloudState.enabled && cloudState.user?.isFriend && backend.available);
 }
 
 function startPresence() {
@@ -60,49 +59,23 @@ function bindPresenceEvents() {
 
 async function sendPresenceHeartbeat() {
   if (!presenceRunning || !canUsePresence()) return;
-  const userId = appwriteState.user.$id;
+  const userId = cloudState.user.id;
   const doc = {
-    userName: appwriteState.user.name || 'Anonymous',
+    userName: cloudState.user.name || 'Anonymous',
     lastSeen: new Date().toISOString(),
   };
   try {
-    await appwriteDatabases.updateDocument(APPWRITE_DATABASE_ID, PRESENCE_COLLECTION_ID, userId, doc);
+    await backend.presence.beat(userId, doc);
   } catch (error) {
-    if (error?.code !== 404) {
-      console.error('Presence heartbeat failed:', error);
-      return;
-    }
-    // Friends can read every presence doc, but only the owner can change theirs.
-    const { Permission, Role } = Appwrite;
-    try {
-      await appwriteDatabases.createDocument(
-        APPWRITE_DATABASE_ID,
-        PRESENCE_COLLECTION_ID,
-        userId,
-        { userId, ...doc },
-        [Permission.update(Role.user(userId)), Permission.delete(Role.user(userId))]
-      );
-    } catch (createError) {
-      console.error('Presence heartbeat failed:', createError);
-    }
+    console.error('Presence heartbeat failed:', error);
   }
 }
 
 async function fetchPresence() {
   if (!canUsePresence()) return;
-  const { Query } = Appwrite;
   const next = {};
-  let cursor = null;
   try {
-    while (true) {
-      const queries = [Query.limit(100)];
-      if (cursor) queries.push(Query.cursorAfter(cursor));
-      const res = await appwriteDatabases.listDocuments(APPWRITE_DATABASE_ID, PRESENCE_COLLECTION_ID, queries);
-      const page = res.documents || [];
-      page.forEach((doc) => recordPresence(next, doc));
-      if (page.length < 100) break;
-      cursor = page[page.length - 1].$id;
-    }
+    (await backend.presence.listAll()).forEach((doc) => recordPresence(next, doc));
   } catch (err) {
     console.error('Presence fetch error:', err);
     return;
@@ -118,20 +91,16 @@ function recordPresence(target, doc) {
 }
 
 function startPresenceLive() {
-  if (presenceUnsubscribe || typeof appwriteClient?.subscribe !== 'function') return;
+  if (presenceUnsubscribe) return;
   try {
-    presenceUnsubscribe = appwriteClient.subscribe(
-      `databases.${APPWRITE_DATABASE_ID}.collections.${PRESENCE_COLLECTION_ID}.documents`,
-      (event) => {
-        const doc = event?.payload;
-        if (event?.events?.some((e) => e.endsWith('.delete'))) {
-          delete presenceByUser[doc?.userId];
-        } else {
-          recordPresence(presenceByUser, doc);
-        }
-        paintPresence();
+    presenceUnsubscribe = backend.presence.subscribe(({ deleted, doc }) => {
+      if (deleted) {
+        delete presenceByUser[doc?.userId];
+      } else {
+        recordPresence(presenceByUser, doc);
       }
-    );
+      paintPresence();
+    });
   } catch (err) {
     console.error('Presence live updates unavailable:', err);
   }
@@ -140,7 +109,7 @@ function startPresenceLive() {
 // { online, label } for a user, or null when they've never sent a heartbeat.
 function presenceFor(userId, now = Date.now()) {
   // You're online the moment you're looking, even before your first heartbeat lands.
-  if (userId === appwriteState.user?.$id && presenceRunning && document.visibilityState === 'visible') {
+  if (userId === cloudState.user?.id && presenceRunning && document.visibilityState === 'visible') {
     return { online: true, label: 'Online' };
   }
   const lastSeen = presenceByUser[userId];

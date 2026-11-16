@@ -374,11 +374,9 @@ function parseScheduleImportInput() {
   }
 }
 
-// ---- Schedules stored in Appwrite ----
-// Collection `schedules` in the main database, readable only by the `friends` label (set in
-// Appwrite, not here: the permission is what keeps everyone else out). Each document has a
-// title, a description and `data`, the schedule JSON as a string.
-const SCHEDULES_COLLECTION_ID = 'schedules';
+// ---- Schedules stored on the server ----
+// Readable only by friends (enforced server-side, not here). Each document has a title, a
+// description and `data`, the schedule JSON as a string.
 
 let scheduleSources = null;
 
@@ -387,7 +385,7 @@ let selectedScheduleFile = null;
  // id of the picked schedule document
 
 function isScheduleFriend() {
-  return Boolean(appwriteState.enabled && appwriteState.user?.labels?.includes('friends') && appwriteDatabases);
+  return Boolean(cloudState.enabled && cloudState.user?.isFriend && backend.available);
 }
 
 async function loadScheduleSources() {
@@ -395,13 +393,9 @@ async function loadScheduleSources() {
   if (list) list.innerHTML = '<div class="import-summary">Loading schedules…</div>';
   try {
     if (!isScheduleFriend()) throw new Error('not signed in as a friend');
-    const { Query } = Appwrite;
-    const res = await appwriteDatabases.listDocuments(APPWRITE_DATABASE_ID, SCHEDULES_COLLECTION_ID, [
-      Query.orderDesc('$createdAt'),
-      Query.limit(50),
-    ]);
-    scheduleSources = res.documents.map((doc) => ({
-      file: doc.$id,
+    const docs = await backend.schedules.list(50);
+    scheduleSources = docs.map((doc) => ({
+      file: doc.id,
       title: doc.title,
       description: doc.description,
       data: doc.data,
@@ -509,14 +503,10 @@ async function autoUpdateImportedSchedules() {
   if (!hasImported) return;
   importedScheduleUpdateDone = true;
   try {
-    const { Query } = Appwrite;
-    const res = await appwriteDatabases.listDocuments(APPWRITE_DATABASE_ID, SCHEDULES_COLLECTION_ID, [
-      Query.orderDesc('$createdAt'),
-      Query.limit(50),
-    ]);
+    const docs = await backend.schedules.list(50);
     const handled = new Set();
     let changed = false;
-    res.documents.forEach((doc) => {
+    docs.forEach((doc) => {
       let data;
       try {
         data = JSON.parse(doc.data);

@@ -1,6 +1,6 @@
-// Appwrite auth, profile menu and cloud sync.
+// Sign-in, profile menu and cloud sync (server calls go through js/backend.js).
 
-const appwriteState = {
+const cloudState = {
   enabled: false,
   ready: false,
   user: null,
@@ -11,12 +11,6 @@ const appwriteState = {
   error: null,
   cloudReady: false,
 };
-
-let appwriteClient = null;
-
-let appwriteAccount = null;
-
-let appwriteDatabases = null;
 
 let syncTimer = null;
 
@@ -32,58 +26,52 @@ function loadLastSync() {
   return Number.isFinite(value) ? value : 0;
 }
 
-function initAppwrite() {
-  if (!window.Appwrite) {
+function initCloud() {
+  if (!backend.init()) {
     updateAuthUI();
     return;
   }
-  const { Client, Account, Databases } = Appwrite;
-  appwriteClient = new Client()
-    .setEndpoint(APPWRITE_ENDPOINT)
-    .setProject(APPWRITE_PROJECT_ID);
-  appwriteAccount = new Account(appwriteClient);
-  appwriteDatabases = new Databases(appwriteClient);
-  appwriteState.enabled = true;
-  appwriteState.lastSyncedAt = loadLastSync();
+  cloudState.enabled = true;
+  cloudState.lastSyncedAt = loadLastSync();
   updateAuthUI();
-  checkAppwriteSession();
+  checkCloudSession();
 }
 
-async function checkAppwriteSession() {
-  if (!appwriteAccount) return;
+async function checkCloudSession() {
+  if (!backend.available) return;
   try {
-    const user = await appwriteAccount.get();
-    appwriteState.user = user;
-    appwriteState.ready = true;
+    const user = await backend.auth.currentUser();
+    cloudState.user = user;
+    cloudState.ready = true;
     updateAuthUI();
     await pullOrSeedCloudData();
     // Only sync leaderboard entries once local data reflects the cloud copy.
-    appwriteState.cloudReady = true;
+    cloudState.cloudReady = true;
     queueLeaderboardSync();
     autoUpdateImportedSchedules();
   } catch (error) {
-    appwriteState.user = null;
-    appwriteState.ready = true;
+    cloudState.user = null;
+    cloudState.ready = true;
     updateAuthUI();
   }
 }
 
 function handleAuthAction() {
-  if (!appwriteState.enabled || !appwriteAccount) return;
-  if (appwriteState.user) {
-    appwriteAccount
-      .deleteSession('current')
+  if (!cloudState.enabled || !backend.available) return;
+  if (cloudState.user) {
+    backend.auth
+      .signOut()
       .then(() => {
-        appwriteState.user = null;
-        appwriteState.error = null;
-        appwriteState.cloudReady = false;
+        cloudState.user = null;
+        cloudState.error = null;
+        cloudState.cloudReady = false;
         stopLeaderboardLive();
         stopPresence();
         updateAuthUI();
       })
       .catch(() => {
-        appwriteState.user = null;
-        appwriteState.cloudReady = false;
+        cloudState.user = null;
+        cloudState.cloudReady = false;
         stopLeaderboardLive();
         stopPresence();
         updateAuthUI();
@@ -91,12 +79,12 @@ function handleAuthAction() {
     return;
   }
   const redirect = window.location.href;
-  appwriteAccount.createOAuth2Session('google', redirect, redirect);
+  backend.auth.signIn(redirect);
 }
 
 function updateAuthUI() {
   if (!elements.authButton || !elements.syncStatus) return;
-  if (!appwriteState.enabled) {
+  if (!cloudState.enabled) {
     stopSyncStatusTicker();
     elements.authButton.disabled = true;
     elements.authButton.setAttribute('aria-label', 'Sign in');
@@ -112,7 +100,7 @@ function updateAuthUI() {
   }
 
   elements.authButton.disabled = false;
-  if (!appwriteState.user) {
+  if (!cloudState.user) {
     stopSyncStatusTicker();
     elements.authButton.setAttribute('aria-label', 'Sign in');
     setProfileAvatar(null);
@@ -128,8 +116,8 @@ function updateAuthUI() {
 
   elements.authButton.setAttribute('aria-label', 'Sign out');
   startSyncStatusTicker();
-  setProfileAvatar(appwriteState.user);
-  updateProfileCard(appwriteState.user);
+  setProfileAvatar(cloudState.user);
+  updateProfileCard(cloudState.user);
   updateAuthMenu();
   if (elements.onboardingAuth) {
     elements.onboardingAuth.disabled = true;
@@ -234,7 +222,7 @@ function closeAuthMenu() {
 
 function updateAuthMenu() {
   if (!elements.authMenuAction) return;
-  elements.authMenuAction.textContent = appwriteState.user ? 'Sign out' : 'Sign in';
+  elements.authMenuAction.textContent = cloudState.user ? 'Sign out' : 'Sign in';
 }
 
 function startSyncStatusTicker() {
@@ -256,21 +244,21 @@ function updateSyncStatus(customMessage) {
     elements.syncStatus.textContent = customMessage;
     return;
   }
-  if (!appwriteState.enabled || !appwriteState.user) {
+  if (!cloudState.enabled || !cloudState.user) {
     elements.syncStatus.textContent = 'Private • Stored on this device';
     return;
   }
 
-  const label = appwriteState.user.name || appwriteState.user.email || 'Account';
-  if (appwriteState.syncingVisible) {
+  const label = cloudState.user.name || cloudState.user.email || 'Account';
+  if (cloudState.syncingVisible) {
     elements.syncStatus.textContent = `Syncing… • ${label}`;
     return;
   }
-  if (appwriteState.error) {
+  if (cloudState.error) {
     elements.syncStatus.textContent = `Sync issue • ${label}`;
     return;
   }
-  const syncLabel = formatSyncTimestamp(appwriteState.lastSyncedAt);
+  const syncLabel = formatSyncTimestamp(cloudState.lastSyncedAt);
   elements.syncStatus.textContent = `Signed in as ${label} • ${syncLabel}`;
 }
 
@@ -306,7 +294,7 @@ function buildCloudPayload() {
 }
 
 function queueCloudSync(immediate = false) {
-  if (!appwriteState.enabled || !appwriteState.user || !appwriteDatabases) return;
+  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
   clearSyncTimer();
   if (immediate) {
     performCloudSync();
@@ -337,26 +325,26 @@ function clearSyncTimer() {
 }
 
 async function performCloudSync() {
-  if (!appwriteState.enabled || !appwriteState.user || !appwriteDatabases) return;
-  if (appwriteState.syncing) {
-    appwriteState.pending = true;
+  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
+  if (cloudState.syncing) {
+    cloudState.pending = true;
     return;
   }
 
-  appwriteState.syncing = true;
-  appwriteState.error = null;
-  appwriteState.syncingVisible = false;
+  cloudState.syncing = true;
+  cloudState.error = null;
+  cloudState.syncingVisible = false;
   if (syncStatusTimer) {
     clearTimeout(syncStatusTimer);
     syncStatusTimer = null;
   }
   syncStatusTimer = window.setTimeout(() => {
-    appwriteState.syncingVisible = true;
+    cloudState.syncingVisible = true;
     updateSyncStatus();
   }, 500);
   updateSyncStatus();
 
-  const userId = appwriteState.user.$id;
+  const userId = cloudState.user.id;
   const payload = buildCloudPayload();
   const document = {
     userName: payload.userName || '',
@@ -364,69 +352,40 @@ async function performCloudSync() {
   };
 
   try {
-    await appwriteDatabases.updateDocument(
-      APPWRITE_DATABASE_ID,
-      APPWRITE_COLLECTION_ID,
-      userId,
-      document
-    );
+    await backend.data.save(userId, document);
   } catch (error) {
-    if (error && error.code === 404) {
-      const permissions = [];
-      if (window.Appwrite?.Permission && window.Appwrite?.Role) {
-        permissions.push(Appwrite.Permission.read(Appwrite.Role.user(userId)));
-        permissions.push(Appwrite.Permission.update(Appwrite.Role.user(userId)));
-        permissions.push(Appwrite.Permission.delete(Appwrite.Role.user(userId)));
-      }
-      try {
-        await appwriteDatabases.createDocument(
-          APPWRITE_DATABASE_ID,
-          APPWRITE_COLLECTION_ID,
-          userId,
-          document,
-          permissions
-        );
-      } catch (createError) {
-        appwriteState.error = createError;
-      }
-    } else {
-      appwriteState.error = error;
-    }
+    cloudState.error = error;
   } finally {
     if (syncStatusTimer) {
       clearTimeout(syncStatusTimer);
       syncStatusTimer = null;
     }
-    appwriteState.syncingVisible = false;
-    if (!appwriteState.error) {
-      appwriteState.lastSyncedAt = Date.now();
-      safeSetItem(APPWRITE_SYNC_KEY, String(appwriteState.lastSyncedAt));
+    cloudState.syncingVisible = false;
+    if (!cloudState.error) {
+      cloudState.lastSyncedAt = Date.now();
+      safeSetItem(APPWRITE_SYNC_KEY, String(cloudState.lastSyncedAt));
     }
-    appwriteState.syncing = false;
-    if (appwriteState.error) {
-      console.error(`Cloud sync failed (payload ${document.payload.length} chars):`, appwriteState.error);
+    cloudState.syncing = false;
+    if (cloudState.error) {
+      console.error(`Cloud sync failed (payload ${document.payload.length} chars):`, cloudState.error);
     }
     updateSyncStatus();
     if (elements.syncStatus) {
-      elements.syncStatus.title = appwriteState.error?.message || '';
+      elements.syncStatus.title = cloudState.error?.message || '';
     }
 
-    if (appwriteState.pending) {
-      appwriteState.pending = false;
+    if (cloudState.pending) {
+      cloudState.pending = false;
       queueCloudSync(true);
     }
   }
 }
 
 async function pullOrSeedCloudData() {
-  if (!appwriteDatabases || !appwriteState.user) return;
-  const userId = appwriteState.user.$id;
+  if (!backend.available || !cloudState.user) return;
+  const userId = cloudState.user.id;
   try {
-    const doc = await appwriteDatabases.getDocument(
-      APPWRITE_DATABASE_ID,
-      APPWRITE_COLLECTION_ID,
-      userId
-    );
+    const doc = await backend.data.get(userId);
     const remotePayload = readRemotePayload(doc);
     if (!remotePayload) {
       queueCloudSync(true);
@@ -465,7 +424,7 @@ async function pullOrSeedCloudData() {
     if (error && error.code === 404) {
       queueCloudSync(true);
     } else {
-      appwriteState.error = error;
+      cloudState.error = error;
       updateSyncStatus();
     }
   }
@@ -546,38 +505,34 @@ function applyCloudPreferences(payload) {
 }
 
 async function clearCloudData() {
-  if (!appwriteDatabases || !appwriteState.user) return;
+  if (!backend.available || !cloudState.user) return;
   try {
-    await appwriteDatabases.deleteDocument(
-      APPWRITE_DATABASE_ID,
-      APPWRITE_COLLECTION_ID,
-      appwriteState.user.$id
-    );
+    await backend.data.remove(cloudState.user.id);
   } catch (error) {
     // Ignore delete errors; local reset should still proceed.
   } finally {
-    appwriteState.lastSyncedAt = null;
+    cloudState.lastSyncedAt = null;
     safeSetItem(APPWRITE_SYNC_KEY, '');
     updateSyncStatus();
   }
 }
 
 async function signOutAfterReset() {
-  if (!appwriteAccount || !appwriteState.user) return;
+  if (!backend.available || !cloudState.user) return;
   try {
-    await appwriteAccount.deleteSession('current');
+    await backend.auth.signOut();
   } catch (error) {
     // Ignore sign-out errors after reset.
   } finally {
-    appwriteState.user = null;
-    appwriteState.error = null;
+    cloudState.user = null;
+    cloudState.error = null;
     updateAuthUI();
   }
 }
 
 function bindSyncEvents() {
   window.addEventListener('online', () => {
-    if (appwriteState.user) {
+    if (cloudState.user) {
       queueCloudSync(true);
     }
   });

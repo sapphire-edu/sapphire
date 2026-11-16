@@ -12,7 +12,7 @@ render();
 updateGraphSmoothnessUI();
 renderOnboardingSmoothingPreview();
 if (!window.SAPPHIRE_PREVIEW) {
-  initAppwrite();
+  initCloud();
   initScheduleImport();
   initNotifications();
   initV2Tour();

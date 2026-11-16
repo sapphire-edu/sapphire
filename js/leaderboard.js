@@ -17,7 +17,7 @@ let leaderboardSyncRunning = false;
 let leaderboardSyncQueued = false;
 
 async function checkFriendStatusAndRenderLeaderboard() {
-  const isFriend = appwriteState.user?.labels?.includes('friends');
+  const isFriend = cloudState.user?.isFriend;
   if (elements.navLeaderboard) {
     elements.navLeaderboard.hidden = !isFriend;
   }
@@ -39,7 +39,7 @@ async function checkFriendStatusAndRenderLeaderboard() {
 }
 
 async function shareAssessmentToLeaderboard(subjectId, assessmentId) {
-  if (!appwriteState.enabled || !appwriteState.user || !appwriteDatabases) return;
+  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
   const subject = state.data.subjects.find(s => s.id === subjectId);
   if (!subject) return;
   if (!assessmentId) return;
@@ -92,7 +92,7 @@ async function shareAssessmentToLeaderboard(subjectId, assessmentId) {
     });
     if (!confirmed) return;
     try {
-      await appwriteDatabases.deleteDocument(APPWRITE_DATABASE_ID, 'leaderboard', assessment.leaderboardDocId);
+      await backend.leaderboard.remove(assessment.leaderboardDocId);
       assessment.leaderboardDocId = null;
       if (autoShare) {
         state.data.leaderboardAutoShare = false;
@@ -128,24 +128,24 @@ async function shareAssessmentToLeaderboard(subjectId, assessmentId) {
 
 function canUseLeaderboard() {
   return Boolean(
-    appwriteState.enabled && appwriteState.user && appwriteDatabases && appwriteState.user.labels?.includes('friends')
+    cloudState.enabled && cloudState.user && backend.available && cloudState.user.isFriend
   );
 }
 
 // Derived from the assessment so two devices sharing the same mark can't create duplicates.
 function leaderboardDocIdFor(assessment) {
-  const userPart = String(appwriteState.user?.$id || '').slice(-12);
+  const userPart = String(cloudState.user?.id || '').slice(-12);
   return `${userPart}_${assessment.id}`.replace(/[^a-zA-Z0-9_]/g, '').slice(0, 36);
 }
 
 // One entry per subject (instead of per assessment) when "averages only" is on.
 function leaderboardSummaryDocIdFor(subject) {
-  const userPart = String(appwriteState.user?.$id || '').slice(-12);
+  const userPart = String(cloudState.user?.id || '').slice(-12);
   return `${userPart}_s_${subject.id}`.replace(/[^a-zA-Z0-9_]/g, '').slice(0, 36);
 }
 
 function isLeaderboardSummaryDoc(doc) {
-  return /^[a-zA-Z0-9]+_s_/.test(String(doc?.$id || ''));
+  return /^[a-zA-Z0-9]+_s_/.test(String(doc?.id || ''));
 }
 
 // Friends can read every leaderboard document directly, so privacy settings must change
@@ -155,8 +155,8 @@ function leaderboardPayload(subject, assessment) {
   const hideRaw = getLeaderboardPrivacy().hideRawMarks;
   const rounded = Math.round(percent);
   return {
-    userId: appwriteState.user.$id,
-    userName: appwriteState.user.name || 'Anonymous',
+    userId: cloudState.user.id,
+    userName: cloudState.user.name || 'Anonymous',
     subjectName: normalizeSubjectNameForLeaderboard(subject.name),
     assessmentName: assessment.name,
     score: hideRaw ? rounded : assessment.score,
@@ -178,8 +178,8 @@ function leaderboardSummaryPayload(subject, sharedAssessments = subject.assessme
     0
   );
   return {
-    userId: appwriteState.user.$id,
-    userName: appwriteState.user.name || 'Anonymous',
+    userId: cloudState.user.id,
+    userName: cloudState.user.name || 'Anonymous',
     subjectName: normalizeSubjectNameForLeaderboard(subject.name),
     assessmentName: LEADERBOARD_SUMMARY_NAME,
     score: average,
@@ -202,7 +202,7 @@ function isSubjectShareable(subjectId) {
 // averages-only mode, where a shared mark counts towards the subject's uploaded average).
 function canShareSubjectMarks(subjectId) {
   return Boolean(
-    appwriteState.user?.labels?.includes('friends') &&
+    cloudState.user?.isFriend &&
       isSubjectShareable(subjectId)
   );
 }
@@ -244,7 +244,7 @@ function isLeaderboardDocBlockedByPrivacy(doc) {
   if (
     privacy.averagesOnly &&
     isLeaderboardSummaryDoc(doc) &&
-    state.data.subjects.some((subject) => leaderboardSummaryDocIdFor(subject) === doc.$id)
+    state.data.subjects.some((subject) => leaderboardSummaryDocIdFor(subject) === doc.id)
   ) {
     return true;
   }
@@ -265,18 +265,13 @@ function leaderboardEntryDiffers(doc, payload) {
 
 async function createLeaderboardEntry(subject, assessment) {
   const docId = leaderboardDocIdFor(assessment);
-  try {
-    await appwriteDatabases.createDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId, leaderboardPayload(subject, assessment));
-  } catch (err) {
-    // Already shared from another device.
-    if (err?.code !== 409) throw err;
-    await appwriteDatabases.updateDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId, leaderboardPayload(subject, assessment));
-  }
+  // Upsert: it may already be shared from another device.
+  await backend.leaderboard.upsert(docId, leaderboardPayload(subject, assessment));
   assessment.leaderboardDocId = docId;
 }
 
 function queueLeaderboardSync() {
-  if (!canUseLeaderboard() || !appwriteState.cloudReady) return;
+  if (!canUseLeaderboard() || !cloudState.cloudReady) return;
   clearTimeout(leaderboardSyncTimer);
   leaderboardSyncTimer = setTimeout(() => syncMyLeaderboardEntries(), 1500);
 }
@@ -286,7 +281,7 @@ function queueLeaderboardSync() {
 // auto-share is on, removes entries the privacy settings rule out, and (when
 // removeOrphans is set) deletes entries whose assessment no longer exists.
 async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
-  if (!canUseLeaderboard() || !appwriteState.cloudReady) return null;
+  if (!canUseLeaderboard() || !cloudState.cloudReady) return null;
   if (leaderboardSyncRunning) {
     leaderboardSyncQueued = true;
     return null;
@@ -296,9 +291,9 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
   let localChanged = false;
 
   try {
-    const userId = appwriteState.user.$id;
+    const userId = cloudState.user.id;
     const allDocs = await fetchAllLeaderboardDocs();
-    const remote = new Map(allDocs.filter((d) => d.userId === userId).map((d) => [d.$id, d]));
+    const remote = new Map(allDocs.filter((d) => d.userId === userId).map((d) => [d.id, d]));
     const referenced = new Set();
     const autoShare = Boolean(state.data.leaderboardAutoShare);
     const privacy = getLeaderboardPrivacy();
@@ -338,7 +333,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
         if (remote.has(docId)) {
           referenced.add(docId);
           if (leaderboardEntryDiffers(remote.get(docId), payload)) {
-            await appwriteDatabases.updateDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId, payload);
+            await backend.leaderboard.update(docId, payload);
             result.updated += 1;
           }
           continue;
@@ -346,7 +341,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
         if (assessment?.leaderboardDocId && !autoShare) {
           // Not in the listing: either just created, or removed on another device.
           try {
-            await appwriteDatabases.getDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId);
+            await backend.leaderboard.get(docId);
             referenced.add(docId);
           } catch (err) {
             if (err?.code !== 404) throw err;
@@ -362,12 +357,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
           }
           continue;
         }
-        try {
-          await appwriteDatabases.createDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId, payload);
-        } catch (err) {
-          if (err?.code !== 409) throw err;
-          await appwriteDatabases.updateDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId, payload);
-        }
+        await backend.leaderboard.upsert(docId, payload);
         referenced.add(docId);
         result.created += 1;
         if (assessment && assessment.leaderboardDocId !== docId) {
@@ -384,7 +374,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
       if (referenced.has(docId)) continue;
       if (!removeOrphans && !isLeaderboardDocBlockedByPrivacy(doc)) continue;
       try {
-        await appwriteDatabases.deleteDocument(APPWRITE_DATABASE_ID, 'leaderboard', docId);
+        await backend.leaderboard.remove(docId);
         result.removed += 1;
       } catch (err) {
         console.error('Leaderboard orphan removal error:', err);
@@ -416,15 +406,12 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
 }
 
 function startLeaderboardLive() {
-  if (leaderboardUnsubscribe || typeof appwriteClient?.subscribe !== 'function') return;
+  if (leaderboardUnsubscribe) return;
   try {
-    leaderboardUnsubscribe = appwriteClient.subscribe(
-      `databases.${APPWRITE_DATABASE_ID}.collections.leaderboard.documents`,
-      () => {
-        clearTimeout(leaderboardRefreshTimer);
-        leaderboardRefreshTimer = setTimeout(fetchLeaderboard, 400);
-      }
-    );
+    leaderboardUnsubscribe = backend.leaderboard.subscribe(() => {
+      clearTimeout(leaderboardRefreshTimer);
+      leaderboardRefreshTimer = setTimeout(fetchLeaderboard, 400);
+    });
   } catch (err) {
     console.error('Leaderboard live updates unavailable:', err);
   }
@@ -530,11 +517,11 @@ async function unshareEverythingFromLeaderboard() {
   let removed = 0;
   let failed = 0;
   try {
-    const userId = appwriteState.user.$id;
+    const userId = cloudState.user.id;
     const mine = (await fetchAllLeaderboardDocs()).filter((doc) => doc.userId === userId);
     for (const doc of mine) {
       try {
-        await appwriteDatabases.deleteDocument(APPWRITE_DATABASE_ID, 'leaderboard', doc.$id);
+        await backend.leaderboard.remove(doc.id);
         removed += 1;
       } catch (err) {
         console.error('Leaderboard unshare error:', err);
@@ -560,7 +547,7 @@ async function unshareEverythingFromLeaderboard() {
 }
 
 async function shareAllAssessmentsToLeaderboard() {
-  if (!appwriteState.enabled || !appwriteState.user || !appwriteDatabases) return;
+  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
   const pending = state.data.subjects
     .filter((subject) => canShareSubjectMarks(subject.id))
     .flatMap((subject) =>
@@ -623,21 +610,8 @@ async function shareAllAssessmentsToLeaderboard() {
   });
 }
 
-async function fetchAllLeaderboardDocs() {
-  // Appwrite returns only 25 documents by default, so page through everything.
-  const { Query } = Appwrite;
-  const docs = [];
-  let cursor = null;
-  while (true) {
-    const queries = [Query.limit(100)];
-    if (cursor) queries.push(Query.cursorAfter(cursor));
-    const res = await appwriteDatabases.listDocuments(APPWRITE_DATABASE_ID, 'leaderboard', queries);
-    const page = res.documents || [];
-    docs.push(...page);
-    if (page.length < 100) break;
-    cursor = page[page.length - 1].$id;
-  }
-  return docs;
+function fetchAllLeaderboardDocs() {
+  return backend.leaderboard.listAll();
 }
 
 async function fetchLeaderboard() {
@@ -801,7 +775,7 @@ function renderLeaderboardView(docs) {
   });
   updateLeaderboardRanks(selectedSubject, users);
 
-  const isCurrentUser = (uid) => appwriteState.user?.$id === uid;
+  const isCurrentUser = (uid) => cloudState.user?.id === uid;
   const avatarInitials = (name) => {
     const base = String(name || '').trim();
     return base ? escapeHtml(initials(base)) : '?';
@@ -959,7 +933,7 @@ function openLeaderboardPopup(userData) {
   const body = popup.querySelector('#lb-popup-body');
 
   if (isUiV2()) {
-    const isYou = appwriteState.user?.$id === userData.userId;
+    const isYou = cloudState.user?.id === userData.userId;
     const name = String(userData.userName || '').trim();
     const grade = getLetterGrade(userData.average);
     const rank = userData.rank;

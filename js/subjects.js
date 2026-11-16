@@ -1926,8 +1926,8 @@ function bindSubjectsEvents() {
         openSubjectModal(subjectId);
 
         // Also remove from leaderboard if shared
-        if (sharedDocId && appwriteDatabases) {
-          try { await appwriteDatabases.deleteDocument(APPWRITE_DATABASE_ID, 'leaderboard', sharedDocId); } catch (_) {}
+        if (sharedDocId && backend.available) {
+          try { await backend.leaderboard.remove(sharedDocId); } catch (_) {}
           fetchLeaderboard();
         }
       }
@@ -2330,8 +2330,8 @@ function bindSubjectsEvents() {
         saveData(state.data);
         render();
         // Also remove from leaderboard if shared
-        if (sharedDocId && appwriteDatabases) {
-          try { await appwriteDatabases.deleteDocument(APPWRITE_DATABASE_ID, 'leaderboard', sharedDocId); } catch (_) {}
+        if (sharedDocId && backend.available) {
+          try { await backend.leaderboard.remove(sharedDocId); } catch (_) {}
           fetchLeaderboard();
         }
       } else if (action === 'edit-assessment') {
