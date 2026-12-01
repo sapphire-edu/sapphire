@@ -4,21 +4,49 @@ function createClerkBackend(apiBase) {
   const pageSize = 100;
   let clerk = null;
   let sessionId = null;
+  const signInRequired = () => Object.assign(new Error('Sign in to access cloud data.'), { code: 401 });
 
   async function request(path, { method = 'GET', body, headers = {}, signal } = {}) {
     const session = clerk?.session;
     // A sign-in in a different tab must not write this page's gradebook to the new account.
-    const token = session && session.id === sessionId ? await session.getToken() : null;
-    if (!token) throw Object.assign(new Error('Sign in to access cloud data.'), { code: 401 });
-    const response = await fetch(api + path, {
-      method, signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
-      headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }), ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const sameSession = () => session?.status === 'active' && session.id === sessionId
+      && clerk.session?.id === sessionId && clerk.session.status === 'active';
+    async function send(token) {
+      if (!token || !sameSession()) throw signInRequired();
+      return fetch(api + path, {
+        method, signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
+        headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }), ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    }
+    if (!sameSession()) throw signInRequired();
+    const token = await session.getToken();
+    let response;
+    if (token) response = await send(token);
+    // A cached Clerk token may have expired or been issued for another Sapphire origin.
+    if (!token || (response.status === 401 && method === 'GET')) {
+      if (!sameSession()) throw signInRequired();
+      if (signal?.aborted) throw signal.reason;
+      response = await send(await session.getToken({ skipCache: true }));
+    }
+    if (!sameSession()) throw signInRequired();
     if (!response.ok) {
       throw Object.assign(new Error(`Sapphire API: ${response.status} ${response.statusText}`), { code: response.status });
     }
     return response;
+  }
+
+  async function restoreSession(recheck) {
+    if (sessionId === null && !clerk.session && clerk.client && (recheck || clerk.status === 'degraded')) {
+      const client = await clerk.client.reload();
+      const active = client.signedInSessions.filter((session) => session.status === 'active');
+      const previous = active.find((session) => session.id === client.lastActiveSessionId);
+      if (!clerk.session && sessionId === null) {
+        const session = previous ?? (active.length === 1 ? active[0] : null);
+        if (session) await clerk.setActive({ session: session.id });
+      }
+    }
+    if (sessionId === null && clerk.session?.status === 'active') sessionId = clerk.session.id;
   }
 
   async function get(path) {
@@ -93,18 +121,26 @@ function createClerkBackend(apiBase) {
   const markPath = (id) => `/leaderboard/${encodeURIComponent(id)}`;
   return {
     get available() { return Boolean(clerk); },
-    async init() {
+    async init(onSessionAvailable) {
+      if (clerk) return true;
       if (!window.Clerk) return false;
       await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+      if (!window.Clerk.loaded) return false;
       clerk = window.Clerk;
-      sessionId = clerk.session?.id ?? null;
+      sessionId = clerk.session?.status === 'active' ? clerk.session.id : null;
       clerk.addListener(({ session }) => {
-        if ((session?.id ?? null) !== sessionId) window.location.reload();
-      });
+        if (session === undefined) return;
+        if (sessionId === null) {
+          if (session?.status === 'active') onSessionAvailable?.();
+        } else if (session?.id !== sessionId || session.status !== 'active') {
+          window.location.reload();
+        }
+      }, { skipInitialEmit: true });
       return true;
     },
     auth: {
-      async currentUser() {
+      async currentUser({ recheck = false } = {}) {
+        await restoreSession(recheck);
         const me = await get('/me');
         return { ...me, avatarUrl: clerk.user?.imageUrl };
       },

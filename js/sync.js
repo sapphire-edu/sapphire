@@ -21,6 +21,9 @@ let syncStatusTimer = null;
 let syncStatusInterval = null;
 
 let checkingSession = false;
+let sessionAvailable = false;
+let initializingCloud = false;
+let sessionRetry = null;
 
 function loadLastSync() {
   const raw = safeGetItem(APPWRITE_SYNC_KEY);
@@ -29,22 +32,32 @@ function loadLastSync() {
 }
 
 async function initCloud() {
+  if (initializingCloud) return;
+  initializingCloud = true;
   try {
-    cloudState.enabled = await backend.init();
+    cloudState.enabled = await backend.init(() => {
+      if (checkingSession) sessionAvailable = true;
+      else if (cloudState.enabled) checkCloudSession();
+    });
   } catch (error) {
+    cloudState.error = error;
     console.error('Could not load sign-in:', error);
+  } finally {
+    initializingCloud = false;
   }
   cloudState.lastSyncedAt = loadLastSync();
   updateAuthUI();
   if (cloudState.enabled) await checkCloudSession();
 }
 
-async function checkCloudSession() {
+async function checkCloudSession({ recheck = false, allowRetry = true } = {}) {
   if (!backend.available || checkingSession) return;
+  clearTimeout(sessionRetry);
+  sessionRetry = null;
   checkingSession = true;
   cloudState.cloudReady = false;
   try {
-    const user = await backend.auth.currentUser();
+    const user = await backend.auth.currentUser({ recheck });
     cloudState.user = user;
     cloudState.ready = true;
     cloudState.error = null;
@@ -57,14 +70,28 @@ async function checkCloudSession() {
     queueLeaderboardSync();
     autoUpdateImportedSchedules();
   } catch (error) {
+    cloudState.error = error.code === 401 ? null : error;
     if (error.code === 401) cloudState.user = null;
-    else cloudState.error = error;
+    else if (allowRetry && (typeof error.code !== 'number' || error.code >= 500)) {
+      sessionRetry = window.setTimeout(() => {
+        if (!document.hidden && navigator.onLine) checkCloudSession({ recheck: true, allowRetry: false });
+      }, 1500);
+    }
     cloudState.ready = true;
     updateAuthUI();
-    if (!cloudState.user && cloudState.error) updateSyncStatus('Cloud unavailable • Stored on this device');
   } finally {
     checkingSession = false;
+    if (sessionAvailable) {
+      sessionAvailable = false;
+      if (!cloudState.user && !cloudState.error) checkCloudSession();
+    }
   }
+}
+
+function resumeCloudSession() {
+  if (window.SAPPHIRE_PREVIEW || !navigator.onLine) return;
+  if (!cloudState.enabled) initCloud();
+  else if (!cloudState.cloudReady) checkCloudSession({ recheck: true });
 }
 
 function handleAuthAction() {
@@ -106,7 +133,7 @@ function updateAuthUI() {
       elements.onboardingAuth.disabled = true;
       elements.onboardingAuth.innerHTML = `${iconHtml('sign-in')}Sign in with Google`;
     }
-    updateSyncStatus('Private • Stored on this device');
+    updateSyncStatus();
     return;
   }
 
@@ -122,7 +149,7 @@ function updateAuthUI() {
       elements.onboardingAuth.disabled = false;
       elements.onboardingAuth.innerHTML = `${iconHtml('sign-in')}Sign in with Google`;
     }
-    updateSyncStatus('Private • Stored on this device');
+    updateSyncStatus();
     return;
   }
 
@@ -235,7 +262,9 @@ function updateSyncStatus(customMessage) {
     return;
   }
   if (!cloudState.enabled || !cloudState.user) {
-    elements.syncStatus.textContent = 'Private • Stored on this device';
+    elements.syncStatus.textContent = cloudState.error
+      ? 'Cloud unavailable • Stored on this device'
+      : 'Private • Stored on this device';
     return;
   }
 
@@ -503,14 +532,18 @@ async function signOutAfterReset() {
 
 function bindSyncEvents() {
   window.addEventListener('online', () => {
-    if (!cloudState.enabled) initCloud();
-    else if (!cloudState.cloudReady) checkCloudSession();
+    if (!cloudState.cloudReady) resumeCloudSession();
     else queueCloudSync(true);
+  });
+
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resumeCloudSession();
   });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       updateSyncStatus();
+      resumeCloudSession();
     }
     syncTimetableTodayProgressTicker();
   });
