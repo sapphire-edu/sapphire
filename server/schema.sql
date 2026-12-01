@@ -1,0 +1,47 @@
+-- Sapphire IDs stay stable when sign-in moves to Clerk (migrated users' external_id).
+CREATE TABLE users (
+    id TEXT PRIMARY KEY NOT NULL,
+    clerk_id TEXT UNIQUE,
+    email TEXT NOT NULL,
+    name TEXT NOT NULL,
+    email_verified INTEGER NOT NULL CHECK (email_verified IN (0, 1)),
+    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE user_data (
+    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL,
+    payload TEXT NOT NULL CHECK (json_type(payload) = 'object'),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE leaderboard (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL,
+    subject_name TEXT NOT NULL,
+    assessment_name TEXT NOT NULL,
+    score REAL NOT NULL,
+    total REAL NOT NULL,
+    percent REAL NOT NULL,
+    weight REAL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX leaderboard_user ON leaderboard(user_id);
+
+CREATE TABLE presence (
+    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL,
+    last_seen TEXT NOT NULL
+);
+
+CREATE TABLE schedules (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    data TEXT NOT NULL CHECK (json_type(data) = 'object'),
+    created_at TEXT NOT NULL
+);
+
+PRAGMA user_version = 1;

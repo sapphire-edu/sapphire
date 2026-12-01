@@ -1,8 +1,8 @@
-// Backend adapter: the only file that talks to the server. The rest of the app uses plain
-// users ({ id, name, email, isFriend }) and plain documents ({ id, ...fields }), so moving
-// off Appwrite means rewriting this file and nothing else.
+// The staging SDK tag opts into the Rust API. A failed Clerk login never falls back to Appwrite.
+const sapphireApi = document.querySelector('script[data-sapphire-api]');
+const backend = sapphireApi ? createClerkBackend(sapphireApi.dataset.sapphireApi) : createAppwriteBackend();
 
-const backend = (() => {
+function createAppwriteBackend() {
   const DB = APPWRITE_DATABASE_ID;
   const COLLECTIONS = {
     data: APPWRITE_COLLECTION_ID,
@@ -22,6 +22,7 @@ const backend = (() => {
       id: raw.$id,
       name: raw.name || '',
       email: raw.email || '',
+      avatarUrl: `${APPWRITE_ENDPOINT}/avatars/initials?name=${encodeURIComponent(raw.name || raw.email || 'User')}&project=${APPWRITE_PROJECT_ID}`,
       isFriend: Array.isArray(raw.labels) && raw.labels.includes('friends'),
     };
   }
@@ -90,8 +91,8 @@ const backend = (() => {
       async currentUser() {
         return toUser(await account.get());
       },
-      signIn(redirect) {
-        account.createOAuth2Session('google', redirect, redirect);
+      async signIn(redirect) {
+        return account.createOAuth2Session('google', redirect, redirect);
       },
       async signOut() {
         await account.deleteSession('current');
@@ -173,4 +174,4 @@ const backend = (() => {
       },
     },
   };
-})();
+}

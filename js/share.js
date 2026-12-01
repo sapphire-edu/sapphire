@@ -451,7 +451,7 @@ async function resolveUpcomingImportMappings(incomingData) {
   return mapped;
 }
 
-function mergeData(existing, incoming) {
+function mergeData(existing, incoming, { useIncomingSharing = false } = {}) {
   const merged = {
     subjects: existing.subjects.map((subject) => ({
       ...subject,
@@ -504,18 +504,25 @@ function mergeData(existing, incoming) {
     }
     const assessmentIds = new Set(target.assessments.map((item) => item.id));
     const upcomingIds = new Set(target.upcoming.map((item) => item.id));
-    const assessmentSignatures = new Set(target.assessments.map(assessmentSignature));
+    const assessmentSignatures = new Map(target.assessments.map((assessment, index) => [assessmentSignature(assessment), index]));
     const upcomingSignatures = new Set(target.upcoming.map(upcomingSignature));
 
     source.assessments.forEach((assessment) => {
       const signature = assessmentSignature(assessment);
-      if (assessmentSignatures.has(signature)) return;
+      const existingIndex = assessmentSignatures.get(signature);
+      if (existingIndex !== undefined) {
+        const existingAssessment = target.assessments[existingIndex];
+        if (useIncomingSharing && existingAssessment.leaderboardDocId !== assessment.leaderboardDocId) {
+          target.assessments[existingIndex] = { ...existingAssessment, leaderboardDocId: assessment.leaderboardDocId };
+        }
+        return;
+      }
       const id = uniqueId(assessment.id, assessmentIds);
+      assessmentSignatures.set(signature, target.assessments.length);
       target.assessments.push({
         ...assessment,
         id,
       });
-      assessmentSignatures.add(signature);
     });
 
     source.upcoming.forEach((item) => {

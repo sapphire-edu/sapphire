@@ -20,39 +20,50 @@ let syncStatusTimer = null;
 
 let syncStatusInterval = null;
 
+let checkingSession = false;
+
 function loadLastSync() {
   const raw = safeGetItem(APPWRITE_SYNC_KEY);
   const value = raw ? Number(raw) : 0;
   return Number.isFinite(value) ? value : 0;
 }
 
-function initCloud() {
-  if (!backend.init()) {
-    updateAuthUI();
-    return;
+async function initCloud() {
+  try {
+    cloudState.enabled = await backend.init();
+  } catch (error) {
+    console.error('Could not load sign-in:', error);
   }
-  cloudState.enabled = true;
   cloudState.lastSyncedAt = loadLastSync();
   updateAuthUI();
-  checkCloudSession();
+  if (cloudState.enabled) await checkCloudSession();
 }
 
 async function checkCloudSession() {
-  if (!backend.available) return;
+  if (!backend.available || checkingSession) return;
+  checkingSession = true;
+  cloudState.cloudReady = false;
   try {
     const user = await backend.auth.currentUser();
     cloudState.user = user;
     cloudState.ready = true;
+    cloudState.error = null;
     updateAuthUI();
-    await pullOrSeedCloudData();
-    // Only sync leaderboard entries once local data reflects the cloud copy.
+    const shouldSave = await pullOrSeedCloudData(user.id);
+    if (cloudState.user !== user) return;
+    // A failed initial read must not replace a restored gradebook or unshare its marks.
     cloudState.cloudReady = true;
+    if (shouldSave) queueCloudSync(true);
     queueLeaderboardSync();
     autoUpdateImportedSchedules();
   } catch (error) {
-    cloudState.user = null;
+    if (error.code === 401) cloudState.user = null;
+    else cloudState.error = error;
     cloudState.ready = true;
     updateAuthUI();
+    if (!cloudState.user && cloudState.error) updateSyncStatus('Cloud unavailable • Stored on this device');
+  } finally {
+    checkingSession = false;
   }
 }
 
@@ -69,17 +80,17 @@ function handleAuthAction() {
         stopPresence();
         updateAuthUI();
       })
-      .catch(() => {
-        cloudState.user = null;
-        cloudState.cloudReady = false;
-        stopLeaderboardLive();
-        stopPresence();
+      .catch((error) => {
+        cloudState.error = error;
         updateAuthUI();
       });
     return;
   }
   const redirect = window.location.href;
-  backend.auth.signIn(redirect);
+  backend.auth.signIn(redirect).catch((error) => {
+    console.error('Could not start sign-in:', error);
+    updateSyncStatus('Could not sign in • Stored on this device');
+  });
 }
 
 function updateAuthUI() {
@@ -106,6 +117,7 @@ function updateAuthUI() {
     setProfileAvatar(null);
     updateProfileCard(null);
     updateAuthMenu();
+    if (cloudState.ready) checkFriendStatusAndRenderLeaderboard();
     if (elements.onboardingAuth) {
       elements.onboardingAuth.disabled = false;
       elements.onboardingAuth.innerHTML = `${iconHtml('sign-in')}Sign in with Google`;
@@ -134,13 +146,11 @@ function setProfileAvatar(user) {
   elements.profileFallback.style.display = 'grid';
   elements.profileAvatar.style.display = 'none';
 
-  if (!user) {
+  if (!user?.avatarUrl) {
     elements.profileAvatar.removeAttribute('src');
     return;
   }
 
-  const name = user.name || user.email || 'User';
-  const avatarUrl = getUserAvatarUrl(user) || buildAvatarUrl(name);
   elements.profileAvatar.onload = () => {
     elements.profileAvatar.style.display = 'block';
     elements.profileFallback.style.display = 'none';
@@ -149,7 +159,7 @@ function setProfileAvatar(user) {
     elements.profileAvatar.style.display = 'none';
     elements.profileFallback.style.display = 'grid';
   };
-  elements.profileAvatar.src = avatarUrl;
+  elements.profileAvatar.src = user.avatarUrl;
 }
 
 function updateProfileCard(user) {
@@ -159,15 +169,12 @@ function updateProfileCard(user) {
   elements.profileCardFallback.style.display = 'grid';
   elements.profileCardAvatar.style.display = 'none';
 
-  if (!user) {
+  elements.profileCardName.textContent = user ? (user.name || user.email || 'Signed in') : 'Not signed in';
+  if (!user?.avatarUrl) {
     elements.profileCardAvatar.removeAttribute('src');
-    elements.profileCardName.textContent = 'Not signed in';
     return;
   }
 
-  const name = user.name || user.email || 'Signed in';
-  const avatarUrl = getUserAvatarUrl(user) || buildAvatarUrl(name);
-  elements.profileCardName.textContent = name;
   elements.profileCardAvatar.onload = () => {
     elements.profileCardAvatar.style.display = 'block';
     elements.profileCardFallback.style.display = 'none';
@@ -176,12 +183,7 @@ function updateProfileCard(user) {
     elements.profileCardAvatar.style.display = 'none';
     elements.profileCardFallback.style.display = 'grid';
   };
-  elements.profileCardAvatar.src = avatarUrl;
-}
-
-function buildAvatarUrl(name) {
-  const encoded = encodeURIComponent(name);
-  return `${APPWRITE_ENDPOINT}/avatars/initials?name=${encoded}&project=${APPWRITE_PROJECT_ID}`;
+  elements.profileCardAvatar.src = user.avatarUrl;
 }
 
 function getUserInitials(user) {
@@ -189,18 +191,6 @@ function getUserInitials(user) {
   const base = String(user.name || user.email || '').trim();
   if (!base) return '?';
   return initials(base);
-}
-
-function getUserAvatarUrl(user) {
-  if (!user || !user.prefs) return '';
-  const prefs = user.prefs || {};
-  return (
-    prefs.avatar ||
-    prefs.picture ||
-    prefs.photo ||
-    prefs.image ||
-    ''
-  );
 }
 
 function toggleAuthMenu() {
@@ -294,7 +284,7 @@ function buildCloudPayload() {
 }
 
 function queueCloudSync(immediate = false) {
-  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
+  if (!cloudState.cloudReady || !cloudState.user || !backend.available) return;
   clearSyncTimer();
   if (immediate) {
     performCloudSync();
@@ -325,7 +315,7 @@ function clearSyncTimer() {
 }
 
 async function performCloudSync() {
-  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
+  if (!cloudState.cloudReady || !cloudState.user || !backend.available) return;
   if (cloudState.syncing) {
     cloudState.pending = true;
     return;
@@ -381,53 +371,34 @@ async function performCloudSync() {
   }
 }
 
-async function pullOrSeedCloudData() {
-  if (!backend.available || !cloudState.user) return;
-  const userId = cloudState.user.id;
+// Returns whether the merged local copy should be uploaded. Only a 404 means a missing gradebook.
+async function pullOrSeedCloudData(userId) {
+  let doc;
   try {
-    const doc = await backend.data.get(userId);
-    const remotePayload = readRemotePayload(doc);
-    if (!remotePayload) {
-      queueCloudSync(true);
-      return;
-    }
-    const remoteNeedsIconBackfill = payloadHasMissingSubjectIcons(remotePayload);
-    const remoteData = normalizeData(remotePayload);
-    const localSnapshot = normalizeData(loadData());
-    const hasLocal =
-      (Array.isArray(localSnapshot.subjects) && localSnapshot.subjects.length > 0) ||
-      (Array.isArray(localSnapshot.timetable?.lessons) && localSnapshot.timetable.lessons.length > 0) ||
-      Boolean(localSnapshot.userName);
-    const hasRemote =
-      (Array.isArray(remoteData.subjects) && remoteData.subjects.length > 0) ||
-      (Array.isArray(remoteData.timetable?.lessons) && remoteData.timetable.lessons.length > 0) ||
-      Boolean(remoteData.userName);
-
-    if (hasLocal && hasRemote) {
-      const merged = mergeLocalAndRemote(localSnapshot, remoteData);
-      applyMergedData(merged);
-      queueCloudSync(true);
-      return;
-    }
-    if (hasRemote) {
-      applyRemoteData(remoteData);
-      if (remoteNeedsIconBackfill) {
-        queueCloudSync(true);
-      }
-      return;
-    }
-    if (hasLocal) {
-      applyMergedData(localSnapshot);
-      queueCloudSync(true);
-    }
+    doc = await backend.data.get(userId);
   } catch (error) {
-    if (error && error.code === 404) {
-      queueCloudSync(true);
-    } else {
-      cloudState.error = error;
-      updateSyncStatus();
-    }
+    if (error?.code === 404) return true;
+    throw error;
   }
+  if (cloudState.user?.id !== userId) return false;
+  const remotePayload = readRemotePayload(doc);
+  if (!remotePayload || typeof remotePayload !== 'object' || Array.isArray(remotePayload)) {
+    throw new Error('Could not read the saved gradebook.');
+  }
+  const remoteData = normalizeData(remotePayload);
+  const localSnapshot = normalizeData(loadData());
+  const hasData = (data) => data.subjects.length || data.timetable?.lessons?.length || data.userName;
+  if (hasData(localSnapshot) && hasData(remoteData)) {
+    applyMergedData(mergeLocalAndRemote(localSnapshot, remoteData));
+    return true;
+  }
+  if (hasData(remoteData)) {
+    applyRemoteData(remoteData);
+    return payloadHasMissingSubjectIcons(remotePayload);
+  }
+  if (!hasData(localSnapshot)) return false;
+  applyMergedData(localSnapshot);
+  return true;
 }
 
 function readRemotePayload(doc) {
@@ -464,9 +435,9 @@ function applyRemoteData(remoteData) {
 }
 
 function mergeLocalAndRemote(localData, remoteData) {
-  const merged = mergeData(localData, remoteData);
   const localUpdated = Number.isFinite(localData.lastUpdatedAt) ? localData.lastUpdatedAt : 0;
   const remoteUpdated = Number.isFinite(remoteData.lastUpdatedAt) ? remoteData.lastUpdatedAt : 0;
+  const merged = mergeData(localData, remoteData, { useIncomingSharing: remoteUpdated >= localUpdated });
   merged.lastUpdatedAt = Math.max(localUpdated, remoteUpdated);
   merged.userName = localData.userName || remoteData.userName || '';
   if (remoteUpdated >= localUpdated) {
@@ -532,9 +503,9 @@ async function signOutAfterReset() {
 
 function bindSyncEvents() {
   window.addEventListener('online', () => {
-    if (cloudState.user) {
-      queueCloudSync(true);
-    }
+    if (!cloudState.enabled) initCloud();
+    else if (!cloudState.cloudReady) checkCloudSession();
+    else queueCloudSync(true);
   });
 
   document.addEventListener('visibilitychange', () => {

@@ -1,0 +1,27 @@
+{
+  "connection_oauth_google": { "enabled": true, "authenticatable": true },
+  "auth_access_control": { "sign_up_mode": "public" },
+  "auth_email": {
+    "used_for_sign_up": false,
+    "required_for_sign_up": false,
+    "used_for_sign_in": false,
+    "sign_in_strategies": [],
+    "verify_at_sign_up": false,
+    "verification_strategies": []
+  },
+  "auth_password": { "enabled": false, "required": false },
+  "user_model": {
+    "first_name": { "enabled": true, "required": false },
+    "last_name": { "enabled": true, "required": false }
+  },
+  "session": {
+    "claims": {
+      "aud": "sapphire-api",
+      "sapphire_id": "{{user.external_id || user.id}}",
+      "name": "{{user.full_name}}",
+      "email": "{{user.primary_email_address}}",
+      "email_verified": "{{user.email_verified}}",
+      "friend": "{{user.public_metadata.friend || false}}"
+    }
+  }
+}

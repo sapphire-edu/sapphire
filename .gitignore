@@ -1,4 +1,7 @@
 # Never commit local tooling or Appwrite project files.
 .*/
+!/.github/
 appwrite*
 .DS_Store
+/server/target/
+__pycache__/

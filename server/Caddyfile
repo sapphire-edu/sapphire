@@ -1,0 +1,36 @@
+{
+	admin 127.0.0.1:2019
+}
+
+(sapphire) {
+	bind 127.0.0.1
+	handle_path /api/* {
+		reverse_proxy {args.0} {
+			flush_interval -1
+		}
+	}
+	handle /api {
+		respond 404
+	}
+	handle {
+		root * {args.1}
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
+
+http://sapphire-stage.neonxsl.dev:8788 {
+	import sapphire 127.0.0.1:8081 /srv/sapphire-stage/current
+}
+
+http://sapphire.neonxsl.dev:8788 {
+	bind 127.0.0.1
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8080 {
+			flush_interval -1
+		}
+	}
+	handle {
+		redir https://app.sapphire.neonxsl.dev{uri} 302
+	}
+}

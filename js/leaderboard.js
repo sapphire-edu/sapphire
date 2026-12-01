@@ -35,6 +35,9 @@ async function checkFriendStatusAndRenderLeaderboard() {
   } else {
     stopLeaderboardLive();
     stopPresence();
+    leaderboardFetchId++;
+    if (leaderboardDocs.length) renderLeaderboardView([]);
+    if (document.querySelector('[data-view="leaderboard"].is-active')) setActiveTab('dashboard');
   }
 }
 

@@ -1,0 +1,20 @@
+[package]
+name = "sapphire-api"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = "0.8"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+jsonwebtoken = { version = "10.4", features = ["rust_crypto"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower-http = { version = "0.6", features = ["cors", "set-header"] }
+
+[dev-dependencies]
+rand = "0.8"
+rsa = "0.9"
+tower = { version = "0.5", features = ["util"] }

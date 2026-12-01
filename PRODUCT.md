@@ -24,9 +24,9 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 ## Operating Context
 
 - Used in the browser, often between classes or as soon as a mark is released. Sessions are short, to log a mark or check what's next.
-- NSW school structure: terms, core and elective subjects, weighted assessment tasks, and yearly exams. The friend-group schedule import reads a school schedule JSON (e.g. `publish/term4-2026.json` in Appwrite storage), and imported exams follow later date and name changes.
-- Data is local-first (`localStorage`). Optional Google sign-in syncs to Appwrite (`auth.sapphire.neonxsl.dev`). Guests stay local-only.
-- Live at https://sapphire.neonxsl.dev/.
+- NSW school structure: terms, core and elective subjects, weighted assessment tasks, and yearly exams. Friends can import published school schedules, and imported exams follow later date and name changes.
+- Data is local-first (`localStorage`). Optional Google sign-in through Clerk syncs grades to Sapphire's own API. Guests stay local-only.
+- Live at https://app.sapphire.neonxsl.dev/.
 
 ## Capabilities and Constraints
 
@@ -35,7 +35,7 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 - Friend-only features are gated by `isFriend` (`js/leaderboard.js`): leaderboard, schedule import, and mark sharing. Do not expose them to the open audience.
 - **No build step.** The site is plain static HTML/CSS/JS served as files: `js/` per feature, `css/` for V1, `css/v2/` for V2. No framework or bundler.
 - **Two UIs.** V2 is the default look. V1 stays supported and must not break until it is retired. V1 users see an interactive tour and an upgrade banner.
-- Appwrite payload size limits have caused sync failures before. Keep synced state compact.
+- The Rust API stores synced data in SQLite. Keep synced state compact.
 
 ## Brand Commitments
 

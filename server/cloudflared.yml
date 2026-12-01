@@ -1,0 +1,15 @@
+tunnel: 77e9b3d1-5d55-4819-bc57-efd89c8db590
+credentials-file: /etc/sapphire-tunnel/credentials.json
+protocol: http2
+metrics: 127.0.0.1:20241
+
+ingress:
+  - hostname: sapphire.neonxsl.dev
+    service: http://127.0.0.1:8788
+    originRequest:
+      httpHostHeader: sapphire.neonxsl.dev
+  - hostname: sapphire-stage.neonxsl.dev
+    service: http://127.0.0.1:8788
+    originRequest:
+      httpHostHeader: sapphire-stage.neonxsl.dev
+  - service: http_status:404

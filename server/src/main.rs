@@ -1,0 +1,139 @@
+mod api;
+mod auth;
+mod db;
+
+use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc};
+
+use axum::{
+    Router,
+    extract::{DefaultBodyLimit, State},
+    http::{HeaderValue, Method, StatusCode, header},
+    response::{
+        IntoResponse, Response, Sse,
+        sse::{Event, KeepAlive},
+    },
+    routing::{get, put},
+};
+use futures_util::stream;
+use tokio::{sync::broadcast, time::Instant};
+use tower_http::{cors::CorsLayer, set_header::SetResponseHeaderLayer};
+
+use auth::{Clerk, Friend};
+use db::Database;
+
+#[derive(Clone)]
+struct App {
+    db: Database,
+    clerk: Arc<Clerk>,
+    changes: broadcast::Sender<&'static str>,
+}
+
+#[derive(Debug)]
+struct Error(StatusCode);
+type Result<T> = std::result::Result<T, Error>;
+
+impl IntoResponse for Error {
+    fn into_response(self) -> Response {
+        (
+            self.0,
+            self.0.canonical_reason().unwrap_or("Request failed"),
+        )
+            .into_response()
+    }
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
+        eprintln!("SQLite: {error}");
+        Self(StatusCode::INTERNAL_SERVER_ERROR)
+    }
+}
+
+async fn events(State(app): State<App>, Friend(user): Friend) -> impl IntoResponse {
+    // Send invalidations, not student records. Reconnect with a fresh bearer token at expiry.
+    let changes = app.changes.subscribe();
+    let lifetime = user
+        .expires
+        .saturating_sub(jsonwebtoken::get_current_timestamp());
+    let deadline = Instant::now() + std::time::Duration::from_secs(lifetime);
+    let events = stream::unfold((changes, true), move |(mut rx, first)| async move {
+        if Instant::now() >= deadline {
+            return None;
+        }
+        let change = if first {
+            "refresh" // Includes any writes made while disconnected.
+        } else {
+            match tokio::time::timeout_at(deadline, rx.recv()).await {
+                Ok(Ok(change)) => change,
+                Ok(Err(broadcast::error::RecvError::Lagged(_))) => "refresh",
+                _ => return None,
+            }
+        };
+        Some((
+            Ok::<_, Infallible>(Event::default().data(change)),
+            (rx, false),
+        ))
+    });
+    Sse::new(events).keep_alive(KeepAlive::default())
+}
+
+fn router(app: App, origin: HeaderValue) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin(origin)
+        .allow_methods([Method::GET, Method::PUT, Method::DELETE])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::IF_MATCH,
+        ]);
+    Router::new()
+        .route("/me", get(api::me))
+        .route(
+            "/me/data",
+            get(api::get_data)
+                .put(api::save_data)
+                .delete(api::delete_data),
+        )
+        .route("/leaderboard", get(api::list_marks))
+        .route(
+            "/leaderboard/{id}",
+            get(api::get_mark)
+                .put(api::save_mark)
+                .delete(api::delete_mark),
+        )
+        .route("/presence", put(api::heartbeat).get(api::list_presence))
+        .route("/schedules", get(api::schedules))
+        .route("/events", get(events))
+        .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        ))
+        .layer(cors)
+        .with_state(app)
+}
+
+#[tokio::main]
+async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let origin = env::var("SAPPHIRE_WEB_ORIGIN")?;
+    let clerk = Clerk::new(
+        env::var("CLERK_ISSUER")?,
+        origin.clone(),
+        &fs::read(env::var("CLERK_JWT_KEY_FILE")?)?,
+    )?;
+    let app = App {
+        db: Database::open(std::path::Path::new(&env::var("SAPPHIRE_DB")?))?,
+        clerk: Arc::new(clerk),
+        changes: broadcast::channel(64).0,
+    };
+    let address: SocketAddr = env::var("SAPPHIRE_LISTEN")
+        .unwrap_or_else(|_| "127.0.0.1:8080".into())
+        .parse()?;
+    let listener = tokio::net::TcpListener::bind(address).await?;
+    eprintln!("Sapphire API listening on {}", listener.local_addr()?);
+    axum::serve(listener, router(app, origin.parse()?)).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

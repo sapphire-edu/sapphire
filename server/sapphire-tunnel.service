@@ -1,0 +1,18 @@
+[Unit]
+Description=Cloudflare Tunnel for Sapphire
+Wants=network-online.target
+After=network-online.target caddy.service
+
+[Service]
+User=sapphire-tunnel
+Group=sapphire-tunnel
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --config /etc/sapphire-tunnel/config.yml run
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

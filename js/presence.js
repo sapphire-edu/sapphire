@@ -6,6 +6,7 @@ const PRESENCE_ONLINE_MS = 2 * 60 * 1000;
 const PRESENCE_REPAINT_MS = 30 * 1000;
 
 let presenceByUser = {};
+let presenceFetchId = 0;
 let presenceRunning = false;
 let presenceHeartbeatTimer = null;
 let presenceRepaintTimer = null;
@@ -73,6 +74,7 @@ async function sendPresenceHeartbeat() {
 
 async function fetchPresence() {
   if (!canUsePresence()) return;
+  const fetchId = ++presenceFetchId;
   const next = {};
   try {
     (await backend.presence.listAll()).forEach((doc) => recordPresence(next, doc));
@@ -80,6 +82,7 @@ async function fetchPresence() {
     console.error('Presence fetch error:', err);
     return;
   }
+  if (!presenceRunning || fetchId !== presenceFetchId) return;
   presenceByUser = next;
   paintPresence();
 }
@@ -93,7 +96,8 @@ function recordPresence(target, doc) {
 function startPresenceLive() {
   if (presenceUnsubscribe) return;
   try {
-    presenceUnsubscribe = backend.presence.subscribe(({ deleted, doc }) => {
+    presenceUnsubscribe = backend.presence.subscribe(({ refresh, deleted, doc }) => {
+      if (refresh) return fetchPresence();
       if (deleted) {
         delete presenceByUser[doc?.userId];
       } else {
