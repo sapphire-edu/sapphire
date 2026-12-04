@@ -207,6 +207,10 @@
             </div>
           </div>
         </header>
+        <div class="cloud-sign-in" id="cloud-sign-in" hidden>
+          <span id="cloud-sign-in-status" role="status"></span>
+          <button class="ghost-button" id="cloud-sign-in-retry" type="button" hidden>Retry</button>
+        </div>
 
         <section class="view is-active" data-view="dashboard">
           <section class="v2-stats v2-only" id="v2-stats" aria-label="Overview"></section>
@@ -855,6 +859,7 @@
                 <p class="muted">See how you compare with your friends.</p>
                 <h2 class="lb-v2-title v2-only">Leaderboard</h2>
                 <p class="lb-v2-desc v2-only">See how your averages compare with friends who share their marks. You choose what's shared in Privacy.</p>
+                <p class="lb-live-status muted" id="leaderboard-live-status" role="status" hidden></p>
               </div>
               <div class="leaderboard-filters">
                 <label class="lb-toggle" title="Automatically share new and edited marks">
@@ -2138,6 +2143,10 @@
                   <i class="ph ph-qr-code button-icon" aria-hidden="true"></i>
                   Enter share code
                 </button>
+              </div>
+              <div class="form-actions" id="onboarding-sign-in-notice" hidden>
+                <span id="onboarding-sign-in-status" class="form-message" role="status"></span>
+                <button class="ghost-button" id="onboarding-sign-in-retry" type="button" hidden>Retry</button>
               </div>
             </div>
           </div>

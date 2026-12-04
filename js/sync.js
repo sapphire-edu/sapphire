@@ -21,9 +21,12 @@ let syncStatusTimer = null;
 let syncStatusInterval = null;
 
 let checkingSession = false;
-let sessionAvailable = false;
+let sessionChanged = null;
 let initializingCloud = false;
 let sessionRetry = null;
+let signingOut = false;
+let openingGoogle = false;
+const sessionRetryDelays = [1000, 2500, 5000, 8000];
 
 function loadLastSync() {
   const raw = safeGetItem(APPWRITE_SYNC_KEY);
@@ -31,16 +34,46 @@ function loadLastSync() {
   return Number.isFinite(value) ? value : 0;
 }
 
+function setSignInStatus(text, retry = false) {
+  for (const [container, label, action] of [
+    ['cloud-sign-in', 'cloud-sign-in-status', 'cloud-sign-in-retry'],
+    ['onboarding-sign-in-notice', 'onboarding-sign-in-status', 'onboarding-sign-in-retry'],
+  ]) {
+    const notice = document.getElementById(container);
+    const status = document.getElementById(label);
+    const button = document.getElementById(action);
+    if (!notice || !status || !button) continue;
+    notice.hidden = !text;
+    if (status.textContent !== text) status.textContent = text;
+    button.hidden = !retry;
+  }
+}
+
 async function initCloud() {
   if (initializingCloud) return;
   initializingCloud = true;
+  if (backend.auth.returning) setSignInStatus('Finishing Google sign-in…');
   try {
-    cloudState.enabled = await backend.init(() => {
-      if (checkingSession) sessionAvailable = true;
-      else if (cloudState.enabled) checkCloudSession();
+    cloudState.enabled = await backend.init((active) => {
+      if (signingOut || !cloudState.enabled) return;
+      if (!active) {
+        stopLeaderboardLive();
+        stopPresence();
+      }
+      if (checkingSession) sessionChanged = active;
+      else checkCloudSession({ recheck: !active });
+    }, (status) => {
+      const element = document.getElementById('leaderboard-live-status');
+      if (!element) return;
+      element.hidden = !status;
+      element.textContent = status;
     });
+    if (!cloudState.enabled && backend.auth.returning) {
+      setSignInStatus('Could not connect to sign-in. Try again.', true);
+    }
   } catch (error) {
     cloudState.error = error;
+    if (backend.auth.returning) setSignInStatus('Could not connect to sign-in. Try again.', true);
     console.error('Could not load sign-in:', error);
   } finally {
     initializingCloud = false;
@@ -50,59 +83,90 @@ async function initCloud() {
   if (cloudState.enabled) await checkCloudSession();
 }
 
-async function checkCloudSession({ recheck = false, allowRetry = true } = {}) {
-  if (!backend.available || checkingSession) return;
+async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
+  if (!backend.available || checkingSession || signingOut) return;
   clearTimeout(sessionRetry);
   sessionRetry = null;
   checkingSession = true;
   cloudState.cloudReady = false;
+  const returning = backend.auth.returning;
+  if (returning) setSignInStatus('Finishing Google sign-in…');
   try {
-    const user = await backend.auth.currentUser({ recheck });
+    await backend.auth.completeSignIn?.();
+    const user = await backend.auth.currentUser({ recheck: recheck || returning });
+    if (signingOut) return;
     cloudState.user = user;
     cloudState.ready = true;
     cloudState.error = null;
+    if (returning) setSignInStatus('Signed in. Loading your gradebook…');
     updateAuthUI();
     const shouldSave = await pullOrSeedCloudData(user.id);
-    if (cloudState.user !== user) return;
+    if (cloudState.user !== user || signingOut || sessionChanged === false) return;
     // A failed initial read must not replace a restored gradebook or unshare its marks.
     cloudState.cloudReady = true;
+    if (returning) {
+      backend.auth.clearSignInReturn();
+      setSignInStatus(`Signed in as ${user.name || user.email || 'you'}.`);
+      window.setTimeout(() => {
+        if (cloudState.user === user && cloudState.cloudReady) setSignInStatus('');
+      }, 6000);
+    } else {
+      setSignInStatus('');
+    }
     if (shouldSave) queueCloudSync(true);
     queueLeaderboardSync();
     autoUpdateImportedSchedules();
   } catch (error) {
-    cloudState.error = error.code === 401 ? null : error;
-    if (error.code === 401) cloudState.user = null;
-    else if (allowRetry && (typeof error.code !== 'number' || error.code >= 500)) {
+    if (signingOut) return;
+    const signedOut = error.code === 401 && !backend.auth.hasSession;
+    const retryable = (returning && signedOut) || typeof error.code !== 'number' || error.code >= 500;
+    cloudState.error = signedOut ? null : error;
+    if (signedOut) cloudState.user = null;
+    if (retryable && attempt < sessionRetryDelays.length && navigator.onLine) {
       sessionRetry = window.setTimeout(() => {
-        if (!document.hidden && navigator.onLine) checkCloudSession({ recheck: true, allowRetry: false });
-      }, 1500);
+        sessionRetry = null;
+        if (!document.hidden && navigator.onLine) checkCloudSession({ recheck: true, attempt: attempt + 1 });
+      }, sessionRetryDelays[attempt]);
+    }
+    if (returning && !sessionRetry) {
+      setSignInStatus(signedOut
+        ? 'Google sign-in did not finish. Try again.'
+        : cloudState.user
+          ? 'Signed in, but your gradebook could not load. Try again.'
+          : 'Could not verify your sign-in. Try again.', true);
     }
     cloudState.ready = true;
     updateAuthUI();
   } finally {
     checkingSession = false;
-    if (sessionAvailable) {
-      sessionAvailable = false;
-      if (!cloudState.user && !cloudState.error) checkCloudSession();
+    const changed = sessionChanged;
+    sessionChanged = null;
+    if (!signingOut && (changed === false || (changed && !cloudState.user && !cloudState.error))) {
+      checkCloudSession({ recheck: !changed });
     }
   }
 }
 
 function resumeCloudSession() {
-  if (window.SAPPHIRE_PREVIEW || !navigator.onLine) return;
+  if (window.SAPPHIRE_PREVIEW || !navigator.onLine || signingOut) return;
   if (!cloudState.enabled) initCloud();
   else if (!cloudState.cloudReady) checkCloudSession({ recheck: true });
 }
 
 function handleAuthAction() {
-  if (!cloudState.enabled || !backend.available) return;
+  if (!cloudState.enabled || !backend.available || signingOut || openingGoogle) return;
   if (cloudState.user) {
+    signingOut = true;
+    clearTimeout(sessionRetry);
+    sessionRetry = null;
     backend.auth
       .signOut()
       .then(() => {
         cloudState.user = null;
         cloudState.error = null;
         cloudState.cloudReady = false;
+        backend.auth.clearSignInReturn?.();
+        setSignInStatus('');
         stopLeaderboardLive();
         stopPresence();
         updateAuthUI();
@@ -110,14 +174,23 @@ function handleAuthAction() {
       .catch((error) => {
         cloudState.error = error;
         updateAuthUI();
-      });
+      })
+      .finally(() => { signingOut = false; });
+    return;
+  }
+  if (checkingSession || (backend.auth.returning && sessionRetry)) return;
+  if (backend.auth.hasSession) {
+    checkCloudSession({ recheck: true });
     return;
   }
   const redirect = window.location.href;
+  openingGoogle = true;
+  setSignInStatus('Opening Google…');
   backend.auth.signIn(redirect).catch((error) => {
     console.error('Could not start sign-in:', error);
+    setSignInStatus('Could not open Google sign-in. Try again.', true);
     updateSyncStatus('Could not sign in • Stored on this device');
-  });
+  }).finally(() => { openingGoogle = false; });
 }
 
 function updateAuthUI() {
@@ -147,7 +220,7 @@ function updateAuthUI() {
     if (cloudState.ready) checkFriendStatusAndRenderLeaderboard();
     if (elements.onboardingAuth) {
       elements.onboardingAuth.disabled = false;
-      elements.onboardingAuth.innerHTML = `${iconHtml('sign-in')}Sign in with Google`;
+      elements.onboardingAuth.innerHTML = `${iconHtml('sign-in')}${backend.auth.hasSession ? 'Retry connection' : 'Sign in with Google'}`;
     }
     updateSyncStatus();
     return;
@@ -409,7 +482,7 @@ async function pullOrSeedCloudData(userId) {
     if (error?.code === 404) return true;
     throw error;
   }
-  if (cloudState.user?.id !== userId) return false;
+  if (cloudState.user?.id !== userId || signingOut || sessionChanged === false) return false;
   const remotePayload = readRemotePayload(doc);
   if (!remotePayload || typeof remotePayload !== 'object' || Array.isArray(remotePayload)) {
     throw new Error('Could not read the saved gradebook.');
@@ -519,6 +592,9 @@ async function clearCloudData() {
 
 async function signOutAfterReset() {
   if (!backend.available || !cloudState.user) return;
+  signingOut = true;
+  clearTimeout(sessionRetry);
+  sessionRetry = null;
   try {
     await backend.auth.signOut();
   } catch (error) {
@@ -526,11 +602,26 @@ async function signOutAfterReset() {
   } finally {
     cloudState.user = null;
     cloudState.error = null;
+    cloudState.cloudReady = false;
+    signingOut = false;
     updateAuthUI();
   }
 }
 
 function bindSyncEvents() {
+  function retrySignIn() {
+    if (!cloudState.enabled) {
+      if (window.Clerk) initCloud();
+      else window.location.reload();
+    } else if (cloudState.user || backend.auth.hasSession) {
+      checkCloudSession({ recheck: true });
+    } else {
+      handleAuthAction();
+    }
+  }
+  document.getElementById('cloud-sign-in-retry')?.addEventListener('click', retrySignIn);
+  document.getElementById('onboarding-sign-in-retry')?.addEventListener('click', retrySignIn);
+
   window.addEventListener('online', () => {
     if (!cloudState.cloudReady) resumeCloudSession();
     else queueCloudSync(true);

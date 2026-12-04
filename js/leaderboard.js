@@ -421,6 +421,7 @@ function startLeaderboardLive() {
 }
 
 function stopLeaderboardLive() {
+  clearTimeout(leaderboardRefreshTimer);
   if (!leaderboardUnsubscribe) return;
   try {
     leaderboardUnsubscribe();
@@ -666,7 +667,7 @@ function updateLeaderboardRanks(filter, users) {
   safeSetItem(LEADERBOARD_RANKS_KEY, JSON.stringify(stored));
 }
 
-// Placeholders that paintPresence() fills in, so the 30s repaint doesn't rebuild the list.
+// Placeholders that paintPresence() fills in without rebuilding the list.
 function presenceDotHtml(userId) {
   return `<span class="lb-presence-dot" data-presence-for="${escapeHtml(userId)}" hidden></span>`;
 }

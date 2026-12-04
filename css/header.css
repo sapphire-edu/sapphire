@@ -176,6 +176,26 @@
   text-align: center;
 }
 
+.cloud-sign-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.cloud-sign-in[hidden], .cloud-sign-in button[hidden],
+#onboarding-sign-in-notice[hidden], #onboarding-sign-in-retry[hidden] {
+  display: none;
+}
+
 .profile-menu-action {
   width: 100%;
   border: none;

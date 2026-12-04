@@ -47,7 +47,7 @@
 }
 
 /* The V1 eyebrow/title/description are replaced by the V2 ones next to them. */
-:root[data-ui="v2"] .leaderboard-header > div:first-child > :not(.v2-only) {
+:root[data-ui="v2"] .leaderboard-header > div:first-child > :not(.v2-only, .lb-live-status) {
   display: none;
 }
 

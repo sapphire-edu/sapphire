@@ -2,7 +2,7 @@ mod api;
 mod auth;
 mod db;
 
-use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc};
+use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -55,7 +55,7 @@ async fn events(State(app): State<App>, Friend(user): Friend) -> impl IntoRespon
     let lifetime = user
         .expires
         .saturating_sub(jsonwebtoken::get_current_timestamp());
-    let deadline = Instant::now() + std::time::Duration::from_secs(lifetime);
+    let deadline = Instant::now() + Duration::from_secs(lifetime);
     let events = stream::unfold((changes, true), move |(mut rx, first)| async move {
         if Instant::now() >= deadline {
             return None;
@@ -74,7 +74,10 @@ async fn events(State(app): State<App>, Friend(user): Friend) -> impl IntoRespon
             (rx, false),
         ))
     });
-    Sse::new(events).keep_alive(KeepAlive::default())
+    (
+        [(header::CACHE_CONTROL, "private, no-store, no-transform")],
+        Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(10))),
+    )
 }
 
 fn router(app: App, origin: HeaderValue) -> Router {
@@ -105,7 +108,7 @@ fn router(app: App, origin: HeaderValue) -> Router {
         .route("/schedules", get(api::schedules))
         .route("/events", get(events))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
-        .layer(SetResponseHeaderLayer::overriding(
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("private, no-store"),
         ))

@@ -19,6 +19,7 @@ Seven accounts kept their friends access. The 33 leaderboard rows are subject av
 ## Authentication and API
 
 - Clerk production uses Google only (`app_3MqFdvouxGyniXuLy7eYiy6hiUf`, `ins_3MqFuu5bJOpzovKqf36IB8hKlBK`). The Google callback is `https://clerk.sapphire.neonxsl.dev/v1/oauth_callback` and the hosted sign-in is `https://accounts.sapphire.neonxsl.dev/sign-in`.
+- New browser sessions have a one-year maximum lifetime and no inactivity timeout. Previously issued sessions keep their original expiry. Clerk still rotates the short-lived API tokens.
 - Each imported user has the original Appwrite ID as `external_id`. The normal session claims in `server/migration/clerk-config.json` include `aud: sapphire-api`, `sapphire_id` (`external_id` or the Clerk ID for a new user), email, name, and `friend` from Clerk public metadata. Google links to the matching verified email on the user's first sign-in. This was verified with a migrated account on staging, including the same gradebook ID and friends access.
 - The API verifies the signing key, Clerk issuer, audience, `sid`, expiry, and exact site origin in `azp`. The production API's CORS allowlist uses that same origin. Its `/me/data` reads and writes use the signed user ID. The `/leaderboard`, `/presence`, `/schedules`, and `/events` routes require `friend: true`; only an entry's owner can update or delete it. The event stream carries refresh notices and the browser retries or polls if it disconnects.
 

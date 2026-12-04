@@ -277,29 +277,57 @@ async fn shared_marks_keep_their_id_and_owner_across_retries_and_paging() {
 }
 
 #[tokio::test]
-async fn presence_notifies_streams_and_schedules_are_newest_first_read_only() {
+async fn leaderboard_and_presence_notify_streams() {
     let app = TestApp::new();
     let member = token(&claims("friend", true));
     let stream = app
         .send(Request::get("/events"), &member, Value::Null)
         .await;
     assert_eq!(stream.headers()[header::CONTENT_TYPE], "text/event-stream");
+    assert_eq!(
+        stream.headers()[header::CACHE_CONTROL],
+        "private, no-store, no-transform"
+    );
     let mut events = stream.into_body().into_data_stream();
     assert_eq!(
         events.next().await.unwrap().unwrap().as_ref(),
         b"data: refresh\n\n"
     );
-    app.send(Request::put("/presence"), &member, Value::Null)
-        .await;
-    let beat = tokio::time::timeout(std::time::Duration::from_secs(2), events.next())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
-    assert_eq!(beat.as_ref(), b"data: presence\n\n");
+    let writer = token(&claims("other-friend", true));
+    let mark = json!({"subjectName":"Math","assessmentName":"Average","score":85,"total":100,"percent":85});
+    for (request, payload, expected) in [
+        (Request::put("/presence"), Value::Null, "data: presence\n\n"),
+        (
+            Request::put("/leaderboard/live"),
+            mark,
+            "data: leaderboard\n\n",
+        ),
+        (
+            Request::delete("/leaderboard/live"),
+            Value::Null,
+            "data: leaderboard\n\n",
+        ),
+    ] {
+        assert_eq!(
+            app.send(request, &writer, payload).await.status(),
+            StatusCode::NO_CONTENT
+        );
+        let message = tokio::time::timeout(Duration::from_secs(2), events.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(message.as_ref(), expected.as_bytes());
+    }
     let list = app.get("/presence", &member).await;
-    assert_eq!(list[0]["userId"], "friend");
+    assert_eq!(list[0]["userId"], "other-friend");
     assert!(list[0]["lastSeen"].as_str().unwrap().ends_with('Z'));
+}
+
+#[tokio::test]
+async fn schedules_are_newest_first_and_read_only() {
+    let app = TestApp::new();
+    let member = token(&claims("friend", true));
     app.db.run(|db| {
         db.execute_batch("INSERT INTO schedules VALUES ('a','Term 1',NULL,'{}','2026-01-01'),('b','Term 2','New','{}','2026-04-01');")?;
         Ok(())

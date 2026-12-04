@@ -1,15 +1,16 @@
 // Presence: friends write a lastSeen heartbeat while the app is open, and the leaderboard
-// shows who's online (a heartbeat in the last 2 minutes) or when they were last seen.
+// shows who's online within the heartbeat window or when they were last seen.
 
-const PRESENCE_HEARTBEAT_MS = 60 * 1000;
-const PRESENCE_ONLINE_MS = 2 * 60 * 1000;
-const PRESENCE_REPAINT_MS = 30 * 1000;
+const PRESENCE_HEARTBEAT_MS = 25 * 1000;
+const PRESENCE_ONLINE_MS = 60 * 1000;
+const PRESENCE_REPAINT_MS = 5 * 1000;
 
 let presenceByUser = {};
 let presenceFetchId = 0;
 let presenceRunning = false;
 let presenceHeartbeatTimer = null;
 let presenceRepaintTimer = null;
+let presenceRefreshTimer = null;
 let presenceUnsubscribe = null;
 let presenceEventsBound = false;
 
@@ -35,8 +36,10 @@ function stopPresence() {
   presenceRunning = false;
   clearInterval(presenceHeartbeatTimer);
   clearInterval(presenceRepaintTimer);
+  clearTimeout(presenceRefreshTimer);
   presenceHeartbeatTimer = null;
   presenceRepaintTimer = null;
+  presenceRefreshTimer = null;
   if (presenceUnsubscribe) {
     try {
       presenceUnsubscribe();
@@ -55,6 +58,9 @@ function bindPresenceEvents() {
     if (!presenceRunning) return;
     sendPresenceHeartbeat();
     if (document.visibilityState === 'visible') fetchPresence();
+  });
+  window.addEventListener('online', () => {
+    if (presenceRunning && document.visibilityState === 'visible') sendPresenceHeartbeat();
   });
 }
 
@@ -97,7 +103,11 @@ function startPresenceLive() {
   if (presenceUnsubscribe) return;
   try {
     presenceUnsubscribe = backend.presence.subscribe(({ refresh, deleted, doc }) => {
-      if (refresh) return fetchPresence();
+      if (refresh) {
+        clearTimeout(presenceRefreshTimer);
+        presenceRefreshTimer = setTimeout(fetchPresence, 200);
+        return;
+      }
       if (deleted) {
         delete presenceByUser[doc?.userId];
       } else {
