@@ -82,6 +82,16 @@
     <link rel="stylesheet" href="css/v2/leaderboard.css" />
   </head>
   <body>
+    <div class="sign-in-toast" id="sign-in-toast">
+      <span class="sign-in-toast-icon" aria-hidden="true"></span>
+      <span class="sign-in-toast-message" role="status"></span>
+      <div class="sign-in-toast-actions">
+        <button class="sign-in-toast-retry" id="cloud-sign-in-retry" type="button" hidden>Retry</button>
+        <button class="sign-in-toast-close" id="sign-in-toast-close" type="button" aria-label="Dismiss sign-in notification" hidden>
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
     <button class="v2-banner" id="v2-banner" type="button">
       <span><strong>Update to the new look (V2)</strong></span>
       <span class="v2-banner-link">See what's new</span>
@@ -207,11 +217,6 @@
             </div>
           </div>
         </header>
-        <div class="cloud-sign-in" id="cloud-sign-in" hidden>
-          <span id="cloud-sign-in-status" role="status"></span>
-          <button class="ghost-button" id="cloud-sign-in-retry" type="button" hidden>Retry</button>
-        </div>
-
         <section class="view is-active" data-view="dashboard">
           <section class="v2-stats v2-only" id="v2-stats" aria-label="Overview"></section>
           <section class="week-summary v2-only" id="week-summary" aria-label="This week" hidden></section>
@@ -2143,10 +2148,6 @@
                   <i class="ph ph-qr-code button-icon" aria-hidden="true"></i>
                   Enter share code
                 </button>
-              </div>
-              <div class="form-actions" id="onboarding-sign-in-notice" hidden>
-                <span id="onboarding-sign-in-status" class="form-message" role="status"></span>
-                <button class="ghost-button" id="onboarding-sign-in-retry" type="button" hidden>Retry</button>
               </div>
             </div>
           </div>

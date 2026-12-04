@@ -24,6 +24,7 @@ let checkingSession = false;
 let sessionChanged = null;
 let initializingCloud = false;
 let sessionRetry = null;
+let signInToastTimer = null;
 let signingOut = false;
 let openingGoogle = false;
 const sessionRetryDelays = [1000, 2500, 5000, 8000];
@@ -34,19 +35,27 @@ function loadLastSync() {
   return Number.isFinite(value) ? value : 0;
 }
 
-function setSignInStatus(text, retry = false) {
-  for (const [container, label, action] of [
-    ['cloud-sign-in', 'cloud-sign-in-status', 'cloud-sign-in-retry'],
-    ['onboarding-sign-in-notice', 'onboarding-sign-in-status', 'onboarding-sign-in-retry'],
-  ]) {
-    const notice = document.getElementById(container);
-    const status = document.getElementById(label);
-    const button = document.getElementById(action);
-    if (!notice || !status || !button) continue;
-    notice.hidden = !text;
-    if (status.textContent !== text) status.textContent = text;
-    button.hidden = !retry;
+function setSignInStatus(text, type = 'loading') {
+  const toast = document.getElementById('sign-in-toast');
+  if (!toast) return;
+  clearTimeout(signInToastTimer);
+  signInToastTimer = null;
+
+  const message = toast.querySelector('.sign-in-toast-message');
+  if (message.textContent !== text) message.textContent = text;
+  toast.querySelector('.sign-in-toast-retry').hidden = !text || type !== 'error';
+  toast.querySelector('.sign-in-toast-close').hidden = !text;
+  if (!text) {
+    delete toast.dataset.type;
+    return;
   }
+
+  if (toast.dataset.type !== type) {
+    const icon = type === 'success' ? 'check-circle' : 'warning-circle';
+    toast.querySelector('.sign-in-toast-icon').innerHTML = type === 'loading' ? '' : iconHtml(icon, '');
+    toast.dataset.type = type;
+  }
+  if (type === 'success') signInToastTimer = window.setTimeout(() => setSignInStatus(''), 6000);
 }
 
 async function initCloud() {
@@ -69,11 +78,11 @@ async function initCloud() {
       element.textContent = status;
     });
     if (!cloudState.enabled && backend.auth.returning) {
-      setSignInStatus('Could not connect to sign-in. Try again.', true);
+      setSignInStatus('Could not connect to sign-in. Try again.', 'error');
     }
   } catch (error) {
     cloudState.error = error;
-    if (backend.auth.returning) setSignInStatus('Could not connect to sign-in. Try again.', true);
+    if (backend.auth.returning) setSignInStatus('Could not connect to sign-in. Try again.', 'error');
     console.error('Could not load sign-in:', error);
   } finally {
     initializingCloud = false;
@@ -106,10 +115,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     cloudState.cloudReady = true;
     if (returning) {
       backend.auth.clearSignInReturn();
-      setSignInStatus(`Signed in as ${user.name || user.email || 'you'}.`);
-      window.setTimeout(() => {
-        if (cloudState.user === user && cloudState.cloudReady) setSignInStatus('');
-      }, 6000);
+      setSignInStatus(`Signed in as ${user.name || user.email || 'you'}.`, 'success');
     } else {
       setSignInStatus('');
     }
@@ -133,7 +139,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
         ? 'Google sign-in did not finish. Try again.'
         : cloudState.user
           ? 'Signed in, but your gradebook could not load. Try again.'
-          : 'Could not verify your sign-in. Try again.', true);
+          : 'Could not verify your sign-in. Try again.', 'error');
     }
     cloudState.ready = true;
     updateAuthUI();
@@ -188,7 +194,7 @@ function handleAuthAction() {
   setSignInStatus('Opening Google…');
   backend.auth.signIn(redirect).catch((error) => {
     console.error('Could not start sign-in:', error);
-    setSignInStatus('Could not open Google sign-in. Try again.', true);
+    setSignInStatus('Could not open Google sign-in. Try again.', 'error');
     updateSyncStatus('Could not sign in • Stored on this device');
   }).finally(() => { openingGoogle = false; });
 }
@@ -620,7 +626,7 @@ function bindSyncEvents() {
     }
   }
   document.getElementById('cloud-sign-in-retry')?.addEventListener('click', retrySignIn);
-  document.getElementById('onboarding-sign-in-retry')?.addEventListener('click', retrySignIn);
+  document.getElementById('sign-in-toast-close')?.addEventListener('click', () => setSignInStatus(''));
 
   window.addEventListener('online', () => {
     if (!cloudState.cloudReady) resumeCloudSession();
