@@ -40,7 +40,10 @@ fn claims(id: &str, friend: bool) -> Value {
 }
 
 fn token(claims: &Value) -> String {
-    encode(&Header::new(Algorithm::RS256), claims, &keys().0).unwrap()
+    let mut header = Header::new(Algorithm::RS256);
+    // Clerk includes the original issued-at timestamp as a number in the JWT header.
+    header.extras.insert("oiat", get_current_timestamp());
+    encode(&header, claims, &keys().0).unwrap()
 }
 
 struct TestApp {
