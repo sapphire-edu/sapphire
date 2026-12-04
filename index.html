@@ -82,14 +82,16 @@
     <link rel="stylesheet" href="css/v2/leaderboard.css" />
   </head>
   <body>
-    <div class="sign-in-toast" id="sign-in-toast">
-      <span class="sign-in-toast-icon" aria-hidden="true"></span>
-      <span class="sign-in-toast-message" role="status"></span>
-      <div class="sign-in-toast-actions">
-        <button class="sign-in-toast-retry" id="cloud-sign-in-retry" type="button" hidden>Retry</button>
-        <button class="sign-in-toast-close" id="sign-in-toast-close" type="button" aria-label="Dismiss sign-in notification" hidden>
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
+    <div class="sign-in-toast-viewport">
+      <div class="sign-in-toast" id="sign-in-toast">
+        <span class="sign-in-toast-icon" aria-hidden="true"></span>
+        <span class="sign-in-toast-message" role="status"></span>
+        <div class="sign-in-toast-actions">
+          <button class="sign-in-toast-retry" id="cloud-sign-in-retry" type="button" hidden>Retry</button>
+          <button class="sign-in-toast-close" id="sign-in-toast-close" type="button" aria-label="Dismiss sign-in notification" hidden>
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
     </div>
     <button class="v2-banner" id="v2-banner" type="button">
@@ -179,8 +181,9 @@
                     >?</span
                   >
                 </div>
-                <div id="profile-card-name" class="profile-card-name">
-                  Not signed in
+                <div class="profile-card-details">
+                  <div id="profile-card-name" class="profile-card-name">Not signed in</div>
+                  <div id="sync-status" class="profile-sync-status">Private • Stored on this device</div>
                 </div>
               </div>
               <button
@@ -201,19 +204,14 @@
             <div class="section-eyebrow">Welcome back</div>
             <div class="page-title" id="page-greeting">Sapphire Gradebook</div>
           </div>
-          <div class="page-header-side">
-            <div class="topbar-meta" id="sync-status">
-              Private • Stored on this device
-            </div>
-            <div class="quick-add v2-only" id="quick-add">
-              <button class="primary-button with-icon" id="quick-add-button" type="button" aria-haspopup="menu" aria-expanded="false">
-                <i class="ph ph-plus button-icon" aria-hidden="true"></i>
-                Add mark
-              </button>
-              <div class="quick-add-menu" id="quick-add-menu" role="menu" aria-label="Add a mark to" hidden>
-                <div class="quick-add-title">Add a mark to…</div>
-                <div class="quick-add-list" id="quick-add-list"></div>
-              </div>
+          <div class="quick-add v2-only" id="quick-add">
+            <button class="primary-button with-icon" id="quick-add-button" type="button" aria-haspopup="menu" aria-expanded="false">
+              <i class="ph ph-plus button-icon" aria-hidden="true"></i>
+              Add mark
+            </button>
+            <div class="quick-add-menu" id="quick-add-menu" role="menu" aria-label="Add a mark to" hidden>
+              <div class="quick-add-title">Add a mark to…</div>
+              <div class="quick-add-list" id="quick-add-list"></div>
             </div>
           </div>
         </header>

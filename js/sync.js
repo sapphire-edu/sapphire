@@ -347,17 +347,15 @@ function updateSyncStatus(customMessage) {
     return;
   }
 
-  const label = cloudState.user.name || cloudState.user.email || 'Account';
   if (cloudState.syncingVisible) {
-    elements.syncStatus.textContent = `Syncing… • ${label}`;
+    elements.syncStatus.textContent = 'Syncing…';
     return;
   }
   if (cloudState.error) {
-    elements.syncStatus.textContent = `Sync issue • ${label}`;
+    elements.syncStatus.textContent = 'Sync issue';
     return;
   }
-  const syncLabel = formatSyncTimestamp(cloudState.lastSyncedAt);
-  elements.syncStatus.textContent = `Signed in as ${label} • ${syncLabel}`;
+  elements.syncStatus.textContent = formatSyncTimestamp(cloudState.lastSyncedAt);
 }
 
 function formatSyncTimestamp(timestamp) {

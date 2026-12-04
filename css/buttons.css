@@ -6,11 +6,6 @@
   margin-top: 4px;
 }
 
-.topbar-meta {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
 .brand {
   display: flex;
   align-items: center;

@@ -30,16 +30,6 @@
   white-space: nowrap;
 }
 
-:root[data-ui="v2"] .page-header-side {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-:root[data-ui="v2"] .topbar-meta {
-  color: var(--text-tertiary);
-}
-
 /* ── Type ── */
 
 :root[data-ui="v2"] .section-eyebrow {

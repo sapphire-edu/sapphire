@@ -80,10 +80,6 @@
     font-size: 22px;
   }
 
-  :root[data-ui="v2"] .topbar-meta {
-    display: none;
-  }
-
   :root[data-ui="v2"] .v2-stat {
     padding: 14px 16px;
   }

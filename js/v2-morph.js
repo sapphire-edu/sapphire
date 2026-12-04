@@ -10,7 +10,6 @@ const V2_MORPH_PARTS = [
   '.app-bar .nav-item',
   '.app-actions > button',
   '.page-header .page-title',
-  '#sync-status',
   '#quick-add-button',
   '[data-view].is-active .card',
   '[data-view].is-active .v2-stats',

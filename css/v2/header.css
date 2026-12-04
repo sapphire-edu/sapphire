@@ -300,6 +300,10 @@
   font-weight: 600;
 }
 
+:root[data-ui="v2"] .profile-card-details {
+  text-align: left;
+}
+
 :root[data-ui="v2"] .profile-card-name {
   font-size: 14px;
   font-weight: 500;

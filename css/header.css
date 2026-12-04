@@ -176,16 +176,34 @@
   text-align: center;
 }
 
-/* Keep one live region mounted, even when there is no toast to show. */
-.sign-in-toast {
+.profile-card-details {
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.profile-sync-status {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.sign-in-toast-viewport {
   --toast-gutter: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   position: fixed;
   top: max(12px, env(safe-area-inset-top, 0px));
-  inset-inline: var(--toast-gutter);
+  left: 0;
+  right: 0;
   z-index: 210;
-  width: fit-content;
-  max-width: min(300px, calc(100% - 2 * var(--toast-gutter)));
-  margin-inline: auto;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--toast-gutter);
+  pointer-events: none;
+}
+
+.sign-in-toast {
+  min-width: 0;
+  max-width: 300px;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
@@ -201,12 +219,13 @@
   line-height: 1.45;
 }
 
+/* Keep the live region mounted so status changes can be announced. */
 .sign-in-toast:not([data-type]) {
   opacity: 0;
-  pointer-events: none;
 }
 
 .sign-in-toast[data-type] {
+  pointer-events: auto;
   animation: sign-in-toast-in 180ms ease-out both;
 }
 
