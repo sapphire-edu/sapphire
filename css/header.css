@@ -178,18 +178,19 @@
 
 /* Keep one live region mounted, even when there is no toast to show. */
 .sign-in-toast {
+  --toast-gutter: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   position: fixed;
-  top: max(16px, env(safe-area-inset-top, 0px));
-  right: max(16px, env(safe-area-inset-right, 0px));
-  left: max(16px, env(safe-area-inset-left, 0px));
+  top: max(12px, env(safe-area-inset-top, 0px));
+  inset-inline: var(--toast-gutter);
   z-index: 210;
-  max-width: 360px;
-  margin-left: auto;
+  width: fit-content;
+  max-width: min(300px, calc(100% - 2 * var(--toast-gutter)));
+  margin-inline: auto;
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px;
-  padding: 12px;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
   border: 1px solid var(--popover-border, var(--card-border));
   border-radius: var(--radius-lg, 12px);
   background: var(--popover-surface, var(--bg-secondary));
@@ -212,15 +213,15 @@
 .sign-in-toast-icon {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 28px;
-  font-size: 18px;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
 }
 
 .sign-in-toast[data-type="loading"] .sign-in-toast-icon::before {
   content: "";
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border: 2px solid var(--card-border);
   border-top-color: var(--text-primary);
   border-radius: 50%;
@@ -236,7 +237,6 @@
 }
 
 .sign-in-toast-message {
-  padding-block: 5px;
   overflow-wrap: anywhere;
 }
 
