@@ -17,9 +17,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="docs/screenshots/dashboard-dark.webp" />
     <link rel="icon" href="favicon.png" />
-    <link rel="stylesheet" href="css/tokens.css?v=20261216" />
-    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216" />
-    <link rel="stylesheet" href="css/product.css?v=20261216" />
+    <link rel="stylesheet" href="css/tokens.css?v=20261216b" />
+    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216b" />
+    <link rel="stylesheet" href="css/product.css?v=20261216b" />
     <script>
       // Theme before first paint: ?theme=, then a saved choice, then the system.
       try {
@@ -84,7 +84,7 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/dashboard-light.webp?v=20261216"
+                src="docs/screenshots/dashboard-light.webp?v=20261216b"
                 width="2880"
                 height="1800"
                 alt="Sapphire's dashboard: an 83.0% average, a B+ overall grade, today's timetable and each subject's current average."
@@ -92,7 +92,7 @@
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/dashboard-dark.webp?v=20261216"
+                src="docs/screenshots/dashboard-dark.webp?v=20261216b"
                 width="2880"
                 height="1800"
                 alt="Sapphire's dashboard: an 83.0% average, a B+ overall grade, today's timetable and each subject's current average."
@@ -103,9 +103,9 @@
         </div>
       </section>
 
-      <section class="section" id="screens">
+      <section class="band band--full" id="screens">
         <div class="shell">
-          <div class="section__head">
+          <div class="band__head">
             <h2>Log a mark, watch the line move</h2>
             <p>
               Eighteen assessments across five subjects, weighted as they land. The trend, the letter
@@ -116,99 +116,145 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/analytics-light.webp?v=20261216"
+                src="docs/screenshots/analytics-light.webp?v=20261216d"
                 width="2880"
                 height="1800"
-                loading="lazy"
-                alt="The Analytics tab in the light theme: an 83.0% average, marks over time, and each subject's progress towards its target."
+                alt="The Analytics tab: an 83.0% average, marks over time, and each subject's progress towards its target."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/analytics-dark.webp?v=20261216"
+                src="docs/screenshots/analytics-dark.webp?v=20261216d"
                 width="2880"
                 height="1800"
-                loading="lazy"
-                alt="The Analytics tab in the dark theme: an 83.0% average, marks over time, and each subject's progress towards its target."
+                alt="The Analytics tab: an 83.0% average, marks over time, and each subject's progress towards its target."
               />
             </div>
+            <figcaption>Analytics, eighteen marks across five subjects.</figcaption>
           </figure>
         </div>
       </section>
 
-      <section class="section" id="week">
-        <div class="shell">
-          <div class="section__head">
+      <section class="band" id="week">
+        <div class="shell duo">
+          <div class="duo__copy">
             <h2>The week, already filled in</h2>
             <p>
               Week A and Week B, period by period, with rooms and teachers. The calendar of what's due
               sits beside it, so Friday's task is in view on Monday.
             </p>
           </div>
-          <figure class="browser browser--plain">
+          <figure class="browser browser--plain duo__visual">
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/timetable-light.webp?v=20261216"
+                src="docs/screenshots/timetable-light.webp?v=20261216d"
                 width="2880"
                 height="1800"
-                loading="lazy"
-                alt="The timetable in the light theme: a Week A grid with each period's subject, room and teacher, above today's classes."
+                alt="The timetable: a Week A grid with each period's subject, room and teacher, above today's classes."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/timetable-dark.webp?v=20261216"
+                src="docs/screenshots/timetable-dark.webp?v=20261216d"
                 width="2880"
                 height="1800"
-                loading="lazy"
-                alt="The timetable in the dark theme: a Week A grid with each period's subject, room and teacher, above today's classes."
+                alt="The timetable: a Week A grid with each period's subject, room and teacher, above today's classes."
               />
             </div>
+            <figcaption>Six periods a day, recess at 11:20.</figcaption>
           </figure>
         </div>
       </section>
 
-      <section class="section section--text" id="wrapped">
-        <div class="shell">
-          <h2>Wrapped, when the year's over</h2>
-          <p>
-            Sixteen slides of your own year, in the theme you've been using, ending on a report card you
-            can save as an image or copy as text.
-          </p>
-        </div>
-      </section>
-
-      <section class="section section--text" id="privacy">
-        <div class="shell">
-          <h2>Your marks never leave the browser</h2>
-          <p>
-            Guest mode is the whole app. Marks are saved on this device, nothing is uploaded, and Google
-            sign-in is only there if you want them on a second one.
-          </p>
-        </div>
-      </section>
-
-      <section class="section section--close" id="open">
-        <div class="shell">
-          <h2>Log your next mark</h2>
-          <p>Adding a subject is the only setup. The first average appears as soon as you add one.</p>
-          <div class="hero__actions">
-            <a class="btn btn--primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+      <section class="band band--flip" id="wrapped">
+        <div class="shell duo duo--flip">
+          <div class="duo__copy">
+            <h2>Wrapped, when the year's over</h2>
+            <p>
+              Sixteen slides of your own year, in the theme you've been using, ending on a report card
+              you can save as an image or copy as text.
+            </p>
           </div>
-          <figure class="phone">
-            <img
-              class="shot shot--light"
-              src="docs/screenshots/mobile-light.webp?v=20261216"
-              width="780"
-              height="1688"
-              alt="The Sapphire dashboard on a phone in the light theme: the average and grade cards, today's timetable and the subject list."
-            />
-            <img
-              class="shot shot--dark"
-              src="docs/screenshots/mobile-dark.webp?v=20261216"
-              width="780"
-              height="1688"
-              alt="The Sapphire dashboard on a phone in the dark theme: the average and grade cards, today's timetable and the subject list."
-            />
+          <figure class="browser browser--plain duo__visual">
+            <div class="browser__screen">
+              <img
+                class="shot shot--light"
+                src="docs/screenshots/wrapped-light.webp?v=20261216d"
+                width="1752"
+                height="1194"
+                alt="Sapphire Wrapped on its last slide: Alex's report card, each subject's marks and average, and an 83% weighted average."
+              />
+              <img
+                class="shot shot--dark"
+                src="docs/screenshots/wrapped-dark.webp?v=20261216d"
+                width="1752"
+                height="1194"
+                alt="Sapphire Wrapped on its last slide: Alex's report card, each subject's marks and average, and an 83% weighted average."
+              />
+            </div>
+            <figcaption>The report card, the last of sixteen slides.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band" id="privacy">
+        <div class="shell duo">
+          <div class="duo__copy">
+            <h2>Your marks never leave the browser</h2>
+            <p>
+              Guest mode is the whole app. Marks are saved on this device and nothing is uploaded, so
+              the only copy is the one you can clear from Settings.
+            </p>
+          </div>
+          <figure class="browser browser--plain duo__visual">
+            <div class="browser__screen">
+              <img
+                class="shot shot--light"
+                src="docs/screenshots/settings-light.webp?v=20261216d"
+                width="2880"
+                height="1800"
+                alt="Sapphire's Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
+              />
+              <img
+                class="shot shot--dark"
+                src="docs/screenshots/settings-dark.webp?v=20261216d"
+                width="2880"
+                height="1800"
+                alt="Sapphire's Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
+              />
+            </div>
+            <figcaption>Settings, where reminders stay per device and data clears in one press.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band band--close" id="open">
+        <div class="shell duo duo--phone">
+          <div class="duo__copy">
+            <h2>Log your next mark</h2>
+            <p>Adding a subject is the only setup. The first average appears as soon as you add one.</p>
+            <div class="hero__actions hero__actions--start">
+              <a class="btn btn--primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+            </div>
+            <p class="hero__note hero__note--start">Works in any modern browser. Nothing to install.</p>
+          </div>
+          <figure class="browser browser--plain duo__visual phone">
+            <div class="browser__screen">
+              <img
+                class="shot shot--light"
+                src="docs/screenshots/mobile-light.webp?v=20261216d"
+                width="780"
+                height="1688"
+                alt="The Sapphire dashboard on a phone: the average and grade cards, today's timetable and the subject list."
+              />
+              <img
+                class="shot shot--dark"
+                src="docs/screenshots/mobile-dark.webp?v=20261216d"
+                width="780"
+                height="1688"
+                alt="The Sapphire dashboard on a phone: the average and grade cards, today's timetable and the subject list."
+              />
+            </div>
+            <figcaption>Five subjects on one screen.</figcaption>
           </figure>
         </div>
       </section>
