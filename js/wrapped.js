@@ -155,6 +155,36 @@ function buildWrappedStats(year) {
   const best = assessments.reduce((top, item) => (item.pct > top.pct ? item : top), assessments[0]);
   const bestItems = assessments.filter((assessment) => Math.abs(assessment.pct - best.pct) < 0.05);
 
+  const headToHead =
+    subjectRows.length >= 2 && Number.isFinite(subjectRows[1].average)
+      ? {
+          leader: subjectRows[0],
+          chaser: subjectRows[1],
+          gap: subjectRows[0].average - subjectRows[1].average,
+        }
+      : null;
+
+  // The mark whose presence moves its subject's average the most, with or without it.
+  const influences = [];
+  subjectRows.forEach((row) => {
+    if (row.items.length < 3) return;
+    row.items.forEach((item) => {
+      const without = weightedAverage(row.items.filter((entry) => entry.id !== item.id));
+      if (without === null) return;
+      influences.push({
+        item,
+        subjectName: row.name,
+        subjectColor: row.color,
+        average: row.average,
+        without,
+        delta: row.average - without,
+      });
+    });
+  });
+  influences.sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta));
+  // The slide leads with the best thing a single mark did; only a year without a lift shows a drag.
+  const influence = influences.find((entry) => entry.delta > 0.05) || influences[0] || null;
+
   // Where the year climbed: the second half of a subject's marks against its first half.
   const climbs = subjectRows
     .filter((subject) => subject.count >= 3)
@@ -311,6 +341,8 @@ function buildWrappedStats(year) {
     grade: getLetterGrade(overall),
     best,
     bestItems,
+    headToHead,
+    influence,
     improved,
     tough,
     months,
@@ -437,11 +469,8 @@ function wrappedRunSentence(stats) {
   if (stats.bestRun < 2 || !names.length) {
     return 'The next streak starts with the next mark you log.';
   }
-  const list =
-    names.length <= 2
-      ? names.map(escapeHtml).join(' and ')
-      : `${escapeHtml(names[0])}, ${escapeHtml(names[1])} and ${names.length - 2} more`;
-  return `That run ran through ${list}.`;
+  if (names.length > 2) return `That run crossed ${names.length} subjects without a break.`;
+  return `That run ran through ${names.map(escapeHtml).join(' and ')}.`;
 }
 
 function buildWrappedSlides(stats) {
@@ -718,77 +747,86 @@ function buildWrappedSlides(stats) {
       </div>`,
   });
 
-  const bandTotal = Math.max(1, stats.marks);
-  slides.push({
-    id: 'bands',
-    tone: 'paper',
-    label: 'Where your marks landed',
-    html: `
-      <div class="w-frame">
-        ${wrappedRise(wrappedHead('Where your marks landed.'), 0)}
-        ${wrappedRise(
-          `<div class="w-bandbar" role="img" aria-label="Share of marks by grade band: ${stats.bands
-            .map((band) => `${band.label}: ${band.count}`)
-            .join(', ')}.">
-            ${stats.bands
-              .filter((band) => band.count > 0)
-              .map(
-                (band) =>
-                  `<span class="w-band w-band--${band.key}" style="--w:${((band.count / bandTotal) * 100).toFixed(
-                    2
-                  )}%"></span>`
-              )
-              .join('')}
-          </div>`,
-          1
-        )}
-        ${wrappedRise(
-          `<ul class="w-bands">
-            ${stats.bands
-              .map(
-                (band) => `
-              <li class="w-band-row">
-                <span class="w-band-swatch w-band-swatch--${band.key}" aria-hidden="true"></span>
-                <span class="w-band-label">${escapeHtml(band.label)}</span>
-                <span class="w-band-count">${band.count}</span>
-              </li>`
-              )
-              .join('')}
-          </ul>`,
-          2
-        )}
-        ${wrappedRise(
-          `<p class="w-line">${
-            stats.bands[0].count === 0
-              ? 'No A range marks this year. Room above, then.'
-              : `${stats.bands[0].count} of ${stats.marks} marks landed in the A range.`
-          }</p>`,
-          3
-        )}
-      </div>`,
-  });
-
-  if (stats.heaviest) {
+  if (stats.headToHead) {
+    const { leader, chaser, gap } = stats.headToHead;
     slides.push({
-      id: 'weight',
+      id: 'versus',
       tone: 'paper',
-      label: 'The one that carried the most',
+      label: 'Your top two, head to head',
       html: `
         <div class="w-frame">
-          ${wrappedRise(wrappedHead('The one that carried the most.'), 0)}
-          ${wrappedRise(`<p class="w-lead-name">${escapeHtml(stats.heaviest.name)}</p>`, 1)}
+          ${wrappedRise(wrappedHead('Your top two, head to head.'), 0)}
           ${wrappedRise(
-            `<p class="w-big w-big--mid"><span data-count="${stats.heaviest.weight}" data-decimals="0">${wrappedNumber(
-              stats.heaviest.weight,
-              0
-            )}</span><span class="w-unit">% weight</span></p>`,
+            `<p class="w-line">${escapeHtml(leader.name)} leads ${escapeHtml(chaser.name)} by ${wrappedNumber(
+              gap
+            )} ${Math.abs(gap) < 1 ? 'of a point' : 'points'}.</p>`,
+            1
+          )}
+          ${wrappedRise(
+            `<div class="w-h2h">
+              ${[leader, chaser]
+                .map(
+                  (subject, index) => `
+                <div class="w-h2h-row${index === 0 ? ' is-leader' : ''}" style="--i:${index}">
+                  <span class="w-h2h-name"><span class="w-card-mark" style="--subject-color:${
+                    subject.color
+                  }"></span>${escapeHtml(subject.name)}</span>
+                  <span class="w-h2h-value">${wrappedNumber(subject.average)}%${
+                    index === 0 ? `<span class="w-h2h-gap">+${wrappedNumber(gap)}</span>` : ''
+                  }</span>
+                  <span class="w-h2h-bar" style="--subject-color:${subject.color};--v:${clamp(
+                    subject.average,
+                    0,
+                    100
+                  ).toFixed(1)}%"><i></i></span>
+                </div>`
+                )
+                .join('')}
+            </div>`,
             2
           )}
           ${wrappedRise(
-            `<p class="w-line">${escapeHtml(stats.heaviest.subjectName)}, ${wrappedLongDate(
-              stats.heaviest.date
-            )}. The heaviest single task you logged this year.</p>`,
+            `<p class="w-note">${leader.count + chaser.count} marks between them.</p>`,
             3
+          )}
+        </div>`,
+    });
+  }
+
+  if (stats.influence) {
+    const { item, subjectName, subjectColor, average, without, delta } = stats.influence;
+    const lift = delta >= 0;
+    slides.push({
+      id: 'needle',
+      tone: 'paper',
+      label: 'The mark that moved the needle',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead('The mark that moved the needle.'), 0)}
+          ${wrappedRise(`<p class="w-lead-name">${escapeHtml(item.name)}</p>`, 1)}
+          ${wrappedRise(
+            `<p class="w-note"><span class="w-card-mark" style="--subject-color:${subjectColor}"></span>${escapeHtml(
+              subjectName
+            )}, ${wrappedLongDate(item.date)}</p>`,
+            2
+          )}
+          ${wrappedRise(
+            `<p class="w-big w-big--mid"><span data-count="${Math.abs(delta)}" data-decimals="1">${wrappedNumber(
+              Math.abs(delta)
+            )}</span><span class="w-unit">points ${lift ? 'of lift' : 'of drag'}</span></p>`,
+            3
+          )}
+          ${wrappedRise(
+            `<p class="w-line">${
+              lift
+                ? `Without it, ${escapeHtml(subjectName)} would sit at ${wrappedNumber(without)}% instead of ${wrappedNumber(
+                    average
+                  )}%.`
+                : `It held ${escapeHtml(subjectName)} back: the average would be ${wrappedNumber(
+                    without
+                  )}% without it.`
+            }</p>`,
+            4
           )}
         </div>`,
     });
@@ -797,18 +835,24 @@ function buildWrappedSlides(stats) {
   slides.push({
     id: 'run',
     tone: 'paper',
-    label: 'You kept showing up',
+    label: 'Your longest run',
     html: `
       <div class="w-frame">
-        ${wrappedRise(wrappedHead('You kept showing up.'), 0)}
+        ${wrappedRise(wrappedHead('Your longest run.'), 0)}
         ${wrappedRise(
-          `<div class="w-figures">
-            ${wrappedFigure(stats.bestRun, 'marks in a row at 75 or above')}
-            ${wrappedFigure(stats.gapDays, 'days between marks, on average')}
-          </div>`,
+          `<p class="w-big w-big--mid"><span data-count="${stats.bestRun}" data-decimals="0">${stats.bestRun}</span><span class="w-unit">${
+            stats.bestRun === 1 ? 'mark' : 'marks'
+          } in a row</span></p>`,
           1
         )}
-        ${wrappedRise(`<p class="w-line">${wrappedRunSentence(stats)}</p>`, 2)}
+        ${wrappedRise(
+          `<div class="w-ticks" role="img" aria-label="${stats.bestRun} marks in a row at 75 or above.">
+            ${Array.from({ length: Math.min(stats.bestRun, 24) }, (_, index) => `<i class="is-fill" style="--i:${index}"></i>`).join('')}
+            ${stats.bestRun > 24 ? '<span class="w-ticks-more">and more</span>' : ''}
+          </div>`,
+          2
+        )}
+        ${wrappedRise(`<p class="w-line">${wrappedRunSentence(stats)}</p>`, 3)}
       </div>`,
   });
 
@@ -1132,13 +1176,13 @@ function animateWrappedNumbers(slide) {
       element.textContent = wrappedNumber(target, decimals);
       return;
     }
-    const started = performance.now();
-    const duration = 720;
+    const duration = 1150;
+    const started = performance.now() + 180;
     element.textContent = '0';
     const step = (now) => {
       if (token !== wrappedUi.animToken) return;
-      const progress = Math.min(1, (now - started) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const progress = Math.min(1, Math.max(0, (now - started) / duration));
+      const eased = 1 - Math.pow(1 - progress, 4);
       element.textContent = (target * eased).toFixed(decimals);
       if (progress < 1) requestAnimationFrame(step);
       else element.textContent = wrappedNumber(target, decimals);
