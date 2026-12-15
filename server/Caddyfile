@@ -23,14 +23,35 @@ http://sapphire-stage.neonxsl.dev:8788 {
 	import sapphire 127.0.0.1:8081 /srv/sapphire-stage/current
 }
 
+(product-static) {
+	encode
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+	file_server
+}
+
 http://sapphire.neonxsl.dev:8788 {
 	bind 127.0.0.1
+	root * /srv/sapphire-product/current
 	handle_path /api/* {
 		reverse_proxy 127.0.0.1:8080 {
 			flush_interval -1
 		}
 	}
+	handle /api {
+		respond 404
+	}
+	handle /css/* {
+		header Cache-Control "public, max-age=604800"
+		import product-static
+	}
+	handle /docs/* {
+		header Cache-Control "public, max-age=604800"
+		import product-static
+	}
 	handle {
-		redir https://app.sapphire.neonxsl.dev{uri} 302
+		header Cache-Control "no-cache"
+		try_files {path} /product.html
+		import product-static
 	}
 }

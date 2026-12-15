@@ -1,0 +1,46 @@
+name: Deploy product page
+
+on:
+  push:
+    branches: [main, product-page]
+    paths:
+      - product.html
+      - css/tokens.css
+      - css/v2/tokens.css
+      - css/product.css
+      - favicon.png
+      - docs/screenshots/**
+      - server/deploy-product.sh
+      - .github/workflows/product.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-product
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production-product
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy to the VPS
+        env:
+          DEPLOY_KEY: ${{ secrets.SAPPHIRE_PRODUCT_DEPLOY_KEY }}
+          DEPLOY_TARGET: ${{ vars.SAPPHIRE_DEPLOY_TARGET }}
+          KNOWN_HOST: ${{ vars.SAPPHIRE_DEPLOY_KNOWN_HOST }}
+        run: |
+          test -n "$DEPLOY_KEY" && test -n "$DEPLOY_TARGET" && test -n "$KNOWN_HOST"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          trap 'rm -f ~/.ssh/id_ed25519' EXIT
+          printf '%s\n' "$KNOWN_HOST" >> ~/.ssh/known_hosts
+          unset DEPLOY_KEY
+          bash server/deploy-product.sh "$DEPLOY_TARGET"
