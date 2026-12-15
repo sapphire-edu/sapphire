@@ -46,6 +46,66 @@ function wrappedReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// Canvas normalises any CSS colour it understands to hex or rgb(), which is what the
+// rest of this file needs to reason about it.
+function wrappedCanvasColor(color) {
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) return '';
+  probe.fillStyle = '#000000';
+  probe.fillStyle = color;
+  return probe.fillStyle;
+}
+
+function wrappedLuminance(color) {
+  const normalized = wrappedCanvasColor(color);
+  let red;
+  let green;
+  let blue;
+  if (normalized.startsWith('#')) {
+    const hex = normalized.slice(1);
+    if (hex.length === 3) {
+      red = parseInt(hex[0] + hex[0], 16);
+      green = parseInt(hex[1] + hex[1], 16);
+      blue = parseInt(hex[2] + hex[2], 16);
+    } else {
+      red = parseInt(hex.slice(0, 2), 16);
+      green = parseInt(hex.slice(2, 4), 16);
+      blue = parseInt(hex.slice(4, 6), 16);
+    }
+  } else {
+    const match = normalized.match(/rgba?\(([^)]+)\)/);
+    if (!match) return null;
+    const parts = match[1].split(',').map((part) => Number.parseFloat(part.trim()));
+    red = parts[0];
+    green = parts[1];
+    blue = parts[2];
+  }
+  if (![red, green, blue].every((value) => Number.isFinite(value))) return null;
+  const channel = (value) => {
+    const scaled = value / 255;
+    return scaled <= 0.03928 ? scaled / 12.92 : Math.pow((scaled + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
+}
+
+// The theme decides the accent, so the deck picks whichever ink actually reads on it.
+function applyWrappedTheme(root) {
+  const accent = getComputedStyle(root).getPropertyValue('--accent').trim() || '#0a84ff';
+  const accentLuminance = wrappedLuminance(accent);
+  const lightInk = 'oklch(96% 0.008 92)';
+  const darkInk = 'oklch(19% 0.014 258)';
+  if (accentLuminance === null) {
+    root.style.setProperty('--w-on-accent', darkInk);
+    return;
+  }
+  const ratio = (ink) => {
+    const value = wrappedLuminance(ink);
+    if (value === null) return 0;
+    return (Math.max(value, accentLuminance) + 0.05) / (Math.min(value, accentLuminance) + 0.05);
+  };
+  root.style.setProperty('--w-on-accent', ratio(darkInk) >= ratio(lightInk) ? darkInk : lightInk);
+}
+
 // One decimal at most, and no trailing ".0", so 92 reads as 92 and 92.44 as 92.4.
 function wrappedNumber(value, digits = 1) {
   if (!Number.isFinite(value)) return '--';
@@ -453,7 +513,7 @@ function buildWrappedSlides(stats) {
 
   slides.push({
     id: 'counted',
-    tone: 'pear',
+    tone: 'accent',
     label: 'The year, counted',
     html: `
       <div class="w-frame">
@@ -806,7 +866,7 @@ function buildWrappedSlides(stats) {
     const days = Math.max(0, Math.round((dateStringValue(stats.next.date) - todayValue) / 86400000));
     slides.push({
       id: 'ahead',
-      tone: 'pear',
+      tone: 'accent',
       label: 'Still to come',
       html: `
         <div class="w-frame">
@@ -1003,6 +1063,8 @@ function goToWrappedSlide(index, options = {}) {
     else segment.removeAttribute('aria-current');
   });
 
+  wrappedUi.root.dataset.tone = slides[target].tone || 'paper';
+
   const prev = wrappedUi.root.querySelector('[data-wrapped="prev"]');
   const next = wrappedUi.root.querySelector('[data-wrapped="next"]');
   if (prev) prev.disabled = target === 0;
@@ -1049,6 +1111,7 @@ function openWrapped(options = {}) {
   wrappedUi.lastFocus = document.activeElement;
   wrappedUi.index = 0;
   root.hidden = false;
+  applyWrappedTheme(root);
   root.classList.add('is-open');
   document.body.classList.add('modal-open');
   renderWrappedDeck(Math.max(0, (options.slide || 1) - 1));
@@ -1125,11 +1188,14 @@ function wrappedCardCanvas(stats) {
   const context = canvas.getContext('2d');
   if (!context) return null;
 
-  const paper = '#f7f3e6';
-  const ink = '#1a1c28';
-  const muted = '#5c5e6a';
-  const rule = '#d9d3c0';
-  const pear = '#f2d64b';
+  const styles = getComputedStyle(wrappedUi.root || document.body);
+  const token = (name, fallback) => wrappedCanvasColor(styles.getPropertyValue(name).trim()) || fallback;
+  const paper = token('--w-paper', '#f7f3e6');
+  const ink = token('--w-ink', '#1a1c28');
+  const muted = token('--w-muted', '#5c5e6a');
+  const rule = token('--w-rule', '#d9d3c0');
+  const accent = token('--w-accent', '#f2d64b');
+  const onAccent = token('--w-on-accent', '#1a1c28');
   const display = '"Chillax", ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
   const columns = { marks: width - pad - 290, average: width - pad - 175, grade: width - pad };
 
@@ -1151,11 +1217,11 @@ function wrappedCardCanvas(stats) {
   context.save();
   context.translate(width - pad - 96, 224);
   context.rotate(-0.09);
-  context.fillStyle = pear;
+  context.fillStyle = accent;
   context.beginPath();
   context.arc(0, 0, 108, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = ink;
+  context.fillStyle = onAccent;
   context.font = `600 88px ${display}`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
