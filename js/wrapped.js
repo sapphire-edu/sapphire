@@ -183,7 +183,8 @@ function buildWrappedStats(year) {
     if (months[month]) months[month].count += 1;
   });
   const peakCount = Math.max(...months.map((month) => month.count));
-  const peakMonth = months.find((month) => month.count === peakCount && month.count > 0) || null;
+  const peakMonths = peakCount > 0 ? months.filter((month) => month.count === peakCount) : [];
+  const peakMonth = peakMonths[0] || null;
 
   const bands = WRAPPED_BANDS.map((band) => ({
     ...band,
@@ -256,6 +257,34 @@ function buildWrappedStats(year) {
     { name: '', count: 0 }
   );
 
+  // A term is 10 teaching weeks and a year is four terms, so the timetable's weekly minutes
+  // become lessons, then hours per term and per year.
+  const minutesBySubject = new Map();
+  weekLessons.forEach((lesson) => {
+    const minutes = Math.max(0, Number(lesson.endMinutes) - Number(lesson.startMinutes));
+    if (!minutes) return;
+    const key = lesson.subject || 'Lesson';
+    minutesBySubject.set(key, (minutesBySubject.get(key) || 0) + minutes);
+  });
+  const weeksInTimetable = rotation ? 2 : 1;
+  const lessonsPerWeek = Math.round(weekLessons.length / weeksInTimetable);
+  const subjectHours = [...minutesBySubject.entries()]
+    .map(([name, minutes]) => {
+      const weekly = minutes / weeksInTimetable;
+      const known = state.data.subjects.find(
+        (subject) => String(subject.name).toLowerCase() === name.toLowerCase()
+      );
+      return {
+        name,
+        color: known ? known.color : '',
+        term: (weekly * 10) / 60,
+        year: (weekly * 40) / 60,
+        weekly,
+      };
+    })
+    .sort((left, right) => right.year - left.year);
+  const totalTermHours = subjectHours.reduce((sum, subject) => sum + subject.term, 0);
+
   const yearEnd = dateStringValue(`${year}-12-31`);
   const ahead = getUpcomingAssessments()
     .filter((item) => normalizeUpcomingType(item.type) === 'assessment')
@@ -280,6 +309,7 @@ function buildWrappedStats(year) {
     months,
     peakCount,
     peakMonth,
+    peakMonths,
     bands,
     heaviest,
     bestRun,
@@ -292,6 +322,10 @@ function buildWrappedStats(year) {
     weekRotation: rotation,
     dayCounts,
     busiestDay,
+    subjectHours,
+    lessonsPerWeek,
+    totalTermHours,
+    totalYearHours: totalTermHours * 4,
     ahead,
     next: ahead[0] || null,
   };
@@ -322,7 +356,7 @@ function wrappedMonthsChart(stats) {
   const peak = Math.max(1, stats.peakCount);
   return `
     <div class="w-months" role="img" aria-label="Marks logged each month, from January to December. ${escapeHtml(
-      stats.peakMonth ? `${stats.peakMonth.name} had the most, with ${stats.peakCount}.` : ''
+      wrappedPeakSentence(stats)
     )}">
       ${stats.months
         .map(
@@ -335,6 +369,16 @@ function wrappedMonthsChart(stats) {
         )
         .join('')}
     </div>`;
+}
+
+function wrappedPeakSentence(stats) {
+  if (!stats.peakMonths.length) return '';
+  const names = stats.peakMonths.map((month) => month.name);
+  const marks = `${stats.peakCount} ${stats.peakCount === 1 ? 'mark' : 'marks'}`;
+  if (names.length === 1) return `${names[0]} carried ${marks}, your busiest month.`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} tied at ${marks} each.`;
+  const last = names[names.length - 1];
+  return `${names.slice(0, -1).join(', ')} and ${last} shared the top, ${marks} each.`;
 }
 
 function wrappedScatter(stats) {
@@ -376,25 +420,6 @@ function wrappedScatter(stats) {
       wrappedLongDate(stats.assessments[stats.assessments.length - 1].date)
     )}</span></p>
     <ul class="w-key">${legend}</ul>`;
-}
-
-function wrappedWeekChart(stats) {
-  const peak = Math.max(1, stats.busiestDay.count);
-  return `
-    <div class="w-week" role="img" aria-label="Lessons per weekday: ${stats.dayCounts
-      .map((day) => `${day.name} ${day.count}`)
-      .join(', ')}.">
-      ${stats.dayCounts
-        .map(
-          (day, index) => `
-        <div class="w-day${day.count === peak ? ' is-peak' : ''}" style="--i:${index}">
-          <span class="w-day-count">${day.count}</span>
-          <span class="w-bar" style="--h:${Math.max(day.count / peak, 0.06)}"><i></i></span>
-          <span class="w-day-name">${day.name.slice(0, 3)}</span>
-        </div>`
-        )
-        .join('')}
-    </div>`;
 }
 
 function wrappedRunSentence(stats) {
@@ -532,16 +557,7 @@ function buildWrappedSlides(stats) {
       <div class="w-frame">
         ${wrappedRise(wrappedHead('Your year, month by month.'), 0)}
         ${wrappedRise(wrappedMonthsChart(stats), 1)}
-        ${
-          stats.peakMonth
-            ? wrappedRise(
-                `<p class="w-line">${stats.peakMonth.name} carried ${stats.peakCount} ${
-                  stats.peakCount === 1 ? 'mark' : 'marks'
-                }, your busiest month.</p>`,
-                2
-              )
-            : ''
-        }
+        ${stats.peakMonths.length ? wrappedRise(`<p class="w-line">${wrappedPeakSentence(stats)}</p>`, 2) : ''}
       </div>`,
   });
 
@@ -799,21 +815,61 @@ function buildWrappedSlides(stats) {
     });
   }
 
-  if (stats.weekLessons.length) {
+  if (stats.subjectHours.length) {
+    const maxYear = Math.max(...stats.subjectHours.map((subject) => subject.year), 1);
     slides.push({
-      id: 'week',
+      id: 'hours',
       tone: 'paper',
-      label: 'Your week, by the timetable',
+      label: 'Where the hours go',
       html: `
         <div class="w-frame">
-          ${wrappedRise(wrappedHead('Your week, by the timetable.'), 0)}
+          ${wrappedRise(wrappedHead('Where the hours go.'), 0)}
           ${wrappedRise(
-            `<p class="w-line">${stats.weekLessons.length} ${
-              stats.weekRotation ? 'lessons across your two-week timetable' : 'lessons a week'
-            }, heaviest on ${stats.busiestDay.name}.</p>`,
+            `<p class="w-line">${stats.lessonsPerWeek} lessons a week${
+              stats.busiestDay.name ? `, heaviest on ${stats.busiestDay.name}` : ''
+            }. At 10 weeks a term and four terms, that is ${wrappedNumber(
+              stats.totalYearHours,
+              0
+            )} hours in class this year.</p>`,
             1
           )}
-          ${wrappedRise(wrappedWeekChart(stats), 2)}
+          ${wrappedRise(
+            `<table class="w-card-table w-hours">
+              <caption class="w-sr">Teaching hours per subject in ${stats.year}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Subject</th>
+                  <th scope="col" class="w-right">A term</th>
+                  <th scope="col" class="w-right">A year</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${stats.subjectHours
+                  .map(
+                    (subject) => `
+                  <tr>
+                    <th scope="row">
+                      <span class="w-hours-name"><span class="w-card-mark" style="--subject-color:${
+                        subject.color || 'var(--w-accent)'
+                      }"></span>${escapeHtml(subject.name)}</span>
+                      <span class="w-hours-bar" style="--subject-color:${
+                        subject.color || 'var(--w-accent)'
+                      };--w:${((subject.year / maxYear) * 100).toFixed(1)}%"><i></i></span>
+                    </th>
+                    <td class="w-right">${wrappedNumber(subject.term, 0)} h</td>
+                    <td class="w-right">${wrappedNumber(subject.year, 0)} h</td>
+                  </tr>`
+                  )
+                  .join('')}
+                <tr class="w-hours-total">
+                  <th scope="row">All subjects</th>
+                  <td class="w-right">${wrappedNumber(stats.totalTermHours, 0)} h</td>
+                  <td class="w-right">${wrappedNumber(stats.totalYearHours, 0)} h</td>
+                </tr>
+              </tbody>
+            </table>`,
+            2
+          )}
         </div>`,
     });
   }
