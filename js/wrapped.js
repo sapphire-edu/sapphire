@@ -153,6 +153,7 @@ function buildWrappedStats(year) {
 
   const overall = weightedAverage(assessments);
   const best = assessments.reduce((top, item) => (item.pct > top.pct ? item : top), assessments[0]);
+  const bestItems = assessments.filter((assessment) => Math.abs(assessment.pct - best.pct) < 0.05);
 
   // Where the year climbed: the second half of a subject's marks against its first half.
   const climbs = subjectRows
@@ -309,6 +310,7 @@ function buildWrappedStats(year) {
     overall,
     grade: getLetterGrade(overall),
     best,
+    bestItems,
     improved,
     tough,
     months,
@@ -666,24 +668,53 @@ function buildWrappedSlides(stats) {
     });
   }
 
+  const bestItems = stats.bestItems;
+  const shownBest = bestItems.slice(0, 6);
   slides.push({
     id: 'best',
     tone: 'paper',
-    label: 'Your best mark of the year',
+    label: bestItems.length > 1 ? 'Your best marks of the year' : 'Your best mark of the year',
     html: `
       <div class="w-frame">
-        ${wrappedRise(wrappedHead('Your best mark of the year.'), 0)}
+        ${wrappedRise(
+          wrappedHead(bestItems.length > 1 ? 'Your best marks of the year.' : 'Your best mark of the year.'),
+          0
+        )}
         ${wrappedRise(
           `<p class="w-big w-big--huge"><span data-count="${stats.best.pct}" data-decimals="1">${wrappedNumber(
             stats.best.pct
           )}</span><span class="w-unit">%</span></p>`,
           1
         )}
-        ${wrappedRise(`<p class="w-lead-name">${escapeHtml(stats.best.name)}</p>`, 2)}
-        ${wrappedRise(
-          `<p class="w-line">${escapeHtml(stats.best.subjectName)}, ${wrappedLongDate(stats.best.date)}.</p>`,
-          3
-        )}
+        ${
+          bestItems.length > 1
+            ? wrappedRise(
+                `<ul class="w-best-list">
+                  ${shownBest
+                    .map(
+                      (item) => `
+                    <li class="w-best-item">
+                      <span class="w-best-name"><span class="w-card-mark" style="--subject-color:${
+                        item.subjectColor || 'var(--w-accent)'
+                      }"></span>${escapeHtml(item.name)}</span>
+                      <span class="w-best-meta">${escapeHtml(item.subjectName)}, ${wrappedLongDate(item.date)}</span>
+                    </li>`
+                    )
+                    .join('')}
+                  ${
+                    bestItems.length > shownBest.length
+                      ? `<li class="w-best-more">and ${bestItems.length - shownBest.length} more</li>`
+                      : ''
+                  }
+                </ul>`,
+                2
+              )
+            : wrappedRise(
+                `<p class="w-lead-name">${escapeHtml(stats.best.name)}</p>
+                 <p class="w-line">${escapeHtml(stats.best.subjectName)}, ${wrappedLongDate(stats.best.date)}.</p>`,
+                2
+              )
+        }
       </div>`,
   });
 
