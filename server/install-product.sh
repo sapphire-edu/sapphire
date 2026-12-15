@@ -26,11 +26,11 @@ if ! tar -tzf "$upload" > /dev/null 2>&1; then
     echo 'Expected a readable gzipped tarball on stdin' >&2
     exit 1
 fi
-if tar -tzf "$upload" 2>/dev/null | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+if tar --numeric-owner -tzf "$upload" 2>/dev/null | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
     echo 'The tarball contains absolute or parent paths' >&2
     exit 1
 fi
-size=$(tar -tzvf "$upload" 2>/dev/null | awk '{ total += $3 } END { printf "%d", total }')
+size=$(tar --numeric-owner -tzvf "$upload" 2>/dev/null | awk '{ total += $3 } END { printf "%d", total }')
 if (( size > expanded )); then
     echo "The tarball expands to $size bytes, over the $expanded limit" >&2
     exit 1
@@ -38,6 +38,11 @@ fi
 
 tar -xzf "$upload" -C "$release" --no-same-owner --no-same-permissions --warning=no-unknown-keyword
 find "$release" -name '._*' -delete
+written=$(du -sb "$release" | cut -f1)
+if (( written > expanded )); then
+    echo "The tarball wrote $written bytes, over the $expanded limit" >&2
+    exit 1
+fi
 if [[ ! -f $release/product.html ]]; then
     echo 'The tarball does not contain product.html' >&2
     exit 1
