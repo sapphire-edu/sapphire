@@ -2,7 +2,7 @@ name: Deploy product page
 
 on:
   push:
-    branches: [main, product-page]
+    branches: [main]
     paths:
       - product.html
       - css/tokens.css
