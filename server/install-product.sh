@@ -6,6 +6,7 @@ umask 022
 root=/srv/sapphire-product
 keep=3
 limit=$((128 * 1024 * 1024))
+expanded=$((64 * 1024 * 1024))
 exec 9>/run/lock/sapphire-product-deploy.lock
 flock 9
 
@@ -27,6 +28,11 @@ if ! tar -tzf "$upload" > /dev/null 2>&1; then
 fi
 if tar -tzf "$upload" 2>/dev/null | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
     echo 'The tarball contains absolute or parent paths' >&2
+    exit 1
+fi
+size=$(tar -tzvf "$upload" 2>/dev/null | awk '{ total += $3 } END { printf "%d", total }')
+if (( size > expanded )); then
+    echo "The tarball expands to $size bytes, over the $expanded limit" >&2
     exit 1
 fi
 
