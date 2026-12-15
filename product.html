@@ -364,6 +364,8 @@
           var sum = 0;
           var weight = 0;
           for (var i = 0; i < fields.length; i += 3) {
+            // A cleared mark is missing, not a zero: leave that task out of the sum.
+            if (fields[i].value.trim() === '') continue;
             var total = num(fields[i + 1]);
             var w = num(fields[i + 2]);
             if (total > 0 && w > 0) {
