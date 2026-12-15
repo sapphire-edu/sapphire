@@ -23,6 +23,7 @@ bindSyncEvents();
 bindThemeEvents();
 bindOnboardingEvents();
 bindShareEvents();
+bindWrappedEvents();
 bindSubjectsEvents();
 bindStorageEvents();
 bindAnalyticsEvents();
