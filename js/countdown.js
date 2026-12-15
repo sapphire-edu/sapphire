@@ -16,7 +16,6 @@ function countdownWhen(days) {
 }
 
 function nextCountdownAssessment() {
-  if (!isUiV2()) return null;
   const upcoming = sortUpcoming(
     getUpcomingAssessments().filter(
       (item) =>

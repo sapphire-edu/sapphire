@@ -4,11 +4,11 @@ const calendarState = {
   year: new Date().getFullYear(),
   month: new Date().getMonth(),
   filter: 'both',
-  // V2 only: the day shown in the agenda panel (YYYY-MM-DD).
+  // The day shown in the agenda panel (YYYY-MM-DD).
   selected: null,
 };
 
-// V2 calendar: Today button, Add button and the selected-day agenda panel.
+// Today button, Add button and the selected-day agenda panel.
 const calendarTodayButton = document.getElementById('calendar-today');
 
 const calendarAddButton = document.getElementById('calendar-add');
@@ -32,94 +32,7 @@ function renderCalendar() {
     });
   }
 
-  if (isUiV2()) {
-    renderCalendarV2(year, month, activeFilter);
-    return;
-  }
-
-  const firstOfMonth = new Date(year, month, 1);
-  const startOffset = (firstOfMonth.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const daysInPrevMonth = new Date(year, month, 0).getDate();
-
-  const eventsByDate = buildCalendarEvents();
-  const cells = [];
-
-  for (let index = 0; index < 42; index += 1) {
-    const dayNumber = index - startOffset + 1;
-    let cellMonth = month;
-    let cellYear = year;
-    let displayDay = dayNumber;
-    let isMuted = false;
-
-    if (dayNumber <= 0) {
-      cellMonth = month - 1;
-      if (cellMonth < 0) {
-        cellMonth = 11;
-        cellYear -= 1;
-      }
-      displayDay = daysInPrevMonth + dayNumber;
-      isMuted = true;
-    } else if (dayNumber > daysInMonth) {
-      cellMonth = month + 1;
-      if (cellMonth > 11) {
-        cellMonth = 0;
-        cellYear += 1;
-      }
-      displayDay = dayNumber - daysInMonth;
-      isMuted = true;
-    }
-
-    const dateKey = dateKeyFromParts(cellYear, cellMonth, displayDay);
-    const allEvents = eventsByDate[dateKey] || [];
-    const events = activeFilter === 'both'
-      ? allEvents
-      : allEvents.filter((event) => event.upcomingType === activeFilter);
-    const dayLabel = displayDay.toString();
-    const isToday = dateKey === today;
-
-    const eventsHtml = events.length
-      ? `
-        <div class="calendar-events">
-          ${events
-            .slice(0, 3)
-            .map(
-              (event) => {
-                const upcomingType = event.upcomingType === 'homework' ? 'homework' : 'assessment';
-                const typeLabel = upcomingType === 'homework' ? 'Homework' : 'Assessment';
-                const typeIcon = event.upcomingType === 'homework'
-                  ? iconHtml('notebook', 'calendar-event-type-icon')
-                  : iconHtml('file-text', 'calendar-event-type-icon');
-                const isEditableUpcoming = event.type === 'upcoming';
-                return `
-                <button
-                  class="calendar-event is-${upcomingType}${event.type === 'completed' ? ' is-completed' : ''}"
-                  type="button"
-                  style="--event-color:${event.color}"
-                  ${isEditableUpcoming ? `data-action="edit-upcoming" data-subject-id="${event.subjectId}" data-upcoming-id="${event.upcomingId}"` : 'disabled'}
-                >
-                  <span class="calendar-event-title">${typeIcon}${event.name}</span>
-                  ${activeFilter === 'both' ? `<span class="calendar-event-tag">${typeLabel}</span>` : ''}
-                  <span class="calendar-event-sub">${event.subject}</span>
-                </button>
-              `;
-              }
-            )
-            .join('')}
-          ${events.length > 3 ? `<div class="calendar-more">+${events.length - 3} more</div>` : ''}
-        </div>
-      `
-      : '';
-
-    cells.push(`
-      <div class="calendar-cell${isMuted ? ' is-muted' : ''}${isToday ? ' is-today' : ''}">
-        <div class="calendar-day">${dayLabel}</div>
-        ${eventsHtml}
-      </div>
-    `);
-  }
-
-  elements.calendarGrid.innerHTML = cells.join('');
+  renderCalendarV2(year, month, activeFilter);
 }
 
 // ── V2 calendar: month grid (chips on desktop, dots on phones) + selected-day agenda ──
@@ -509,22 +422,21 @@ function bindCalendarEvents() {
     elements.calendarGrid.addEventListener('click', (event) => {
       const actionTarget = event.target.closest('[data-action="edit-upcoming"]');
       if (!actionTarget) {
-        // V2: clicking a day (or its "+N more" / a logged mark) selects it for the agenda panel.
-        const dayTarget = isUiV2() ? event.target.closest('[data-calendar-date]') : null;
+        // Clicking a day (or its "+N more" / a logged mark) selects it for the agenda panel.
+        const dayTarget = event.target.closest('[data-calendar-date]');
         if (dayTarget) selectCalendarDay(dayTarget.dataset.calendarDate);
         return;
       }
       const subjectId = actionTarget.dataset.subjectId;
       const upcomingId = actionTarget.dataset.upcomingId;
-      if (isUiV2() && actionTarget.dataset.calendarDate) {
+      if (actionTarget.dataset.calendarDate) {
         calendarState.selected = actionTarget.dataset.calendarDate;
         renderCalendar();
       }
       openUpcomingEditor(subjectId, upcomingId);
     });
-    // V2: arrow keys move the selected day while a day number has focus.
+    // Arrow keys move the selected day while a day number has focus.
     elements.calendarGrid.addEventListener('keydown', (event) => {
-      if (!isUiV2()) return;
       const dayButton = event.target.closest('.calendar-v2-day');
       if (!dayButton) return;
       const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
