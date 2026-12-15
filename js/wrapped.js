@@ -56,54 +56,10 @@ function wrappedCanvasColor(color) {
   return probe.fillStyle;
 }
 
-function wrappedLuminance(color) {
-  const normalized = wrappedCanvasColor(color);
-  let red;
-  let green;
-  let blue;
-  if (normalized.startsWith('#')) {
-    const hex = normalized.slice(1);
-    if (hex.length === 3) {
-      red = parseInt(hex[0] + hex[0], 16);
-      green = parseInt(hex[1] + hex[1], 16);
-      blue = parseInt(hex[2] + hex[2], 16);
-    } else {
-      red = parseInt(hex.slice(0, 2), 16);
-      green = parseInt(hex.slice(2, 4), 16);
-      blue = parseInt(hex.slice(4, 6), 16);
-    }
-  } else {
-    const match = normalized.match(/rgba?\(([^)]+)\)/);
-    if (!match) return null;
-    const parts = match[1].split(',').map((part) => Number.parseFloat(part.trim()));
-    red = parts[0];
-    green = parts[1];
-    blue = parts[2];
-  }
-  if (![red, green, blue].every((value) => Number.isFinite(value))) return null;
-  const channel = (value) => {
-    const scaled = value / 255;
-    return scaled <= 0.03928 ? scaled / 12.92 : Math.pow((scaled + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
-}
-
-// The theme decides the accent, so the deck picks whichever ink actually reads on it.
-function applyWrappedTheme(root) {
-  const accent = getComputedStyle(root).getPropertyValue('--accent').trim() || '#0a84ff';
-  const accentLuminance = wrappedLuminance(accent);
-  const lightInk = 'oklch(96% 0.008 92)';
-  const darkInk = 'oklch(19% 0.014 258)';
-  if (accentLuminance === null) {
-    root.style.setProperty('--w-on-accent', darkInk);
-    return;
-  }
-  const ratio = (ink) => {
-    const value = wrappedLuminance(ink);
-    if (value === null) return 0;
-    return (Math.max(value, accentLuminance) + 0.05) / (Math.min(value, accentLuminance) + 0.05);
-  };
-  root.style.setProperty('--w-on-accent', ratio(darkInk) >= ratio(lightInk) ? darkInk : lightInk);
+// The app colours its grade pills by grade band, so the deck carries only the band.
+function wrappedGradeBand(grade) {
+  const letter = String(grade || '').trim().charAt(0).toUpperCase();
+  return ['A', 'B', 'C', 'D', 'E'].includes(letter) ? letter : '';
 }
 
 // One decimal at most, and no trailing ".0", so 92 reads as 92 and 92.44 as 92.4.
@@ -563,7 +519,7 @@ function buildWrappedSlides(stats) {
             )}</span><span class="w-unit">%</span></span>`,
             1
           )}
-          ${wrappedRise(`<span class="w-stamp">${escapeHtml(stats.grade || '--')}</span>`, 2)}
+          ${wrappedRise(`<span class="w-stamp" data-grade="${wrappedGradeBand(stats.grade)}">${escapeHtml(stats.grade || '--')}</span>`, 2)}
         </div>
       </div>`,
   });
@@ -618,7 +574,7 @@ function buildWrappedSlides(stats) {
           `<div class="w-subject">
             ${wrappedSubjectMark(top, 'w-mark--large')}
             <span class="w-subject-name">${escapeHtml(top.name)}</span>
-            <span class="w-stamp w-stamp--small">${escapeHtml(top.grade || '--')}</span>
+            <span class="w-stamp w-stamp--small" data-grade="${wrappedGradeBand(top.grade)}">${escapeHtml(top.grade || '--')}</span>
           </div>`,
           1
         )}
@@ -934,7 +890,7 @@ function buildWrappedSlides(stats) {
                 <span class="w-card-overall">${wrappedNumber(stats.overall)}%</span>
                 <span class="w-card-overall-label">weighted average</span>
               </div>
-              <span class="w-stamp w-stamp--small">${escapeHtml(stats.grade || '--')}</span>
+              <span class="w-stamp w-stamp--small" data-grade="${wrappedGradeBand(stats.grade)}">${escapeHtml(stats.grade || '--')}</span>
             </div>
           </div>`,
           0
@@ -1063,8 +1019,6 @@ function goToWrappedSlide(index, options = {}) {
     else segment.removeAttribute('aria-current');
   });
 
-  wrappedUi.root.dataset.tone = slides[target].tone || 'paper';
-
   const prev = wrappedUi.root.querySelector('[data-wrapped="prev"]');
   const next = wrappedUi.root.querySelector('[data-wrapped="next"]');
   if (prev) prev.disabled = target === 0;
@@ -1111,7 +1065,6 @@ function openWrapped(options = {}) {
   wrappedUi.lastFocus = document.activeElement;
   wrappedUi.index = 0;
   root.hidden = false;
-  applyWrappedTheme(root);
   root.classList.add('is-open');
   document.body.classList.add('modal-open');
   renderWrappedDeck(Math.max(0, (options.slide || 1) - 1));
@@ -1190,14 +1143,14 @@ function wrappedCardCanvas(stats) {
 
   const styles = getComputedStyle(wrappedUi.root || document.body);
   const token = (name, fallback) => wrappedCanvasColor(styles.getPropertyValue(name).trim()) || fallback;
-  const paper = token('--w-paper', '#f7f3e6');
-  const ink = token('--w-ink', '#1a1c28');
-  const muted = token('--w-muted', '#5c5e6a');
-  const rule = token('--w-rule', '#d9d3c0');
-  const accent = token('--w-accent', '#f2d64b');
-  const onAccent = token('--w-on-accent', '#1a1c28');
+  const paper = token('--bg-secondary', '#ffffff');
+  const ink = token('--text-primary', '#171717');
+  const muted = token('--text-secondary', '#5e5e5e');
+  const rule = token('--card-border', '#e6e6e6');
+  const accent = token('--accent', '#0a84ff');
+  const onAccent = token('--text-on-accent', '#ffffff');
   const display = '"Chillax", ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
-  const columns = { marks: width - pad - 290, average: width - pad - 175, grade: width - pad };
+  const columns = { marks: width - pad - 320, average: width - pad - 190, grade: width - pad };
 
   context.fillStyle = paper;
   context.fillRect(0, 0, width, height);
