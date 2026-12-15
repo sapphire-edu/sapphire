@@ -1114,6 +1114,7 @@ function render() {
   syncTimetableTodayProgressTicker();
   renderWeekSummary();
   renderExamCountdown();
+  updateWrappedEntry();
 }
 
 function renderOverview() {
