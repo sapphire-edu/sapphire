@@ -347,62 +347,92 @@ h1 {
   display: block;
 }
 
-/* ── Sections ── */
+/* ── Bands: one idea each, and a visual in every one ── */
 
-.section {
-  padding-block: clamp(4.5rem, 9vw, 8rem);
+.band {
+  padding-block: clamp(2.75rem, 4.6vw, 4rem);
+  border-top: 1px solid var(--card-border);
 }
 
-.section__head {
-  max-width: 44rem;
-  margin: 0 auto clamp(2.25rem, 4vw, 3.25rem);
-  text-align: center;
+.band--full {
+  padding-block: clamp(3.25rem, 5.4vw, 4.75rem);
 }
 
-h2 {
-  max-width: 26ch;
-  margin-inline: auto;
-  font-size: clamp(1.6rem, 3.6vw, 2.75rem);
-  letter-spacing: -0.035em;
+.band--close {
+  padding-block: clamp(3.25rem, 5.4vw, 4.75rem);
 }
 
-.section__head p,
-.section--text p {
+.band__head {
+  max-width: 46rem;
+  margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+.band__head p,
+.duo__copy p {
+  margin-top: 0.75rem;
   max-width: 34rem;
-  margin: clamp(1rem, 2vw, 1.25rem) auto 0;
-  font-size: clamp(1rem, 1.2vw, 1.0625rem);
+  font-size: 1.0625rem;
   line-height: 1.6;
   color: var(--text-secondary);
   text-wrap: pretty;
 }
 
-.section--text {
-  text-align: center;
+h2 {
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  max-width: 20ch;
 }
 
-.section--text p {
-  max-width: 38rem;
+.band .browser {
+  margin: 0;
 }
 
-/* ── Close ── */
-
-.section--close {
-  text-align: center;
+figcaption {
+  padding: 0.6rem 0.9rem;
   border-top: 1px solid var(--card-border);
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+  line-height: 1.4;
 }
 
-.phone {
-  width: min(300px, 80%);
-  margin: clamp(3rem, 6vw, 4.5rem) auto 0;
-  overflow: hidden;
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
-  line-height: 0;
-  background: var(--bg-secondary);
+/* Copy beside its visual, alternating side to side. */
+
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  align-items: center;
 }
 
-.phone img {
-  width: 100%;
+.duo--flip {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+}
+
+.duo--flip .duo__copy {
+  order: 2;
+}
+
+.duo__copy h2 {
+  max-width: 16ch;
+}
+
+.hero__actions--start {
+  justify-content: flex-start;
+  margin-top: 1.5rem;
+}
+
+.hero__note--start {
+  text-align: left;
+}
+
+.duo--phone {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+}
+
+.duo--phone .duo__visual {
+  width: min(300px, 34vw);
+  justify-self: start;
 }
 
 /* ── Footer ── */
@@ -434,6 +464,27 @@ h2 {
 }
 
 /* ── Narrow screens ── */
+
+@media (max-width: 56rem) {
+  .duo,
+  .duo--phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .duo--flip .duo__copy {
+    order: 0;
+  }
+
+  .duo__copy h2,
+  h2 {
+    max-width: 24ch;
+  }
+
+  .duo--phone .duo__visual {
+    width: min(300px, 72%);
+    margin-inline: auto;
+  }
+}
 
 @media (max-width: 40rem) {
   .bar__nav {
