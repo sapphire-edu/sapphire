@@ -60,7 +60,7 @@
   border-color: var(--accent-border);
 }
 
-/* Icons in buttons are sized by the button, not by inline V1 margins. */
+/* Icons in buttons are sized by the button, not by inline margins. */
 :root[data-ui="v2"] :is(.ghost-button, .primary-button) .ph {
   margin-right: 0 !important;
 }

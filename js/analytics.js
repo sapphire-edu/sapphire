@@ -2,7 +2,7 @@
 
 const hiddenSubjectsChartIds = new Set();
 
-// V2's stat row. The V1 hero above stays in the DOM (hidden in V2) so both UIs share renderOverview.
+// The dashboard's stat row. The hero above stays in the DOM for renderOverview.
 function renderV2Stats({ overallAverage, overallGrade, assessmentCount, topSubject, latest }) {
   const container = document.getElementById('v2-stats');
   if (!container) return;
@@ -45,8 +45,8 @@ function renderV2Stats({ overallAverage, overallGrade, assessmentCount, topSubje
   ].join('');
 }
 
-// ── V2 Analytics page ──
-// V2 reuses the analytics canvases, table and search from V1 and fills extra v2-only
+// ── Analytics page ──
+// Reuses the analytics canvases, table and search and fills the extra content
 // containers (stat strip, subject breakdown). State lives in storage/DOM rather than
 // top-level variables because render() runs before this part of the file is evaluated.
 
@@ -896,7 +896,6 @@ function bindAnalyticsGradesV2(container) {
 }
 
 function renderAnalyticsSparklines() {
-  if (!isUiV2()) return;
   document.querySelectorAll('canvas[data-chart="v2-spark"]').forEach((canvas) => {
     const subject = state.data.subjects.find((item) => item.id === canvas.dataset.id);
     if (!subject) return;
@@ -912,52 +911,7 @@ function renderAnalyticsSparklines() {
 }
 
 function renderInsights() {
-  if (isUiV2()) {
-    renderAnalyticsV2();
-    return;
-  }
-  if (!elements.insightList) return;
-  const allAssessments = getAllAssessments();
-  const overallAverage = weightedAverage(allAssessments);
-  const overallGrade = getLetterGrade(overallAverage);
-  const topSubject = getTopSubject();
-  const latest = getLatestAssessment();
-  const topStats = topSubject ? subjectStats(topSubject) : null;
-
-  const latestPercent = latest && latest.total > 0 ? (latest.score / latest.total) * 100 : 0;
-  const insights = [
-    {
-      title: 'Overall average',
-      detail: overallAverage === null ? 'Add assessments to calculate.' : `${overallAverage.toFixed(1)}% · ${overallGrade}`,
-    },
-    {
-      title: 'Top subject',
-      detail: topSubject && topStats
-        ? `${topSubject.name} · ${topStats.average.toFixed(1)}% · ${topStats.grade}`
-        : 'No subjects yet.',
-    },
-    {
-      title: 'Latest assessment',
-      detail: latest
-        ? `${latest.name} · ${latestPercent.toFixed(1)}%`
-        : 'No assessments yet.',
-    },
-    {
-      title: 'Total assessments',
-      detail: allAssessments.length ? `${allAssessments.length} logged so far.` : 'Start with your first mark.',
-    },
-  ];
-
-  elements.insightList.innerHTML = insights
-    .map(
-      (item) => `
-        <div class="insight-item">
-          <strong>${item.title}</strong>
-          <span>${item.detail}</span>
-        </div>
-      `
-    )
-    .join('');
+  renderAnalyticsV2();
 }
 
 function renderCharts() {
@@ -1017,24 +971,7 @@ function renderOverallChart() {
   if (!elements.overallChart) return;
   const sorted = sortAssessments(getAllAssessments());
   const points = buildOverallTimelinePoints(sorted);
-
-  if (isUiV2()) {
-    renderOverallChartV2(sorted, points);
-    return;
-  }
-
-  if (elements.progressLegend) {
-    if (points.length === 0) {
-      elements.progressLegend.textContent = 'No data yet.';
-    } else {
-      elements.progressLegend.textContent = `Updated ${formatDate(sorted[sorted.length - 1].date)} · ${points.length} points`;
-    }
-  }
-
-  drawLineChart(elements.overallChart, points, {
-    stroke: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
-    showAxis: true,
-  });
+  renderOverallChartV2(sorted, points);
 }
 
 function renderSubjectCharts() {
@@ -1070,13 +1007,10 @@ function renderSubjectsChart() {
   const totalCount = allSeries.length;
   const visibleCount = series.length;
 
-  const v2 = isUiV2();
   if (elements.subjectsLegend) {
     elements.subjectsLegend.textContent = !totalCount
       ? 'No subject data yet.'
-      : v2
-      ? `${visibleCount} of ${totalCount} subjects shown · Click a subject to show or hide its line.`
-      : `${visibleCount}/${totalCount} subject lines visible · Hover for details. Tip: Click subject chips below to hide/show lines.`;
+      : `${visibleCount} of ${totalCount} subjects shown · Click a subject to show or hide its line.`;
   }
 
   if (elements.subjectsKey) {
@@ -1092,18 +1026,17 @@ function renderSubjectsChart() {
             title="Click to ${hiddenSubjectsChartIds.has(subject.id) ? 'show' : 'hide'} ${subject.name}"
           >
             <span class="chart-key-swatch" style="--swatch:${subject.color}"></span>
-            ${subject.name}${v2 && subject.average !== null ? `<span class="chart-key-value v2-only">${subject.average.toFixed(1)}%</span>` : ''}
+            ${subject.name}${subject.average !== null ? `<span class="chart-key-value v2-only">${subject.average.toFixed(1)}%</span>` : ''}
           </button>
         `
       )
       .join('');
   }
 
-  drawMultiLineChart(
-    elements.subjectsChart,
-    series,
-    v2 ? { v2: true, emptyText: totalCount ? 'Every subject is hidden' : 'No marks yet' } : undefined
-  );
+  drawMultiLineChart(elements.subjectsChart, series, {
+    v2: true,
+    emptyText: totalCount ? 'Every subject is hidden' : 'No marks yet',
+  });
 }
 
 function bindAnalyticsEvents() {

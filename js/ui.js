@@ -225,14 +225,14 @@ function resolveSubjectIcon(icon, name) {
   return getSubjectPreset(name).icon;
 }
 
-// V2 custom icons are saved as "lucide:<name>". V1 has no Lucide font, so it falls back.
+// Custom icons are saved as "lucide:<name>". An unknown name falls back to the default icon.
 const LUCIDE_ICON_PREFIX = 'lucide:';
 
 function iconHtml(name, className = 'button-icon', weight = 'regular') {
   const raw = String(name || '').trim().toLowerCase();
   if (raw.startsWith(LUCIDE_ICON_PREFIX)) {
     const lucideName = raw.slice(LUCIDE_ICON_PREFIX.length);
-    if (!isUiV2() || !/^[a-z0-9-]+$/.test(lucideName)) {
+    if (!/^[a-z0-9-]+$/.test(lucideName)) {
       return iconHtml(DEFAULT_SUBJECT_ICON, className, weight);
     }
     return `<i class="ph lu lu-${lucideName}${className ? ` ${className}` : ''}" aria-hidden="true"></i>`;
@@ -249,7 +249,7 @@ function subjectIconHtml(name, className = 'button-icon') {
   return iconHtml(name, className, 'bold');
 }
 
-// V2: a subject's own icon in its colour, used wherever V1 shows a plain colour dot.
+// A subject's own icon in its colour, used wherever a plain colour dot used to sit.
 function subjectMarkHtml(icon, subjectName, color, className = '') {
   const classes = `v2-subject-mark${className ? ` ${className}` : ''}`;
   return `<span class="${classes}" style="--subject-color:${color}" aria-hidden="true">${iconHtml(resolveSubjectIcon(icon, subjectName), '')}</span>`;
@@ -351,14 +351,11 @@ function showCustomIconPicker(initialValue = '') {
 
   dismissIconPicker(null);
 
-  const v2 = isUiV2();
-  syncIconPickerCopy(v2);
+  syncIconPickerCopy();
   const saved = normalizeSubjectIcon(initialValue);
   const savedIsLucide = saved.startsWith(LUCIDE_ICON_PREFIX);
   // Phosphor slugs mean nothing to Lucide (and the other way round), so start from the default.
-  const initial = v2
-    ? (savedIsLucide ? saved.slice(LUCIDE_ICON_PREFIX.length) : 'audio-waveform')
-    : (saved && !savedIsLucide ? saved : 'wave-sine');
+  const initial = savedIsLucide ? saved.slice(LUCIDE_ICON_PREFIX.length) : 'audio-waveform';
   elements.iconPickerInput.value = initial;
   updateIconPickerPreview(initial);
   setIconPickerMessage('');
@@ -376,20 +373,15 @@ function showCustomIconPicker(initialValue = '') {
 function applyIconPickerSelection() {
   if (!elements.iconPickerInput) return;
   const normalized = normalizeSubjectIcon(elements.iconPickerInput.value);
-  const example = isUiV2() ? 'audio-waveform' : 'wave-sine';
   if (!normalized || normalized.startsWith(LUCIDE_ICON_PREFIX)) {
-    setIconPickerMessage(`Use lowercase letters, numbers, and hyphens (example: ${example}).`);
+    setIconPickerMessage('Use lowercase letters, numbers, and hyphens (example: audio-waveform).');
     return;
   }
-  if (isUiV2()) {
-    if (!isLucideIconName(normalized)) {
-      setIconPickerMessage(`There's no Lucide icon called "${normalized}". Browse names at lucide.dev/icons.`);
-      return;
-    }
-    dismissIconPicker(LUCIDE_ICON_PREFIX + normalized);
+  if (!isLucideIconName(normalized)) {
+    setIconPickerMessage(`There's no Lucide icon called "${normalized}". Browse names at lucide.dev/icons.`);
     return;
   }
-  dismissIconPicker(normalized);
+  dismissIconPicker(LUCIDE_ICON_PREFIX + normalized);
 }
 
 // The glyph stylesheet is the list of valid names: an unknown name has no ::before content.
@@ -404,24 +396,22 @@ function isLucideIconName(name) {
   return Boolean(content) && content !== 'none' && content !== 'normal';
 }
 
-function syncIconPickerCopy(v2) {
+function syncIconPickerCopy() {
   const hint = document.getElementById('icon-picker-hint');
   const label = document.getElementById('icon-picker-label');
   if (hint) {
-    hint.innerHTML = v2
-      ? 'Use a Lucide icon name like <code>audio-waveform</code>.'
-      : 'Use a Phosphor icon slug like <code>wave-sine</code>.';
+    hint.innerHTML = 'Use a Lucide icon name like <code>audio-waveform</code>.';
   }
-  if (label) label.textContent = v2 ? 'Lucide icon name' : 'Phosphor icon name';
-  if (elements.iconPickerInput) elements.iconPickerInput.placeholder = v2 ? 'audio-waveform' : 'wave-sine';
+  if (label) label.textContent = 'Lucide icon name';
+  if (elements.iconPickerInput) elements.iconPickerInput.placeholder = 'audio-waveform';
 }
 
 function updateIconPickerPreview(value) {
   if (!elements.iconPickerPreview) return;
   const normalized = normalizeSubjectIcon(value);
-  const icon = isUiV2() && normalized && !normalized.startsWith(LUCIDE_ICON_PREFIX) && isLucideIconName(normalized)
+  const icon = normalized && !normalized.startsWith(LUCIDE_ICON_PREFIX) && isLucideIconName(normalized)
     ? LUCIDE_ICON_PREFIX + normalized
-    : (isUiV2() ? 'question' : normalized || 'question');
+    : 'question';
   elements.iconPickerPreview.innerHTML = iconHtml(icon, '');
 }
 

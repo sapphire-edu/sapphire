@@ -72,7 +72,7 @@
   font-size: 14px;
 }
 
-/* ── Corners: V1 uses 14–36px radii; V2 caps them (generated from the V1 styles in css/). ── */
+/* ── Corners: capped radii. ── */
 
 :root[data-ui="v2"] .danger-button,
 :root[data-ui="v2"] .field input,

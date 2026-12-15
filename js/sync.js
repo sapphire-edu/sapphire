@@ -154,7 +154,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
 }
 
 function resumeCloudSession() {
-  if (window.SAPPHIRE_PREVIEW || !navigator.onLine || signingOut) return;
+  if (!navigator.onLine || signingOut) return;
   if (!cloudState.enabled) initCloud();
   else if (!cloudState.cloudReady) checkCloudSession({ recheck: true });
 }

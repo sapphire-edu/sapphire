@@ -255,9 +255,7 @@ function buildUpcomingList(items, options = {}) {
         : '';
       const dotHtml = !item.subjectColor
         ? ''
-        : isUiV2()
-        ? subjectMarkHtml(item.subjectIcon, item.subjectName, item.subjectColor, 'upcoming-mark')
-        : `<span class="upcoming-dot" style="--swatch:${item.subjectColor}"></span>`;
+        : subjectMarkHtml(item.subjectIcon, item.subjectName, item.subjectColor, 'upcoming-mark');
       return `
         <div
           class="upcoming-item"

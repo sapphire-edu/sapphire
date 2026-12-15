@@ -13,9 +13,7 @@ function safeGetItem(key) {
   }
 }
 
-// The tour's preview copy of the app (?preview=) reads your data but never writes it.
 function safeSetItem(key, value) {
-  if (window.SAPPHIRE_PREVIEW) return;
   try {
     localStorage.setItem(key, value);
   } catch (error) {
@@ -29,7 +27,6 @@ function safeSetItem(key, value) {
 }
 
 function safeRemoveItem(key) {
-  if (window.SAPPHIRE_PREVIEW) return;
   try {
     localStorage.removeItem(key);
   } catch (error) {
@@ -85,8 +82,6 @@ function clearAllStoredData() {
     APPWRITE_SYNC_KEY,
     LEADERBOARD_RANKS_KEY,
     UI_VERSION_KEY,
-    V2_TOUR_SNOOZE_KEY,
-    V2_TRIED_KEY,
   ].forEach((key) => safeRemoveItem(key));
 }
 
@@ -225,14 +220,13 @@ function bindStorageEvents() {
       }
       setUserName(name);
       updateGreeting();
-      setSettingsMessage(isUiV2() ? 'Saved ✓' : 'Name updated.');
+      setSettingsMessage('Saved ✓');
     });
   }
 
-  // V2 has no Save button: the name saves when the field loses focus.
+  // There is no Save button: the name saves when the field loses focus.
   if (elements.settingsName && elements.settingsForm) {
     elements.settingsName.addEventListener('change', () => {
-      if (!isUiV2()) return;
       if (String(elements.settingsName.value || '').trim() === loadUserName()) return;
       elements.settingsForm.requestSubmit();
     });

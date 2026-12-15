@@ -184,7 +184,7 @@
 :root[data-ui="v2"] .ph-wrench::before { content: "\e1b1"; }
 :root[data-ui="v2"] .ph-x::before { content: "\e1b2"; }
 
-/* A subject's icon in its own colour, standing in for V1's colour dots. */
+/* A subject's icon in its own colour. */
 :root[data-ui="v2"] .v2-subject-mark {
   display: inline-flex;
   flex: none;
