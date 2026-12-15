@@ -258,25 +258,30 @@ function buildWrappedStats(year) {
   );
 
   // A term is 10 teaching weeks and a year is four terms, so the timetable's weekly minutes
-  // become lessons, then hours per term and per year.
+  // become hours per term and per year. Classes are grouped by the subject they are linked to
+  // in the timetable, so "Maths" and "Maths Accelerated" count as one subject.
   const minutesBySubject = new Map();
   weekLessons.forEach((lesson) => {
     const minutes = Math.max(0, Number(lesson.endMinutes) - Number(lesson.startMinutes));
     if (!minutes) return;
-    const key = lesson.subject || 'Lesson';
-    minutesBySubject.set(key, (minutesBySubject.get(key) || 0) + minutes);
+    const presentation = resolveTimetableLessonPresentation(lesson, state.data.timetable);
+    const key = presentation.subject ? `subject:${presentation.subject.id}` : `class:${presentation.displayName}`;
+    const entry = minutesBySubject.get(key) || {
+      name: presentation.displayName,
+      color: presentation.color,
+      minutes: 0,
+    };
+    entry.minutes += minutes;
+    minutesBySubject.set(key, entry);
   });
   const weeksInTimetable = rotation ? 2 : 1;
   const lessonsPerWeek = Math.round(weekLessons.length / weeksInTimetable);
-  const subjectHours = [...minutesBySubject.entries()]
-    .map(([name, minutes]) => {
-      const weekly = minutes / weeksInTimetable;
-      const known = state.data.subjects.find(
-        (subject) => String(subject.name).toLowerCase() === name.toLowerCase()
-      );
+  const subjectHours = [...minutesBySubject.values()]
+    .map((entry) => {
+      const weekly = entry.minutes / weeksInTimetable;
       return {
-        name,
-        color: known ? known.color : '',
+        name: entry.name,
+        color: entry.color,
         term: (weekly * 10) / 60,
         year: (weekly * 40) / 60,
         weekly,
