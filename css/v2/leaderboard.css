@@ -1,5 +1,5 @@
 /*
- * Sapphire V2 (beta): Leaderboard page and its popups.
+ * Sapphire: Leaderboard page and its popups.
  * Loaded after the core css/v2 files; every rule is scoped to :root[data-ui="v2"] and uses its tokens.
  * V2-only markup (avatars, medals, the summary strip, column heads) is added by
  * renderLeaderboardView / openLeaderboardPopup with the .v2-only class.
@@ -46,7 +46,7 @@
   margin-bottom: 16px !important;
 }
 
-/* The V1 eyebrow/title/description are replaced by the V2 ones next to them. */
+/* The plain eyebrow/title/description are replaced by the richer header next to them. */
 :root[data-ui="v2"] .leaderboard-header > div:first-child > :not(.v2-only, .lb-live-status) {
   display: none;
 }
@@ -239,7 +239,7 @@
   min-width: 0;
 }
 
-/* V1's coloured trophy/medal icons and plain number. */
+/* The plain trophy/medal icons and number. */
 :root[data-ui="v2"] .lb-rank > :not(.v2-only) {
   display: none;
 }
@@ -430,10 +430,6 @@
   text-align: center;
   font-size: 13px;
   color: var(--text-secondary);
-}
-
-:root[data-ui="v2"] .lb-empty-v1 {
-  display: none;
 }
 
 /* Loading / "could not load" text comes from fetchLeaderboard; give it the same icon box. */

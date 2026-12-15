@@ -508,7 +508,7 @@
 }
 
 /* Medium screens: keep lessons on one row that scrolls sideways (as on phones) instead of
-   V1's wrapping grid, so the day's progress bar still reads as one strip under one row. */
+   a wrapping grid, so the day's progress bar still reads as one strip under one row. */
 @media (max-width: 960px) {
   :root[data-ui="v2"] .timetable-dashboard-list {
     grid-template-columns: repeat(var(--today-lesson-columns, 1), minmax(150px, 1fr));
