@@ -15,6 +15,7 @@ Access it here: https://app.sapphire.neonxsl.dev/
 - Add subjects and assessments (score, total, weight, date).
 - Calendar for upcoming assessments and reminders.
 - Analytics with weighted average trend and per-subject score lines (canvas charts).
+- Sapphire Wrapped: a full-screen year in review, 16 slides computed from your own marks, ending in a report card you can save as an image or copy as text.
 - Share/export strings (subjects-only or everything). Exports include your name.
 - Settings panel to update name, theme, graph smoothing, and reset data (local + cloud).
 
@@ -49,6 +50,7 @@ On a phone:
 - Visit the Analytics tab to see your weighted trend and per-subject lines.
 - Use the Settings panel to update your name, pick a theme, and adjust graph smoothing.
 - Use Share to export a string (subjects-only or everything) and import strings from peers.
+- Open Wrapped from the header (it appears once you have marks) to see the year in review, or add `?wrapped=1` to the URL.
 
 **Contributing**
 
