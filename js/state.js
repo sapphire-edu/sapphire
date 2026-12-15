@@ -70,8 +70,6 @@ const elements = {
   exportOpen: document.getElementById('export-open'),
   exportModal: document.getElementById('export-modal'),
   settingsOpen: document.getElementById('settings-open'),
-  uiV2Toggle: document.getElementById('ui-v2-toggle'),
-  uiBetaChip: document.getElementById('ui-beta-chip'),
   quickAdd: document.getElementById('quick-add'),
   quickAddButton: document.getElementById('quick-add-button'),
   quickAddMenu: document.getElementById('quick-add-menu'),

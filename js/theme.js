@@ -1,28 +1,10 @@
-// Theme, graph smoothing and V1/V2 UI version.
+// Theme and graph smoothing.
 
-// The beta UI is a styling layer (css/v2/) switched on by <html data-ui="v2">.
-// index.html sets the attribute before first paint so there is no flash of V1.
-function isUiV2() {
-  return document.documentElement.dataset.ui === 'v2';
-}
-
-function setUiVersion(version) {
-  const useV2 = version === 'v2';
-  if (useV2) {
-    document.documentElement.dataset.ui = 'v2';
-  } else {
-    delete document.documentElement.dataset.ui;
-  }
-  safeSetItem(UI_VERSION_KEY, useV2 ? 'v2' : 'v1');
-  // Someone who has tried the new look and gone back is not nagged by the tour again.
-  if (useV2) safeSetItem(V2_TRIED_KEY, '1');
-  if (elements.uiV2Toggle) {
-    elements.uiV2Toggle.checked = useV2;
-  }
-  closeQuickAddMenu();
-  render();
-  if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
-    openSubjectModal(activeSubjectId);
+// "v1" is what the retired UI toggle used to store. It is rewritten once so a stale value can
+// never put a returning browser back on the old look.
+function normalizeStoredUiVersion() {
+  if (safeGetItem(UI_VERSION_KEY) !== 'v2') {
+    safeSetItem(UI_VERSION_KEY, 'v2');
   }
 }
 
@@ -119,16 +101,5 @@ function bindThemeEvents() {
       const value = Number(event.target.value);
       setGraphSmoothness(value / 100);
     });
-  }
-
-  if (elements.uiV2Toggle) {
-    elements.uiV2Toggle.checked = isUiV2();
-    elements.uiV2Toggle.addEventListener('change', (event) => {
-      setUiVersion(event.target.checked ? 'v2' : 'v1');
-    });
-  }
-
-  if (elements.uiBetaChip) {
-    elements.uiBetaChip.addEventListener('click', () => openModal(elements.settingsModal));
   }
 }
