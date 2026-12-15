@@ -1,0 +1,1414 @@
+// Sapphire Wrapped: the year in marks, told as a deck of paper sheets.
+
+const WRAPPED_YEAR_KEY = 'sapphire-wrapped-year';
+
+const WRAPPED_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const WRAPPED_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+const WRAPPED_BANDS = [
+  { key: 'a', label: '85 and above', min: 85 },
+  { key: 'b', label: '70 to 84', min: 70 },
+  { key: 'c', label: '50 to 69', min: 50 },
+  { key: 'd', label: 'under 50', min: 0 },
+];
+
+// A "run" is consecutive marks in date order at or above this percentage.
+const WRAPPED_RUN_FLOOR = 75;
+
+const wrappedUi = {
+  open: false,
+  index: 0,
+  stats: null,
+  slides: [],
+  root: null,
+  track: null,
+  lastFocus: null,
+  drag: null,
+  animToken: 0,
+  deckBound: false,
+};
+
+function wrappedReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// One decimal at most, and no trailing ".0", so 92 reads as 92 and 92.44 as 92.4.
+function wrappedNumber(value, digits = 1) {
+  if (!Number.isFinite(value)) return '--';
+  const rounded = Number(value.toFixed(digits));
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(digits);
+}
+
+function wrappedLongDate(dateKey) {
+  const parsed = parseDateKeyLocal(dateKey);
+  if (!parsed) return String(dateKey || '');
+  return parsed.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' });
+}
+
+function wrappedYearOf(dateKey) {
+  const year = Number(String(dateKey || '').slice(0, 4));
+  return Number.isFinite(year) ? year : null;
+}
+
+function wrappedYears() {
+  const counts = new Map();
+  getAllAssessments().forEach((assessment) => {
+    if (!(assessment.total > 0)) return;
+    const year = wrappedYearOf(assessment.date);
+    if (!year) return;
+    counts.set(year, (counts.get(year) || 0) + 1);
+  });
+  return [...counts.entries()]
+    .sort((left, right) => right[0] - left[0])
+    .map(([year, count]) => ({ year, count }));
+}
+
+function wrappedTargetYear(explicit) {
+  const years = wrappedYears();
+  const has = (year) => years.some((entry) => entry.year === year);
+  if (Number.isFinite(explicit) && has(explicit)) return explicit;
+  const stored = Number(safeGetItem(WRAPPED_YEAR_KEY));
+  if (Number.isFinite(stored) && has(stored)) return stored;
+  const current = new Date().getFullYear();
+  if (has(current)) return current;
+  return years.length ? years[0].year : current;
+}
+
+function buildWrappedStats(year) {
+  const assessments = getAllAssessments()
+    .filter((assessment) => assessment.total > 0 && wrappedYearOf(assessment.date) === year)
+    .map((assessment) => ({
+      ...assessment,
+      pct: (assessment.score / assessment.total) * 100,
+      when: assessmentDateValue(assessment),
+    }))
+    .sort((left, right) => left.when - right.when);
+
+  if (!assessments.length) return null;
+
+  const bySubject = new Map();
+  assessments.forEach((assessment) => {
+    if (!bySubject.has(assessment.subjectId)) {
+      bySubject.set(assessment.subjectId, {
+        id: assessment.subjectId,
+        name: assessment.subjectName,
+        color: assessment.subjectColor,
+        icon: assessment.subjectIcon,
+        items: [],
+      });
+    }
+    bySubject.get(assessment.subjectId).items.push(assessment);
+  });
+
+  const subjectRows = [...bySubject.values()]
+    .map((subject) => {
+      const best = subject.items.reduce(
+        (top, item) => (item.pct > top.pct ? item : top),
+        subject.items[0]
+      );
+      const average = weightedAverage(subject.items);
+      return {
+        id: subject.id,
+        name: subject.name,
+        color: subject.color,
+        icon: subject.icon,
+        average,
+        grade: getLetterGrade(average),
+        count: subject.items.length,
+        best,
+        items: subject.items,
+      };
+    })
+    .sort((left, right) => right.average - left.average || right.count - left.count);
+
+  const overall = weightedAverage(assessments);
+  const best = assessments.reduce((top, item) => (item.pct > top.pct ? item : top), assessments[0]);
+
+  // Where the year climbed: the second half of a subject's marks against its first half.
+  const climbs = subjectRows
+    .filter((subject) => subject.count >= 3)
+    .map((subject) => {
+      const half = Math.ceil(subject.items.length / 2);
+      const from = weightedAverage(subject.items.slice(0, half));
+      const to = weightedAverage(subject.items.slice(half));
+      return { subject, from, to, gain: Number.isFinite(from) && Number.isFinite(to) ? to - from : null };
+    })
+    .filter((entry) => Number.isFinite(entry.gain) && entry.gain >= 1)
+    .sort((left, right) => right.gain - left.gain);
+  const improved = climbs[0] || null;
+
+  const tough =
+    subjectRows.length >= 3
+      ? [...subjectRows].filter((subject) => subject.count >= 2).sort((left, right) => left.average - right.average)[0] || null
+      : null;
+
+  const months = WRAPPED_MONTHS.map((name, index) => ({
+    name,
+    short: name.slice(0, 3),
+    index,
+    count: 0,
+  }));
+  assessments.forEach((assessment) => {
+    const month = Number(String(assessment.date).slice(5, 7)) - 1;
+    if (months[month]) months[month].count += 1;
+  });
+  const peakCount = Math.max(...months.map((month) => month.count));
+  const peakMonth = months.find((month) => month.count === peakCount && month.count > 0) || null;
+
+  const bands = WRAPPED_BANDS.map((band) => ({
+    ...band,
+    count: assessments.filter((assessment) => {
+      const ceiling = band.key === 'a' ? Infinity : WRAPPED_BANDS[WRAPPED_BANDS.indexOf(band) - 1].min;
+      return assessment.pct >= band.min && assessment.pct < ceiling;
+    }).length,
+  }));
+
+  const weightedMarked = assessments.filter((assessment) => Number.isFinite(assessment.weight));
+  const heaviest = weightedMarked.length
+    ? weightedMarked.reduce((top, item) => (item.weight > top.weight ? item : top), weightedMarked[0])
+    : null;
+
+  let run = 0;
+  let runStart = 0;
+  let bestRun = 0;
+  let bestRunSubjects = [];
+  assessments.forEach((assessment, index) => {
+    if (assessment.pct >= WRAPPED_RUN_FLOOR) {
+      if (run === 0) runStart = index;
+      run += 1;
+      if (run > bestRun) {
+        bestRun = run;
+        bestRunSubjects = [...new Set(assessments.slice(runStart, index + 1).map((item) => item.subjectName))];
+      }
+    } else {
+      run = 0;
+    }
+  });
+
+  const spanDays = Math.max(
+    0,
+    Math.round((assessments[assessments.length - 1].when - assessments[0].when) / 86400000)
+  );
+  const gapDays = assessments.length > 1 ? Math.round(spanDays / (assessments.length - 1)) : 0;
+  const activeMonths = months.filter((month) => month.count > 0).length;
+  const aboveAverage = assessments.filter((assessment) => assessment.pct >= overall).length;
+
+  const targets = state.data.subjects
+    .map((subject) => {
+      if (subject.target === null || subject.target === undefined) return null;
+      const row = subjectRows.find((item) => item.id === subject.id);
+      if (!row) return null;
+      return {
+        name: subject.name,
+        target: subject.target,
+        average: row.average,
+        hit: row.average >= subject.target,
+      };
+    })
+    .filter(Boolean);
+
+  const timetable = state.data.timetable && Array.isArray(state.data.timetable.lessons)
+    ? state.data.timetable.lessons
+    : [];
+  const weekly = new Map();
+  timetable.forEach((lesson) => {
+    const key = `${lesson.weekType}-${lesson.dayIndex}-${lesson.startMinutes}-${lesson.classCode}-${lesson.subject}`;
+    if (!weekly.has(key)) weekly.set(key, lesson);
+  });
+  const weekLessons = [...weekly.values()];
+  const rotation = new Set(weekLessons.map((lesson) => lesson.weekType)).size > 1;
+  const dayCounts = WRAPPED_DAYS.map((name, index) => ({
+    name,
+    count: weekLessons.filter((lesson) => Number(lesson.dayIndex) === index + 1).length,
+  }));
+  const busiestDay = dayCounts.reduce(
+    (top, day) => (day.count > top.count ? day : top),
+    { name: '', count: 0 }
+  );
+
+  const yearEnd = dateStringValue(`${year}-12-31`);
+  const ahead = getUpcomingAssessments()
+    .filter((item) => normalizeUpcomingType(item.type) === 'assessment')
+    .filter((item) => {
+      const value = dateStringValue(item.date);
+      return value >= todayValue && value <= yearEnd;
+    })
+    .sort((left, right) => dateStringValue(left.date) - dateStringValue(right.date));
+
+  return {
+    year,
+    name: (loadUserName() || state.data.userName || '').trim(),
+    assessments,
+    marks: assessments.length,
+    subjectCount: subjectRows.length,
+    subjectRows,
+    overall,
+    grade: getLetterGrade(overall),
+    best,
+    improved,
+    tough,
+    months,
+    peakCount,
+    peakMonth,
+    bands,
+    heaviest,
+    bestRun,
+    bestRunSubjects,
+    gapDays,
+    activeMonths,
+    aboveAverage,
+    targets,
+    weekLessons,
+    weekRotation: rotation,
+    dayCounts,
+    busiestDay,
+    ahead,
+    next: ahead[0] || null,
+  };
+}
+
+function wrappedHead(text) {
+  return `<h2 class="w-head">${escapeHtml(text)}</h2>`;
+}
+
+function wrappedRise(html, index) {
+  return `<div class="w-rise" style="--i:${index}">${html}</div>`;
+}
+
+function wrappedFigure(value, label, options = {}) {
+  const digits = Number.isFinite(options.decimals) ? options.decimals : 0;
+  return `
+    <div class="w-figure">
+      <span class="w-figure-value" data-count="${value}" data-decimals="${digits}">${wrappedNumber(value, digits)}</span>
+      <span class="w-figure-label">${escapeHtml(label)}</span>
+    </div>`;
+}
+
+function wrappedSubjectMark(subject, className = '') {
+  return `<span class="w-mark${className ? ` ${className}` : ''}" style="--subject-color:${subject.color}" aria-hidden="true">${iconHtml(subject.icon, '')}</span>`;
+}
+
+function wrappedMonthsChart(stats) {
+  const peak = Math.max(1, stats.peakCount);
+  return `
+    <div class="w-months" role="img" aria-label="Marks logged each month, from January to December. ${escapeHtml(
+      stats.peakMonth ? `${stats.peakMonth.name} had the most, with ${stats.peakCount}.` : ''
+    )}">
+      ${stats.months
+        .map(
+          (month, index) => `
+        <div class="w-month${month.count === peak && month.count > 1 ? ' is-peak' : ''}" style="--i:${index}">
+          <span class="w-month-count">${month.count || ''}</span>
+          <span class="w-bar" style="--h:${Math.max(month.count / peak, month.count ? 0.08 : 0.02)}"><i></i></span>
+          <span class="w-month-name">${month.short}</span>
+        </div>`
+        )
+        .join('')}
+    </div>`;
+}
+
+function wrappedScatter(stats) {
+  const width = 1000;
+  const height = 260;
+  const padX = 26;
+  const padY = 26;
+  const values = stats.assessments.map((assessment) => assessment.pct);
+  const floor = Math.max(0, Math.floor((Math.min(...values) - 4) / 5) * 5);
+  const ceiling = Math.min(100, Math.ceil((Math.max(...values) + 4) / 5) * 5);
+  const spread = Math.max(10, ceiling - floor);
+  const start = stats.assessments[0].when;
+  const end = stats.assessments[stats.assessments.length - 1].when;
+  const xFor = (when) =>
+    end === start ? width / 2 : padX + ((when - start) / (end - start)) * (width - padX * 2);
+  const yFor = (value) => height - padY - ((value - floor) / spread) * (height - padY * 2);
+  const dots = stats.assessments
+    .map((assessment, index) => {
+      const cx = xFor(assessment.when).toFixed(1);
+      const cy = yFor(assessment.pct).toFixed(1);
+      return `<circle class="w-dot" style="--i:${index}" cx="${cx}" cy="${cy}" r="7.5" fill="${assessment.subjectColor}" />`;
+    })
+    .join('');
+  const averageY = yFor(stats.overall).toFixed(1);
+  const legend = stats.subjectRows
+    .map(
+      (subject) => `
+      <li><span class="w-key-swatch" style="--subject-color:${subject.color}"></span>${escapeHtml(subject.name)}</li>`
+    )
+    .join('');
+  return `
+    <svg class="w-scatter" viewBox="0 0 ${width} ${height}" role="img" aria-label="Each mark of ${stats.year} plotted in date order, coloured by subject. The dashed line is the year average, ${wrappedNumber(
+      stats.overall
+    )} percent.">
+      <line class="w-scatter-rule" x1="0" x2="${width}" y1="${averageY}" y2="${averageY}" />
+      ${dots}
+    </svg>
+    <p class="w-scatter-ends"><span>${escapeHtml(wrappedLongDate(stats.assessments[0].date))}</span><span>${escapeHtml(
+      wrappedLongDate(stats.assessments[stats.assessments.length - 1].date)
+    )}</span></p>
+    <ul class="w-key">${legend}</ul>`;
+}
+
+function wrappedWeekChart(stats) {
+  const peak = Math.max(1, stats.busiestDay.count);
+  return `
+    <div class="w-week" role="img" aria-label="Lessons per weekday: ${stats.dayCounts
+      .map((day) => `${day.name} ${day.count}`)
+      .join(', ')}.">
+      ${stats.dayCounts
+        .map(
+          (day, index) => `
+        <div class="w-day${day.count === peak ? ' is-peak' : ''}" style="--i:${index}">
+          <span class="w-day-count">${day.count}</span>
+          <span class="w-bar" style="--h:${Math.max(day.count / peak, 0.06)}"><i></i></span>
+          <span class="w-day-name">${day.name.slice(0, 3)}</span>
+        </div>`
+        )
+        .join('')}
+    </div>`;
+}
+
+function wrappedRunSentence(stats) {
+  if (stats.bestRun >= stats.marks && stats.marks > 1) {
+    return 'Not one mark underneath 75. Nothing slipped all year.';
+  }
+  const names = stats.bestRunSubjects;
+  if (stats.bestRun < 2 || !names.length) {
+    return 'The next streak starts with the next mark you log.';
+  }
+  const list =
+    names.length <= 2
+      ? names.map(escapeHtml).join(' and ')
+      : `${escapeHtml(names[0])}, ${escapeHtml(names[1])} and ${names.length - 2} more`;
+  return `That run ran through ${list}.`;
+}
+
+function buildWrappedSlides(stats) {
+  const slides = [];
+  const first = stats.assessments[0];
+  const last = stats.assessments[stats.assessments.length - 1];
+  const years = wrappedYears();
+
+  slides.push({
+    id: 'cover',
+    tone: 'paper',
+    label: `Sapphire Wrapped ${stats.year}`,
+    html: `
+      <div class="w-frame w-frame--cover">
+        <div class="w-cover-copy">
+          ${wrappedRise(wrappedHead(`Your ${stats.year}, in marks.`), 0)}
+          ${wrappedRise(
+            `<p class="w-line">${stats.marks} marks across ${stats.subjectCount} ${
+              stats.subjectCount === 1 ? 'subject' : 'subjects'
+            }. Swipe through, or skip to the card.</p>`,
+            1
+          )}
+          ${wrappedRise(
+            `<div class="w-actions">
+              <button class="w-btn w-btn--primary" type="button" data-wrapped="next">Start</button>
+              <button class="w-btn" type="button" data-wrapped="card">The report card</button>
+            </div>`,
+            2
+          )}
+          ${
+            years.length > 1
+              ? wrappedRise(
+                  `<div class="w-years" role="group" aria-label="Choose a year">
+                    ${years
+                      .map(
+                        (entry) =>
+                          `<button class="w-year${entry.year === stats.year ? ' is-current' : ''}" type="button" data-wrapped="year" data-year="${entry.year}">${entry.year}</button>`
+                      )
+                      .join('')}
+                  </div>`,
+                  3
+                )
+              : ''
+          }
+        </div>
+        <div class="w-stack" aria-hidden="true">
+          <span class="w-leaf w-leaf--back"></span>
+          <span class="w-leaf w-leaf--mid"></span>
+          <span class="w-leaf w-leaf--front">
+            <span class="w-sticker">${stats.year}</span>
+            <span class="w-stack-title">Sapphire<br />Wrapped</span>
+            <span class="w-stack-name">${escapeHtml(stats.name || 'Your year')}</span>
+          </span>
+        </div>
+      </div>`,
+  });
+
+  slides.push({
+    id: 'counted',
+    tone: 'pear',
+    label: 'The year, counted',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('The year, counted.'), 0)}
+        ${wrappedRise(
+          `<div class="w-figures">
+            ${wrappedFigure(stats.marks, 'marks logged')}
+            ${wrappedFigure(stats.subjectCount, stats.subjectCount === 1 ? 'subject' : 'subjects')}
+            ${wrappedFigure(stats.activeMonths, 'months with a mark')}
+          </div>`,
+          1
+        )}
+        ${wrappedRise(
+          `<p class="w-line">From ${wrappedLongDate(first.date)} to ${wrappedLongDate(
+            last.date
+          )}${stats.gapDays > 1 ? `, a mark roughly every ${stats.gapDays} days` : ''}.</p>`,
+          2
+        )}
+      </div>`,
+  });
+
+  slides.push({
+    id: 'average',
+    tone: 'paper',
+    label: 'Your average for the year',
+    html: `
+      <div class="w-frame w-frame--split">
+        <div class="w-split-copy">
+          ${wrappedRise(wrappedHead('Your average for the year.'), 0)}
+          ${wrappedRise(
+            `<p class="w-line">Weighted by how much each task counted, across ${stats.marks} marks.</p>`,
+            1
+          )}
+          ${wrappedRise(
+            `<p class="w-note">${
+              stats.aboveAverage === stats.marks
+                ? 'Every mark this year sat on or above it.'
+                : `${stats.aboveAverage} of ${stats.marks} marks sat on or above it.`
+            }</p>`,
+            2
+          )}
+        </div>
+        <div class="w-hero">
+          ${wrappedRise(
+            `<span class="w-big"><span data-count="${stats.overall}" data-decimals="1">${wrappedNumber(
+              stats.overall
+            )}</span><span class="w-unit">%</span></span>`,
+            1
+          )}
+          ${wrappedRise(`<span class="w-stamp">${escapeHtml(stats.grade || '--')}</span>`, 2)}
+        </div>
+      </div>`,
+  });
+
+  slides.push({
+    id: 'months',
+    tone: 'paper',
+    label: 'Your year, month by month',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('Your year, month by month.'), 0)}
+        ${wrappedRise(wrappedMonthsChart(stats), 1)}
+        ${
+          stats.peakMonth
+            ? wrappedRise(
+                `<p class="w-line">${stats.peakMonth.name} carried ${stats.peakCount} ${
+                  stats.peakCount === 1 ? 'mark' : 'marks'
+                }, your busiest month.</p>`,
+                2
+              )
+            : ''
+        }
+      </div>`,
+  });
+
+  slides.push({
+    id: 'order',
+    tone: 'paper',
+    label: 'Every mark, in order',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('Every mark, in order.'), 0)}
+        ${wrappedRise(
+          `<p class="w-line">The dashed line is your year average. ${stats.aboveAverage} of ${
+            stats.marks
+          } marks finished above it.</p>`,
+          1
+        )}
+        ${wrappedRise(wrappedScatter(stats), 2)}
+      </div>`,
+  });
+
+  const top = stats.subjectRows[0];
+  slides.push({
+    id: 'top',
+    tone: 'paper',
+    label: 'Where you were strongest',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('Where you were strongest.'), 0)}
+        ${wrappedRise(
+          `<div class="w-subject">
+            ${wrappedSubjectMark(top, 'w-mark--large')}
+            <span class="w-subject-name">${escapeHtml(top.name)}</span>
+            <span class="w-stamp w-stamp--small">${escapeHtml(top.grade || '--')}</span>
+          </div>`,
+          1
+        )}
+        ${wrappedRise(
+          `<p class="w-big w-big--mid"><span data-count="${top.average}" data-decimals="1">${wrappedNumber(
+            top.average
+          )}</span><span class="w-unit">%</span></p>`,
+          2
+        )}
+        ${wrappedRise(
+          `<p class="w-line">${top.count} ${top.count === 1 ? 'mark' : 'marks'}. Best there: ${escapeHtml(
+            top.best.name
+          )} at ${wrappedNumber(top.best.pct)}%.</p>`,
+          3
+        )}
+      </div>`,
+  });
+
+  if (stats.improved) {
+    const climb = stats.improved;
+    slides.push({
+      id: 'climb',
+      tone: 'mint',
+      label: 'Where you climbed',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead('Where you climbed.'), 0)}
+          ${wrappedRise(`<p class="w-subject-name">${escapeHtml(climb.subject.name)}</p>`, 1)}
+          ${wrappedRise(
+            `<div class="w-shift">
+              <span class="w-shift-from">${wrappedNumber(climb.from)}%</span>
+              <span class="w-shift-arrow" aria-hidden="true"></span>
+              <span class="w-shift-to">${wrappedNumber(climb.to)}%</span>
+            </div>`,
+            2
+          )}
+          ${wrappedRise(
+            `<p class="w-line">Up ${wrappedNumber(climb.gain)} points between the first half of its marks and the second.</p>`,
+            3
+          )}
+        </div>`,
+    });
+  }
+
+  if (stats.tough) {
+    const tough = stats.tough;
+    slides.push({
+      id: 'tough',
+      tone: 'coral',
+      label: 'The one that pushed back',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead('The one that pushed back.'), 0)}
+          ${wrappedRise(`<p class="w-subject-name">${escapeHtml(tough.name)}</p>`, 1)}
+          ${wrappedRise(
+            `<p class="w-big w-big--mid"><span data-count="${tough.average}" data-decimals="1">${wrappedNumber(
+              tough.average
+            )}</span><span class="w-unit">%</span></p>`,
+            2
+          )}
+          ${wrappedRise(
+            `<p class="w-line">${tough.count} ${
+              tough.count === 1 ? 'mark' : 'marks'
+            } logged. Still counted, still moving.</p>`,
+            3
+          )}
+        </div>`,
+    });
+  }
+
+  slides.push({
+    id: 'best',
+    tone: 'paper',
+    label: 'Your best mark of the year',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('Your best mark of the year.'), 0)}
+        ${wrappedRise(
+          `<p class="w-big w-big--huge"><span data-count="${stats.best.pct}" data-decimals="1">${wrappedNumber(
+            stats.best.pct
+          )}</span><span class="w-unit">%</span></p>`,
+          1
+        )}
+        ${wrappedRise(`<p class="w-lead-name">${escapeHtml(stats.best.name)}</p>`, 2)}
+        ${wrappedRise(
+          `<p class="w-line">${escapeHtml(stats.best.subjectName)}, ${wrappedLongDate(stats.best.date)}.</p>`,
+          3
+        )}
+      </div>`,
+  });
+
+  const bandTotal = Math.max(1, stats.marks);
+  slides.push({
+    id: 'bands',
+    tone: 'paper',
+    label: 'Where your marks landed',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('Where your marks landed.'), 0)}
+        ${wrappedRise(
+          `<div class="w-bandbar" role="img" aria-label="Share of marks by grade band: ${stats.bands
+            .map((band) => `${band.label}: ${band.count}`)
+            .join(', ')}.">
+            ${stats.bands
+              .filter((band) => band.count > 0)
+              .map(
+                (band) =>
+                  `<span class="w-band w-band--${band.key}" style="--w:${((band.count / bandTotal) * 100).toFixed(
+                    2
+                  )}%"></span>`
+              )
+              .join('')}
+          </div>`,
+          1
+        )}
+        ${wrappedRise(
+          `<ul class="w-bands">
+            ${stats.bands
+              .map(
+                (band) => `
+              <li class="w-band-row">
+                <span class="w-band-swatch w-band-swatch--${band.key}" aria-hidden="true"></span>
+                <span class="w-band-label">${escapeHtml(band.label)}</span>
+                <span class="w-band-count">${band.count}</span>
+              </li>`
+              )
+              .join('')}
+          </ul>`,
+          2
+        )}
+        ${wrappedRise(
+          `<p class="w-line">${
+            stats.bands[0].count === 0
+              ? 'No A range marks this year. Room above, then.'
+              : `${stats.bands[0].count} of ${stats.marks} marks landed in the A range.`
+          }</p>`,
+          3
+        )}
+      </div>`,
+  });
+
+  if (stats.heaviest) {
+    slides.push({
+      id: 'weight',
+      tone: 'paper',
+      label: 'The one that carried the most',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead('The one that carried the most.'), 0)}
+          ${wrappedRise(`<p class="w-lead-name">${escapeHtml(stats.heaviest.name)}</p>`, 1)}
+          ${wrappedRise(
+            `<p class="w-big w-big--mid"><span data-count="${stats.heaviest.weight}" data-decimals="0">${wrappedNumber(
+              stats.heaviest.weight,
+              0
+            )}</span><span class="w-unit">% weight</span></p>`,
+            2
+          )}
+          ${wrappedRise(
+            `<p class="w-line">${escapeHtml(stats.heaviest.subjectName)}, ${wrappedLongDate(
+              stats.heaviest.date
+            )}. The heaviest single task you logged this year.</p>`,
+            3
+          )}
+        </div>`,
+    });
+  }
+
+  slides.push({
+    id: 'run',
+    tone: 'paper',
+    label: 'You kept showing up',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead('You kept showing up.'), 0)}
+        ${wrappedRise(
+          `<div class="w-figures">
+            ${wrappedFigure(stats.bestRun, 'marks in a row at 75 or above')}
+            ${wrappedFigure(stats.gapDays, 'days between marks, on average')}
+          </div>`,
+          1
+        )}
+        ${wrappedRise(`<p class="w-line">${wrappedRunSentence(stats)}</p>`, 2)}
+      </div>`,
+  });
+
+  if (stats.targets.length) {
+    const hits = stats.targets.filter((target) => target.hit).length;
+    slides.push({
+      id: 'targets',
+      tone: 'paper',
+      label: 'Your targets',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead(`You set ${stats.targets.length} ${stats.targets.length === 1 ? 'target' : 'targets'}.`), 0)}
+          ${wrappedRise(
+            `<ul class="w-targets">
+              ${stats.targets
+                .map(
+                  (target) => `
+                <li class="w-target">
+                  <span class="w-target-name">${escapeHtml(target.name)}<span class="w-target-target">target ${wrappedNumber(
+                    target.target,
+                    0
+                  )}%</span></span>
+                  <span class="w-target-value">${wrappedNumber(target.average)}%</span>
+                  <span class="w-target-state${target.hit ? ' is-hit' : ''}">${
+                    target.hit ? 'Hit' : 'Chasing'
+                  }</span>
+                </li>`
+                )
+                .join('')}
+            </ul>`,
+            1
+          )}
+          ${wrappedRise(
+            `<p class="w-line">${
+              hits === stats.targets.length ? 'Every target met.' : `${hits} of ${stats.targets.length} met so far.`
+            }</p>`,
+            2
+          )}
+        </div>`,
+    });
+  }
+
+  if (stats.weekLessons.length) {
+    slides.push({
+      id: 'week',
+      tone: 'paper',
+      label: 'Your week, by the timetable',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead('Your week, by the timetable.'), 0)}
+          ${wrappedRise(
+            `<p class="w-line">${stats.weekLessons.length} ${
+              stats.weekRotation ? 'lessons across your two-week timetable' : 'lessons a week'
+            }, heaviest on ${stats.busiestDay.name}.</p>`,
+            1
+          )}
+          ${wrappedRise(wrappedWeekChart(stats), 2)}
+        </div>`,
+    });
+  }
+
+  if (stats.next) {
+    const days = Math.max(0, Math.round((dateStringValue(stats.next.date) - todayValue) / 86400000));
+    slides.push({
+      id: 'ahead',
+      tone: 'pear',
+      label: 'Still to come',
+      html: `
+        <div class="w-frame">
+          ${wrappedRise(wrappedHead('Still to come.'), 0)}
+          ${wrappedRise(`<p class="w-lead-name">${escapeHtml(stats.next.name)}</p>`, 1)}
+          ${wrappedRise(
+            `<p class="w-big w-big--mid"><span data-count="${days}" data-decimals="0">${days}</span><span class="w-unit">${
+              days === 1 ? 'day away' : 'days away'
+            }</span></p>`,
+            2
+          )}
+          ${wrappedRise(
+            `<p class="w-line">${escapeHtml(stats.next.subjectName)}, ${wrappedLongDate(stats.next.date)}. ${
+              stats.ahead.length
+            } ${stats.ahead.length === 1 ? 'assessment is' : 'assessments are'} still on the calendar this year.</p>`,
+            3
+          )}
+        </div>`,
+    });
+  }
+
+  slides.push({
+    id: 'card',
+    tone: 'paper',
+    label: 'Your report card',
+    html: `
+      <div class="w-frame w-frame--card">
+        ${wrappedRise(
+          `<div class="w-card">
+            <div class="w-card-head">
+              <div>
+                <p class="w-card-title">Sapphire Wrapped</p>
+                <p class="w-card-name">${escapeHtml(stats.name || 'Your year')}</p>
+              </div>
+              <span class="w-sticker w-sticker--small">${stats.year}</span>
+            </div>
+            <table class="w-card-table">
+              <caption class="w-sr">Subject averages for ${stats.year}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Subject</th>
+                  <th scope="col" class="w-right">Marks</th>
+                  <th scope="col" class="w-right">Average</th>
+                  <th scope="col" class="w-right">Grade</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${stats.subjectRows
+                  .map(
+                    (subject) => `
+                  <tr>
+                    <th scope="row"><span class="w-card-mark" style="--subject-color:${subject.color}" aria-hidden="true"></span>${escapeHtml(
+                      subject.name
+                    )}</th>
+                    <td class="w-right">${subject.count}</td>
+                    <td class="w-right w-tabular">${wrappedNumber(subject.average)}%</td>
+                    <td class="w-right">${escapeHtml(subject.grade || '--')}</td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+            <div class="w-card-foot">
+              <div>
+                <span class="w-card-overall">${wrappedNumber(stats.overall)}%</span>
+                <span class="w-card-overall-label">weighted average</span>
+              </div>
+              <span class="w-stamp w-stamp--small">${escapeHtml(stats.grade || '--')}</span>
+            </div>
+          </div>`,
+          0
+        )}
+        ${wrappedRise(
+          `<div class="w-actions w-actions--card">
+            <button class="w-btn w-btn--primary" type="button" data-wrapped="save">Save the card</button>
+            <button class="w-btn" type="button" data-wrapped="copy">Copy summary</button>
+            <button class="w-btn" type="button" data-wrapped="restart">Read it again</button>
+          </div>`,
+          1
+        )}
+        <p class="w-status" role="status" aria-live="polite"></p>
+      </div>`,
+  });
+
+  return slides;
+}
+
+function wrappedEmptySlide(year) {
+  return {
+    id: 'empty',
+    tone: 'paper',
+    label: 'Nothing logged yet',
+    html: `
+      <div class="w-frame">
+        ${wrappedRise(wrappedHead(`No marks logged for ${year}.`), 0)}
+        ${wrappedRise(
+          `<p class="w-line">Log a few assessments and this deck fills itself in from your own marks.</p>`,
+          1
+        )}
+        ${wrappedRise(
+          `<div class="w-actions">
+            <button class="w-btn w-btn--primary" type="button" data-wrapped="close">Back to the app</button>
+          </div>`,
+          2
+        )}
+      </div>`,
+  };
+}
+
+function ensureWrappedRoot() {
+  if (wrappedUi.root) return wrappedUi.root;
+  const root = document.createElement('div');
+  root.className = 'wrapped';
+  root.id = 'wrapped';
+  root.hidden = true;
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', 'Sapphire Wrapped');
+  root.innerHTML = `
+    <div class="w-stage" id="wrapped-stage" tabindex="-1">
+      <div class="w-track" id="wrapped-track"></div>
+    </div>
+    <div class="w-chrome">
+      <div class="w-progress" id="wrapped-progress" role="group" aria-label="Slides"></div>
+      <button class="w-close" type="button" data-wrapped="close" aria-label="Close Wrapped">
+        <i class="ph ph-x" aria-hidden="true"></i>
+      </button>
+      <div class="w-nav">
+        <button class="w-nav-btn" type="button" data-wrapped="prev" aria-label="Previous slide">
+          <i class="ph ph-arrow-left" aria-hidden="true"></i>
+        </button>
+        <button class="w-nav-btn" type="button" data-wrapped="next" aria-label="Next slide">
+          <i class="ph ph-arrow-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>`;
+  document.body.appendChild(root);
+  wrappedUi.root = root;
+  wrappedUi.track = root.querySelector('#wrapped-track');
+  return root;
+}
+
+function renderWrappedDeck(startIndex = 0) {
+  const root = wrappedUi.root;
+  if (!root) return;
+  const stats = wrappedUi.stats;
+  const slides = stats ? buildWrappedSlides(stats) : [wrappedEmptySlide(wrappedTargetYear())];
+  wrappedUi.slides = slides;
+  wrappedUi.track.innerHTML = slides.map((slide) => `
+    <section class="w-slide w-slide--${slide.tone}" data-slide="${slide.id}" aria-label="${escapeHtml(slide.label)}">
+      ${slide.html}
+    </section>`).join('');
+  root.querySelector('#wrapped-progress').innerHTML = slides
+    .map(
+      (slide, index) => `
+      <button class="w-seg" type="button" data-wrapped="go" data-index="${index}" aria-label="Go to slide ${index + 1} of ${
+        slides.length
+      }: ${escapeHtml(slide.label)}"><i aria-hidden="true"></i></button>`
+    )
+    .join('');
+  goToWrappedSlide(startIndex, { instant: true });
+}
+
+function goToWrappedSlide(index, options = {}) {
+  const slides = wrappedUi.slides;
+  if (!slides.length) return;
+  const target = clamp(index, 0, slides.length - 1);
+  const changed = target !== wrappedUi.index || options.instant;
+  wrappedUi.index = target;
+  wrappedUi.animToken += 1;
+
+  if (options.instant) wrappedUi.track.classList.add('is-instant');
+  wrappedUi.track.style.transform = `translate3d(${-target * 100}%, 0, 0)`;
+  if (options.instant) {
+    // Force a reflow so the instant jump is not animated on the next frame.
+    void wrappedUi.track.offsetWidth;
+    wrappedUi.track.classList.remove('is-instant');
+  }
+
+  const nodes = wrappedUi.track.querySelectorAll('.w-slide');
+  nodes.forEach((node, nodeIndex) => {
+    const current = nodeIndex === target;
+    node.classList.toggle('is-current', current);
+    if (current) node.removeAttribute('inert');
+    else node.setAttribute('inert', '');
+    if (current) node.scrollTop = 0;
+  });
+
+  wrappedUi.root.querySelectorAll('.w-seg').forEach((segment, segmentIndex) => {
+    const current = segmentIndex === target;
+    segment.classList.toggle('is-done', segmentIndex < target);
+    segment.classList.toggle('is-current', current);
+    if (current) segment.setAttribute('aria-current', 'step');
+    else segment.removeAttribute('aria-current');
+  });
+
+  const prev = wrappedUi.root.querySelector('[data-wrapped="prev"]');
+  const next = wrappedUi.root.querySelector('[data-wrapped="next"]');
+  if (prev) prev.disabled = target === 0;
+  if (next) next.disabled = target === slides.length - 1;
+
+  if (changed) animateWrappedNumbers(nodes[target]);
+}
+
+function animateWrappedNumbers(slide) {
+  if (!slide) return;
+  const numbers = slide.querySelectorAll('[data-count]');
+  if (!numbers.length) return;
+  const token = wrappedUi.animToken;
+  numbers.forEach((element) => {
+    const target = parseFloat(element.dataset.count);
+    const decimals = Number(element.dataset.decimals || 0);
+    if (!Number.isFinite(target)) return;
+    if (wrappedReducedMotion()) {
+      element.textContent = wrappedNumber(target, decimals);
+      return;
+    }
+    const started = performance.now();
+    const duration = 720;
+    element.textContent = '0';
+    const step = (now) => {
+      if (token !== wrappedUi.animToken) return;
+      const progress = Math.min(1, (now - started) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      element.textContent = (target * eased).toFixed(decimals);
+      if (progress < 1) requestAnimationFrame(step);
+      else element.textContent = wrappedNumber(target, decimals);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function openWrapped(options = {}) {
+  const root = ensureWrappedRoot();
+  const year = wrappedTargetYear(options.year);
+  setWrappedYear(year);
+  const stats = buildWrappedStats(year);
+  wrappedUi.stats = stats;
+  wrappedUi.open = true;
+  wrappedUi.lastFocus = document.activeElement;
+  wrappedUi.index = 0;
+  root.hidden = false;
+  root.classList.add('is-open');
+  document.body.classList.add('modal-open');
+  renderWrappedDeck(Math.max(0, (options.slide || 1) - 1));
+  const stage = root.querySelector('#wrapped-stage');
+  if (stage) stage.focus({ preventScroll: true });
+}
+
+function setWrappedYear(year) {
+  if (Number.isFinite(year)) safeSetItem(WRAPPED_YEAR_KEY, String(year));
+}
+
+function closeWrapped() {
+  if (!wrappedUi.open) return;
+  wrappedUi.open = false;
+  const root = wrappedUi.root;
+  if (!root) return;
+  root.classList.remove('is-open');
+  document.body.classList.remove('modal-open');
+  wrappedUi.animToken += 1;
+  const hide = () => {
+    if (!wrappedUi.open) root.hidden = true;
+  };
+  if (wrappedReducedMotion()) hide();
+  else setTimeout(hide, 240);
+  if (wrappedUi.lastFocus && typeof wrappedUi.lastFocus.focus === 'function') {
+    wrappedUi.lastFocus.focus({ preventScroll: true });
+  }
+}
+
+function wrappedSummaryText(stats) {
+  if (!stats) return '';
+  const lines = [
+    `Sapphire Wrapped ${stats.year}`,
+    `${wrappedNumber(stats.overall)}% weighted average across ${stats.marks} marks and ${stats.subjectCount} subjects`,
+    `Top subject: ${stats.subjectRows[0].name} at ${wrappedNumber(stats.subjectRows[0].average)}%`,
+    `Best mark: ${stats.best.name} (${stats.best.subjectName}) at ${wrappedNumber(stats.best.pct)}%`,
+  ];
+  if (stats.bestRun > 1) lines.push(`Longest run at 75 or above: ${stats.bestRun} marks in a row`);
+  return lines.join('\n');
+}
+
+async function copyWrappedSummary() {
+  const text = wrappedSummaryText(wrappedUi.stats);
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (error) {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (copyError) {
+      copied = false;
+    }
+    field.remove();
+    return copied;
+  }
+}
+
+function wrappedCardCanvas(stats) {
+  const width = 1080;
+  const height = 1350;
+  const pad = 80;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+
+  const paper = '#f7f3e6';
+  const ink = '#1a1c28';
+  const muted = '#5c5e6a';
+  const rule = '#d9d3c0';
+  const pear = '#f2d64b';
+  const display = '"Chillax", ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
+  const columns = { marks: width - pad - 290, average: width - pad - 175, grade: width - pad };
+
+  context.fillStyle = paper;
+  context.fillRect(0, 0, width, height);
+
+  context.fillStyle = ink;
+  context.font = `600 32px ${display}`;
+  context.fillText('Sapphire Wrapped', pad, 116);
+
+  context.font = `600 150px ${display}`;
+  context.fillText(String(stats.year), pad - 4, 268);
+
+  context.fillStyle = muted;
+  context.font = `500 40px ${display}`;
+  context.fillText(stats.name || 'Your year', pad, 330);
+
+  // Grade sticker, the one loud mark on the sheet.
+  context.save();
+  context.translate(width - pad - 96, 224);
+  context.rotate(-0.09);
+  context.fillStyle = pear;
+  context.beginPath();
+  context.arc(0, 0, 108, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = ink;
+  context.font = `600 88px ${display}`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(String(stats.grade || '--'), 0, 4);
+  context.restore();
+
+  const rows = stats.subjectRows.slice(0, 10);
+  const tableTop = 452;
+  const footerTop = height - 300;
+  const rowHeight = Math.min(82, Math.floor((footerTop - tableTop - 48) / Math.max(rows.length, 1)));
+
+  context.textAlign = 'left';
+  context.textBaseline = 'alphabetic';
+  context.fillStyle = muted;
+  context.font = `500 27px ${display}`;
+  context.fillText('Subject', pad, tableTop);
+  context.textAlign = 'right';
+  context.fillText('Marks', columns.marks, tableTop);
+  context.fillText('Average', columns.average, tableTop);
+  context.fillText('Grade', columns.grade, tableTop);
+  context.fillStyle = ink;
+  context.fillRect(pad, tableTop + 22, width - pad * 2, 2);
+
+  let y = tableTop + 22 + rowHeight;
+  rows.forEach((subject) => {
+    const baseline = y - 14;
+    context.textAlign = 'left';
+    context.fillStyle = subject.color || ink;
+    context.beginPath();
+    context.arc(pad + 5, baseline - 10, 5, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = ink;
+    context.font = `600 ${Math.min(36, rowHeight - 22)}px ${display}`;
+    context.fillText(String(subject.name).slice(0, 24), pad + 24, baseline);
+    context.font = `500 ${Math.min(34, rowHeight - 24)}px ${display}`;
+    context.textAlign = 'right';
+    context.fillText(String(subject.count), columns.marks, baseline);
+    context.fillText(`${wrappedNumber(subject.average)}%`, columns.average, baseline);
+    context.fillText(String(subject.grade || '--'), columns.grade, baseline);
+    context.strokeStyle = rule;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(pad, y);
+    context.lineTo(width - pad, y);
+    context.stroke();
+    y += rowHeight;
+  });
+
+  context.textAlign = 'left';
+  context.fillStyle = ink;
+  context.font = `600 96px ${display}`;
+  context.fillText(`${wrappedNumber(stats.overall)}%`, pad, height - 190);
+  context.fillStyle = muted;
+  context.font = `500 30px ${display}`;
+  context.fillText('weighted average', pad, height - 148);
+
+  context.fillStyle = muted;
+  context.font = `500 26px ${display}`;
+  context.fillText(
+    `${stats.marks} marks across ${stats.subjectCount} subjects. Best mark ${wrappedNumber(stats.best.pct)}%.`,
+    pad,
+    height - 88
+  );
+  context.fillStyle = ink;
+  context.font = `600 26px ${display}`;
+  context.fillText('sapphire.neonxsl.dev', pad, height - 48);
+
+  return canvas;
+}
+
+function saveWrappedCard() {
+  const stats = wrappedUi.stats;
+  if (!stats) return;
+  const status = wrappedUi.root?.querySelector('.w-status');
+  const draw = () => {
+    const canvas = wrappedCardCanvas(stats);
+    if (!canvas) {
+      if (status) status.textContent = 'This browser could not draw the card.';
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        if (status) status.textContent = 'The card could not be saved.';
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `sapphire-wrapped-${stats.year}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (status) status.textContent = 'Card saved as a PNG.';
+    }, 'image/png');
+  };
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(draw).catch(draw);
+  } else {
+    draw();
+  }
+}
+
+function wrappedFocusable(root) {
+  return [...root.querySelectorAll('button:not([disabled]), [href], input, select, textarea')].filter(
+    (element) => !element.closest('[inert]') && element.offsetParent !== null
+  );
+}
+
+function onWrappedKeydown(event) {
+  if (!wrappedUi.open) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeWrapped();
+    return;
+  }
+  if (event.key === 'ArrowRight' || event.key === 'PageDown' || (event.key === ' ' && !event.target.closest('button'))) {
+    event.preventDefault();
+    goToWrappedSlide(wrappedUi.index + 1);
+    return;
+  }
+  if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+    event.preventDefault();
+    goToWrappedSlide(wrappedUi.index - 1);
+    return;
+  }
+  if (event.key === 'Home') {
+    event.preventDefault();
+    goToWrappedSlide(0);
+    return;
+  }
+  if (event.key === 'End') {
+    event.preventDefault();
+    goToWrappedSlide(wrappedUi.slides.length - 1);
+    return;
+  }
+  if (event.key === 'Tab') {
+    const focusable = wrappedFocusable(wrappedUi.root);
+    if (!focusable.length) return;
+    const firstItem = focusable[0];
+    const lastItem = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === firstItem) {
+      event.preventDefault();
+      lastItem.focus();
+    } else if (!event.shiftKey && document.activeElement === lastItem) {
+      event.preventDefault();
+      firstItem.focus();
+    }
+  }
+}
+
+function onWrappedPointerDown(event) {
+  if (!wrappedUi.open) return;
+  if (event.target.closest('button, a, input, select, textarea')) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  wrappedUi.drag = {
+    x: event.clientX,
+    y: event.clientY,
+    dx: 0,
+    horizontal: event.pointerType === 'mouse',
+    moved: false,
+  };
+}
+
+function onWrappedPointerMove(event) {
+  const drag = wrappedUi.drag;
+  if (!drag || !wrappedUi.open) return;
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  if (!drag.horizontal && Math.abs(dx) > Math.abs(dy) + 6 && Math.abs(dx) > 10) {
+    drag.horizontal = true;
+  }
+  if (!drag.horizontal) return;
+  const atStart = wrappedUi.index === 0 && dx > 0;
+  const atEnd = wrappedUi.index === wrappedUi.slides.length - 1 && dx < 0;
+  drag.dx = dx;
+  drag.moved = true;
+  const offset = atStart || atEnd ? dx / 3 : dx;
+  wrappedUi.track.classList.add('is-dragging');
+  wrappedUi.track.style.transform = `translate3d(calc(${-wrappedUi.index * 100}% + ${offset}px), 0, 0)`;
+}
+
+function onWrappedPointerUp() {
+  const drag = wrappedUi.drag;
+  wrappedUi.drag = null;
+  if (!drag || !wrappedUi.open) return;
+  wrappedUi.track.classList.remove('is-dragging');
+  if (!drag.horizontal) return;
+  const threshold = Math.min(120, Math.max(48, window.innerWidth * 0.08));
+  if (drag.dx <= -threshold) goToWrappedSlide(wrappedUi.index + 1);
+  else if (drag.dx >= threshold) goToWrappedSlide(wrappedUi.index - 1);
+  else wrappedUi.track.style.transform = `translate3d(${-wrappedUi.index * 100}%, 0, 0)`;
+}
+
+function onWrappedTrackClick(event) {
+  const action = event.target.closest('[data-wrapped]');
+  if (!action) return;
+  const kind = action.dataset.wrapped;
+  if (kind === 'close') {
+    closeWrapped();
+  } else if (kind === 'next') {
+    goToWrappedSlide(wrappedUi.index + 1);
+  } else if (kind === 'prev') {
+    goToWrappedSlide(wrappedUi.index - 1);
+  } else if (kind === 'go') {
+    goToWrappedSlide(Number(action.dataset.index));
+  } else if (kind === 'card') {
+    goToWrappedSlide(wrappedUi.slides.length - 1);
+  } else if (kind === 'restart') {
+    goToWrappedSlide(0);
+  } else if (kind === 'year') {
+    openWrapped({ year: Number(action.dataset.year) });
+  } else if (kind === 'save') {
+    saveWrappedCard();
+  } else if (kind === 'copy') {
+    copyWrappedSummary().then((copied) => {
+      const status = wrappedUi.root?.querySelector('.w-status');
+      if (status) status.textContent = copied ? 'Summary copied to your clipboard.' : 'Could not copy. Select the card and try again.';
+    });
+  }
+}
+
+function updateWrappedEntry() {
+  const button = document.getElementById('wrapped-open');
+  if (!button) return;
+  const healthy = wrappedYears().length > 0;
+  button.hidden = !healthy;
+}
+
+function bindWrappedEvents() {
+  const button = document.getElementById('wrapped-open');
+  if (button) {
+    button.addEventListener('click', () => openWrapped());
+  }
+  updateWrappedEntry();
+
+  const root = ensureWrappedRoot();
+  if (!wrappedUi.deckBound) {
+    wrappedUi.deckBound = true;
+    root.addEventListener('click', onWrappedTrackClick);
+    const stage = root.querySelector('#wrapped-stage');
+    stage.addEventListener('pointerdown', onWrappedPointerDown);
+    stage.addEventListener('pointermove', onWrappedPointerMove);
+    stage.addEventListener('pointerup', onWrappedPointerUp);
+    stage.addEventListener('pointercancel', onWrappedPointerUp);
+    document.addEventListener('keydown', onWrappedKeydown);
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('wrapped')) {
+    const requested = Number.parseInt(params.get('wrapped'), 10);
+    window.setTimeout(() => {
+      openWrapped({ slide: Number.isFinite(requested) && requested > 0 ? requested : 1 });
+    }, 260);
+  }
+}
