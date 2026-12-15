@@ -46,6 +46,22 @@ function wrappedReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// Canvas normalises any CSS colour it understands to hex or rgb(), which is what the
+// rest of this file needs to reason about it.
+function wrappedCanvasColor(color) {
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) return '';
+  probe.fillStyle = '#000000';
+  probe.fillStyle = color;
+  return probe.fillStyle;
+}
+
+// The app colours its grade pills by grade band, so the deck carries only the band.
+function wrappedGradeBand(grade) {
+  const letter = String(grade || '').trim().charAt(0).toUpperCase();
+  return ['A', 'B', 'C', 'D', 'E'].includes(letter) ? letter : '';
+}
+
 // One decimal at most, and no trailing ".0", so 92 reads as 92 and 92.44 as 92.4.
 function wrappedNumber(value, digits = 1) {
   if (!Number.isFinite(value)) return '--';
@@ -453,7 +469,7 @@ function buildWrappedSlides(stats) {
 
   slides.push({
     id: 'counted',
-    tone: 'pear',
+    tone: 'accent',
     label: 'The year, counted',
     html: `
       <div class="w-frame">
@@ -503,7 +519,7 @@ function buildWrappedSlides(stats) {
             )}</span><span class="w-unit">%</span></span>`,
             1
           )}
-          ${wrappedRise(`<span class="w-stamp">${escapeHtml(stats.grade || '--')}</span>`, 2)}
+          ${wrappedRise(`<span class="w-stamp" data-grade="${wrappedGradeBand(stats.grade)}">${escapeHtml(stats.grade || '--')}</span>`, 2)}
         </div>
       </div>`,
   });
@@ -558,7 +574,7 @@ function buildWrappedSlides(stats) {
           `<div class="w-subject">
             ${wrappedSubjectMark(top, 'w-mark--large')}
             <span class="w-subject-name">${escapeHtml(top.name)}</span>
-            <span class="w-stamp w-stamp--small">${escapeHtml(top.grade || '--')}</span>
+            <span class="w-stamp w-stamp--small" data-grade="${wrappedGradeBand(top.grade)}">${escapeHtml(top.grade || '--')}</span>
           </div>`,
           1
         )}
@@ -806,7 +822,7 @@ function buildWrappedSlides(stats) {
     const days = Math.max(0, Math.round((dateStringValue(stats.next.date) - todayValue) / 86400000));
     slides.push({
       id: 'ahead',
-      tone: 'pear',
+      tone: 'accent',
       label: 'Still to come',
       html: `
         <div class="w-frame">
@@ -874,7 +890,7 @@ function buildWrappedSlides(stats) {
                 <span class="w-card-overall">${wrappedNumber(stats.overall)}%</span>
                 <span class="w-card-overall-label">weighted average</span>
               </div>
-              <span class="w-stamp w-stamp--small">${escapeHtml(stats.grade || '--')}</span>
+              <span class="w-stamp w-stamp--small" data-grade="${wrappedGradeBand(stats.grade)}">${escapeHtml(stats.grade || '--')}</span>
             </div>
           </div>`,
           0
@@ -1125,13 +1141,16 @@ function wrappedCardCanvas(stats) {
   const context = canvas.getContext('2d');
   if (!context) return null;
 
-  const paper = '#f7f3e6';
-  const ink = '#1a1c28';
-  const muted = '#5c5e6a';
-  const rule = '#d9d3c0';
-  const pear = '#f2d64b';
+  const styles = getComputedStyle(wrappedUi.root || document.body);
+  const token = (name, fallback) => wrappedCanvasColor(styles.getPropertyValue(name).trim()) || fallback;
+  const paper = token('--bg-secondary', '#ffffff');
+  const ink = token('--text-primary', '#171717');
+  const muted = token('--text-secondary', '#5e5e5e');
+  const rule = token('--card-border', '#e6e6e6');
+  const accent = token('--accent', '#0a84ff');
+  const onAccent = token('--text-on-accent', '#ffffff');
   const display = '"Chillax", ui-rounded, "SF Pro Rounded", -apple-system, sans-serif';
-  const columns = { marks: width - pad - 290, average: width - pad - 175, grade: width - pad };
+  const columns = { marks: width - pad - 320, average: width - pad - 190, grade: width - pad };
 
   context.fillStyle = paper;
   context.fillRect(0, 0, width, height);
@@ -1151,11 +1170,11 @@ function wrappedCardCanvas(stats) {
   context.save();
   context.translate(width - pad - 96, 224);
   context.rotate(-0.09);
-  context.fillStyle = pear;
+  context.fillStyle = accent;
   context.beginPath();
   context.arc(0, 0, 108, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = ink;
+  context.fillStyle = onAccent;
   context.font = `600 88px ${display}`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
