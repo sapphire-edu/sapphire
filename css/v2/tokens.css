@@ -1,13 +1,12 @@
-/* V2 fonts, V2-only elements, tokens, popup borders and menu layering. */
+/* Fonts, tokens, popup borders and menu layering. */
 
 @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap");
 
 /*
- * Sapphire V2 (beta) design.
+ * Sapphire design.
  * Flat, neutral surfaces with one accent colour (from the chosen theme), Space Grotesk type and
- * Lucide icons. Every rule is scoped to :root[data-ui="v2"], so V1 is untouched unless
- * the beta is switched on in Settings (see setUiVersion in js/theme.js). V2 reuses V1's
- * markup and design tokens, overriding the tokens first and components after.
+ * Lucide icons. Every rule is scoped to :root[data-ui="v2"]; the app builds on the base tokens in
+ * css/tokens.css and this file overrides them first, then the components.
  */
 
 @font-face {
@@ -15,11 +14,6 @@
   src: url("https://unpkg.com/lucide-static@0.460.0/font/lucide.woff2") format("woff2"),
     url("https://unpkg.com/lucide-static@0.460.0/font/lucide.woff") format("woff");
   font-display: block;
-}
-
-/* Elements that only exist in V2. */
-:root:not([data-ui="v2"]) .v2-only {
-  display: none !important;
 }
 
 /* ── Tokens ── */

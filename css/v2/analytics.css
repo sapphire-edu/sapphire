@@ -1,5 +1,5 @@
 /*
- * Sapphire V2 (beta): Analytics page.
+ * Sapphire: Analytics page.
  * Loaded after the core css/v2 files; every rule is scoped to :root[data-ui="v2"] and uses its tokens.
  *
  * Page order: stat strip → overall trend + recent marks → by subject → subjects over time →
@@ -13,10 +13,6 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-}
-
-:root[data-ui="v2"] .an-v1-only {
-  display: none !important;
 }
 
 :root[data-ui="v2"] .analytics-grid {

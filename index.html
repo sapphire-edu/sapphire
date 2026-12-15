@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-ui="v2">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -14,46 +14,8 @@
       href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css"
     />
     <title>Sapphire</title>
-    <script>
-      // Apply the new look (V2) before first paint (see setUiVersion in js/theme.js). Someone with
-      // no saved choice and no saved data is new, and starts on V2. "?preview=v1|v2" is the
-      // read-only copy of the app that the new-look tour shows (js/v2-tour.js).
-      try {
-        var previewUi = new URLSearchParams(location.search).get('preview');
-        if (previewUi === 'v1' || previewUi === 'v2') {
-          window.SAPPHIRE_PREVIEW = previewUi;
-          document.documentElement.dataset.preview = previewUi;
-        }
-        var uiVersion = window.SAPPHIRE_PREVIEW || localStorage.getItem('sapphire-ui-version');
-        if (uiVersion === null && localStorage.getItem('nsw-grade-tracker-v1') === null) {
-          uiVersion = 'v2';
-          localStorage.setItem('sapphire-ui-version', 'v2');
-        }
-        if (uiVersion === 'v2') {
-          document.documentElement.dataset.ui = 'v2';
-        }
-      } catch (error) {}
-    </script>
     <link rel="stylesheet" href="css/tokens.css" />
-    <link rel="stylesheet" href="css/base.css" />
-    <link rel="stylesheet" href="css/header.css" />
-    <link rel="stylesheet" href="css/onboarding.css" />
-    <link rel="stylesheet" href="css/theme-controls.css" />
-    <link rel="stylesheet" href="css/buttons.css" />
-    <link rel="stylesheet" href="css/modals.css" />
-    <link rel="stylesheet" href="css/selectables.css" />
-    <link rel="stylesheet" href="css/pickers.css" />
-    <link rel="stylesheet" href="css/dashboard.css" />
-    <link rel="stylesheet" href="css/forms.css" />
-    <link rel="stylesheet" href="css/analytics.css" />
-    <link rel="stylesheet" href="css/timetable.css" />
-    <link rel="stylesheet" href="css/calendar.css" />
-    <link rel="stylesheet" href="css/subjects.css" />
-    <link rel="stylesheet" href="css/responsive.css" />
-    <link rel="stylesheet" href="css/leaderboard.css" />
-    <link rel="stylesheet" href="css/subject-targets.css" />
-    <link rel="stylesheet" href="css/v2-tour.css" />
-    <link rel="stylesheet" href="css/leaderboard-privacy.css" />
+    <link rel="stylesheet" href="css/v2/core.css" />
     <link rel="stylesheet" href="css/v2/tokens.css" />
     <link rel="stylesheet" href="css/v2/base.css" />
     <link rel="stylesheet" href="css/v2/header.css" />
@@ -95,10 +57,6 @@
         </div>
       </div>
     </div>
-    <button class="v2-banner" id="v2-banner" type="button">
-      <span><strong>Update to the new look (V2)</strong></span>
-      <span class="v2-banner-link">See what's new</span>
-    </button>
     <div class="layout">
       <header class="app-bar">
         <div class="app-brand">
@@ -135,9 +93,6 @@
           </button>
         </nav>
         <div class="app-actions">
-          <button id="ui-beta-chip" class="beta-chip v2-only" type="button" title="You're using the new UI. Click to switch back in Settings.">
-            Beta
-          </button>
           <button id="wrapped-open" class="ghost-button with-icon" type="button" hidden>
             <i class="ph ph-sparkle button-icon" aria-hidden="true"></i>
             Wrapped
@@ -389,11 +344,6 @@
                   <button type="button" data-analytics-range="all">All</button>
                 </div>
               </div>
-              <div class="section-eyebrow an-v1-only">Progress</div>
-              <h2 class="section-title an-v1-only">Weighted trend</h2>
-              <p class="muted an-v1-only">
-                Your overall average after each assessment, plotted over time.
-              </p>
               <div class="chart-wrap">
                 <canvas id="overall-chart" height="200"></canvas>
               </div>
@@ -403,8 +353,6 @@
             </div>
             <div class="card insights-card glow-soft">
               <h2 class="an-card-title v2-only">Recent marks</h2>
-              <div class="section-eyebrow an-v1-only">Insights</div>
-              <h2 class="section-title an-v1-only">Performance highlights</h2>
               <div class="insight-list" id="insight-list"></div>
             </div>
           </section>
@@ -481,11 +429,6 @@
                 <p class="an-card-desc">Every mark, one line per subject.</p>
               </div>
             </div>
-            <div class="section-eyebrow an-v1-only">Subjects</div>
-            <h2 class="section-title an-v1-only">Subject score lines</h2>
-            <p class="muted an-v1-only">
-              Each subject plotted with its own color for quick comparison.
-            </p>
             <div class="chart-wrap">
               <canvas id="subjects-chart" height="260"></canvas>
             </div>
@@ -504,8 +447,6 @@
                 </h2>
               </div>
             </div>
-            <div class="section-eyebrow an-v1-only">All assessments</div>
-            <h2 class="section-title an-v1-only">Detailed breakdown</h2>
             <div class="assessment-tools">
               <button id="share-all-assessments" class="ghost-button with-icon" type="button" hidden>
                 <i class="ph ph-share-network"></i>Share all
@@ -1624,24 +1565,6 @@
         <div class="modal-body">
           <div class="card settings-card glow-soft">
             <div class="settings-grid">
-              <section class="settings-block settings-block--interface">
-                <label class="ui-beta-card" for="ui-v2-toggle">
-                  <span class="ui-beta-preview" aria-hidden="true">
-                    <span class="ui-beta-preview-bar"></span>
-                    <span class="ui-beta-preview-stats"><span></span><span></span><span></span></span>
-                    <span class="ui-beta-preview-row"><span></span><span></span></span>
-                    <span class="ui-beta-preview-row"><span></span><span></span></span>
-                  </span>
-                  <span class="ui-beta-copy">
-                    <span class="ui-beta-title">New look (V2)</span>
-                    <span class="ui-beta-text">A cleaner, flatter redesign with a simpler layout. Switch back any time.</span>
-                  </span>
-                  <span class="ui-switch">
-                    <input type="checkbox" id="ui-v2-toggle" role="switch" />
-                    <span class="ui-switch-track" aria-hidden="true"></span>
-                  </span>
-                </label>
-              </section>
               <section class="settings-block">
                 <div>
                   <div class="section-eyebrow">Profile</div>
@@ -2614,8 +2537,6 @@
     <script src="js/leaderboard.js"></script>
     <script src="js/presence.js"></script>
     <script src="js/onboarding.js"></script>
-    <script src="js/v2-tour.js"></script>
-    <script src="js/v2-morph.js"></script>
     <script src="js/share.js"></script>
     <script src="js/state.js"></script>
     <script src="js/main.js"></script>

@@ -1,22 +1,19 @@
 // Boot: initial render, then wire up every feature's event listeners.
 
-if (window.SAPPHIRE_PREVIEW) prepareV2Preview();
+normalizeStoredUiVersion();
 setTheme(state.theme.mode, state.theme.variant);
 initTabs();
 renderElectiveGrid();
 renderExportSubjectFilters();
 updateExportFilterAvailability();
 updateGreeting();
-if (!window.SAPPHIRE_PREVIEW) maybeStartOnboarding();
+maybeStartOnboarding();
 render();
 updateGraphSmoothnessUI();
 renderOnboardingSmoothingPreview();
-if (!window.SAPPHIRE_PREVIEW) {
-  initCloud();
-  initScheduleImport();
-  initNotifications();
-  initV2Tour();
-}
+initCloud();
+initScheduleImport();
+initNotifications();
 
 bindUiEvents();
 bindSyncEvents();

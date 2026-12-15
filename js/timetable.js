@@ -119,13 +119,11 @@ function updateTimetableClassModalState() {
   if (elements.timetableClassName) {
     elements.timetableClassName.disabled = isLinked;
   }
-  if (isUiV2()) {
-    // V2: header meta follows the subject picker.
-    if (elements.timetableClassMeta) {
-      elements.timetableClassMeta.textContent = linkedSubject
-        ? `Linked to ${linkedSubject.name}`
-        : 'Not linked · custom style';
-    }
+  // The header meta follows the subject picker.
+  if (elements.timetableClassMeta) {
+    elements.timetableClassMeta.textContent = linkedSubject
+      ? `Linked to ${linkedSubject.name}`
+      : 'Not linked · custom style';
   }
   if (elements.timetableClassCustomize) {
     elements.timetableClassCustomize.classList.toggle('is-locked', isLinked);
@@ -744,10 +742,7 @@ function renderTimetable() {
   if (elements.timetableSwapWeeks) {
     elements.timetableSwapWeeks.hidden = !hasLessons;
   }
-  const useV2 = isUiV2();
-  if (useV2) {
-    renderTimetableV2ImportCard(hasLessons, sourceMeta);
-  }
+  renderTimetableV2ImportCard(hasLessons, sourceMeta);
 
   const currentWeekType = getCurrentTimetableWeekType(timetable);
   const selectedWeekControl = ['current', 'A', 'B'].includes(state.timetableView.selectedWeek)
@@ -759,10 +754,6 @@ function renderTimetable() {
   if (elements.timetableWeekSwitch) {
     elements.timetableWeekSwitch.querySelectorAll('[data-timetable-week]').forEach((button) => {
       button.classList.toggle('is-active', button.dataset.timetableWeek === selectedWeekControl);
-      // Undo V2's "(current)" label if the beta was switched off.
-      if (!useV2 && button.dataset.timetableWeek !== 'current') {
-        button.textContent = `Week ${button.dataset.timetableWeek}`;
-      }
     });
   }
 
@@ -791,8 +782,7 @@ function renderTimetable() {
       : `Week ${selectedWeekType}`;
   }
 
-  if (useV2) {
-    renderTimetableV2WeekHeader({
+  renderTimetableV2WeekHeader({
       hasLessons,
       currentWeekType,
       selectedWeekType,
@@ -800,7 +790,6 @@ function renderTimetable() {
       selectedWeekMonday,
       currentWeekMonday,
     });
-  }
 
   if (!hasLessons) {
     elements.timetableWeekGrid.innerHTML = '<div class="empty-state">Import an ICS timetable to show Week A and Week B.</div>';
@@ -808,44 +797,13 @@ function renderTimetable() {
     return;
   }
 
-  if (useV2) {
-    renderTimetableV2Grid({
-      timetable,
-      weekLessons,
-      selectedWeekDates,
-      isThisWeek: selectedWeekMonday.getTime() === currentWeekMonday.getTime(),
-      nowDate,
-    });
-    renderTimetableMapList(timetable);
-    return;
-  }
-
-  const v1TodayKey = dateKeyFromParts(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
-  const v1IsThisWeek = selectedWeekMonday.getTime() === currentWeekMonday.getTime();
-  const dayColumnsHtml = TIMETABLE_DAYS.map((dayName, dayIndex) => {
-    const dayDate = selectedWeekDates[dayIndex];
-    const isToday = v1IsThisWeek && dayDate === v1TodayKey;
-    const dayLessons = (weekLessons[dayIndex] || [])
-      .slice()
-      .sort((a, b) => {
-        if (a.startMinutes !== b.startMinutes) return a.startMinutes - b.startMinutes;
-        return a.endMinutes - b.endMinutes;
-      });
-    const listHtml = dayLessons.length
-      ? dayLessons.map((lesson) => buildLessonCardHtml(lesson, timetable)).join('')
-      : '<div class="muted">No classes</div>';
-    return `
-      <section class="timetable-day-column${isToday ? ' is-today' : ''}">
-        <div class="timetable-grid-head">
-          ${dayName}${isToday ? ' <span class="tt-today-tag">Today</span>' : ''}
-          <span class="sub">${formatShortDate(dayDate)}</span>
-        </div>
-        <div class="timetable-day-list">${listHtml}</div>
-      </section>
-    `;
-  }).join('');
-
-  elements.timetableWeekGrid.innerHTML = dayColumnsHtml;
+  renderTimetableV2Grid({
+    timetable,
+    weekLessons,
+    selectedWeekDates,
+    isThisWeek: selectedWeekMonday.getTime() === currentWeekMonday.getTime(),
+    nowDate,
+  });
   renderTimetableMapList(timetable);
 }
 
@@ -1080,49 +1038,27 @@ function buildLessonCardHtml(lesson, timetable = state.data.timetable, options =
   const subject = escapeHtml(presentation.displayName);
   const subjectIcon = subjectIconHtml(presentation.icon, 'lesson-subject-icon');
   const period = escapeHtml(lesson.period || lesson.classCode || '');
-  const timeLabel = `${formatMinutesLabel(lesson.startMinutes)} – ${formatMinutesLabel(lesson.endMinutes)}`;
-  const classCode = lesson.classCode ? escapeHtml(lesson.classCode) : '';
-  const metaParts = [];
-  if (classCode) metaParts.push(classCode);
-  if (lesson.room) metaParts.push(escapeHtml(lesson.room));
-  if (lesson.teacher) metaParts.push(escapeHtml(lesson.teacher));
-  const metaText = metaParts.length ? `<div class="lesson-meta">${metaParts.join(' · ')}</div>` : '';
   const tone = getTimetableLessonTone(lesson, timetable);
-  if (isUiV2()) {
-    // V2: same content, plus the raw subject colour and the current/past state for the weekly grid.
-    const status = options.status === 'current' || options.status === 'past' ? options.status : '';
-    const color = normalizeColorValue(presentation.color) || 'var(--accent)';
-    // Room and teacher first: when the line truncates, it's the class code that's cut.
-    const v2MetaParts = [lesson.room, lesson.teacher, lesson.classCode].filter(Boolean).map(escapeHtml);
-    const v2MetaText = v2MetaParts.length
-      ? `<div class="lesson-meta" title="${v2MetaParts.join(' · ')}">${v2MetaParts.join(' · ')}</div>`
-      : '';
-    return `
-      <article class="lesson-card${status ? ` is-${status}` : ''}" style="--lesson-bg:${tone.background}; --lesson-border:${tone.border}; --lesson-color:${color}">
-        <div class="lesson-top">
-          <span class="lesson-period">${period || '&nbsp;'}</span>
-          ${status === 'current' ? '<span class="tt-now-tag">Now</span>' : ''}
-          <span class="lesson-time">${formatMinutesLabel(lesson.startMinutes)} – ${formatMinutesLabel(lesson.endMinutes)}</span>
-        </div>
-        <div class="lesson-subject-row">
-          <span class="lesson-icon-wrap">${subjectIcon}</span>
-          <span class="lesson-subject">${subject}</span>
-        </div>
-        ${v2MetaText}
-      </article>
-    `;
-  }
+  // The raw subject colour, plus the current/past state for the weekly grid.
+  const status = options.status === 'current' || options.status === 'past' ? options.status : '';
+  const color = normalizeColorValue(presentation.color) || 'var(--accent)';
+  // Room and teacher first: when the line truncates, it's the class code that's cut.
+  const v2MetaParts = [lesson.room, lesson.teacher, lesson.classCode].filter(Boolean).map(escapeHtml);
+  const v2MetaText = v2MetaParts.length
+    ? `<div class="lesson-meta" title="${v2MetaParts.join(' · ')}">${v2MetaParts.join(' · ')}</div>`
+    : '';
   return `
-    <article class="lesson-card" style="--lesson-bg:${tone.background}; --lesson-border:${tone.border}">
+    <article class="lesson-card${status ? ` is-${status}` : ''}" style="--lesson-bg:${tone.background}; --lesson-border:${tone.border}; --lesson-color:${color}">
       <div class="lesson-top">
         <span class="lesson-period">${period || '&nbsp;'}</span>
-        <span class="lesson-time">${timeLabel}</span>
+        ${status === 'current' ? '<span class="tt-now-tag">Now</span>' : ''}
+        <span class="lesson-time">${formatMinutesLabel(lesson.startMinutes)} – ${formatMinutesLabel(lesson.endMinutes)}</span>
       </div>
       <div class="lesson-subject-row">
         <span class="lesson-icon-wrap">${subjectIcon}</span>
         <span class="lesson-subject">${subject}</span>
       </div>
-      ${metaText}
+      ${v2MetaText}
     </article>
   `;
 }
@@ -1423,8 +1359,7 @@ function formatShortDate(dateKey) {
 function renderTimetableMapList(timetable) {
   if (!elements.timetableMapList) return;
   const lessons = timetable?.lessons || [];
-  const useV2 = isUiV2();
-  const mapSummary = useV2 ? document.getElementById('tt-map-summary') : null;
+  const mapSummary = document.getElementById('tt-map-summary');
   if (!lessons.length) {
     elements.timetableMapList.innerHTML = '<div class="empty-state">Import a timetable to manage class links.</div>';
     if (mapSummary) mapSummary.textContent = '';
@@ -1433,8 +1368,7 @@ function renderTimetableMapList(timetable) {
   const classRows = getTimetableClassRows(lessons);
   let linkedCount = 0;
   const v2Rows = [];
-  const v1Html = classRows
-    .map((row) => {
+  classRows.forEach((row) => {
       const profile = getTimetableClassProfile(row.key, timetable);
       const subject = profile.subjectId && profile.subjectId !== '__none__'
         ? state.data.subjects.find((item) => item.id === profile.subjectId) || null
@@ -1452,8 +1386,7 @@ function renderTimetableMapList(timetable) {
         : profile.name || profile.color || profile.icon
         ? 'Custom style'
         : 'Not linked';
-      if (useV2) {
-        if (subject) linkedCount += 1;
+      if (subject) linkedCount += 1;
         const statusKey = subject ? 'linked' : status === 'Custom style' ? 'custom' : 'none';
         v2Rows.push({
           statusKey,
@@ -1475,31 +1408,8 @@ function renderTimetableMapList(timetable) {
             <span class="tt-class-state" data-state="${statusKey}">${statusKey === 'none' ? 'Link' : statusKey === 'custom' ? 'Custom' : ''}</span>
           </button>
         `,
-        });
-        return '';
-      }
-      return `
-        <button
-          class="timetable-map-class-card"
-          type="button"
-          data-action="open-timetable-class"
-          data-timetable-map-key="${escapeHtml(row.key)}"
-          style="--class-color:${displayColor}"
-        >
-          <div class="timetable-map-class-head">
-            <span class="timetable-map-class-icon">${subjectIconHtml(displayIcon, '')}</span>
-            <span class="timetable-map-class-name">${escapeHtml(displayName)}</span>
-          </div>
-          <div class="timetable-map-title">${escapeHtml(row.label)}</div>
-          <div class="timetable-map-meta">${escapeHtml(status)}</div>
-        </button>
-      `;
-    })
-    .join('');
-  if (!useV2) {
-    elements.timetableMapList.innerHTML = v1Html;
-    return;
-  }
+      });
+  });
   renderTimetableClassListV2(v2Rows, linkedCount, mapSummary);
 }
 
@@ -1668,9 +1578,9 @@ function bindTimetableEvents() {
       if (!button) return;
       let week = button.dataset.timetableWeek;
       if (!week || !['current', 'A', 'B'].includes(week)) return;
-      // V2 has no separate "Current" button: picking this week's letter means "current",
+      // There is no separate "Current" button: picking this week's letter means "current",
       // so the view keeps following the current week as the weeks roll over.
-      if (isUiV2() && week === getCurrentTimetableWeekType(state.data.timetable)) {
+      if (week === getCurrentTimetableWeekType(state.data.timetable)) {
         week = 'current';
       }
       state.timetableView.selectedWeek = week;

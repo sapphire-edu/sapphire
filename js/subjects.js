@@ -224,28 +224,19 @@ function openSubjectModal(subjectId) {
 
   activeSubjectId = subjectId;
   const stats = subjectStats(subject);
-  const averageText = stats.average === null ? '--' : `${stats.average.toFixed(1)}%`;
-  const gradeText = stats.grade ?? '--';
 
   const countText = `${subject.assessments.length} assessment${subject.assessments.length === 1 ? '' : 's'}`;
-  if (isUiV2()) {
-    // V2: the subject's icon leads the title, and the average and grade sit large under it.
-    elements.subjectModalTitle.innerHTML = `<span class="v2-subject-icon subject-modal-icon" style="--subject-color:${subject.color}" aria-hidden="true">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span><span>${escapeHtml(subject.name)}</span>`;
-    if (elements.subjectModalMeta) {
-      const scoreHtml = stats.average === null
-        ? ''
-        : `<span class="subject-modal-percent">${stats.average.toFixed(1)}<span class="subject-modal-unit">%</span></span>${v2GradeBadge(stats.grade, ' subject-modal-grade')}`;
-      elements.subjectModalMeta.innerHTML = `${scoreHtml}<span class="subject-modal-count">${countText}</span>`;
-    }
-  } else {
-    elements.subjectModalTitle.textContent = subject.name;
-    if (elements.subjectModalMeta) {
-      elements.subjectModalMeta.textContent = `${averageText} · ${gradeText} · ${subject.assessments.length} assessments`;
-    }
+  // The subject's icon leads the title, and the average and grade sit large under it.
+  elements.subjectModalTitle.innerHTML = `<span class="v2-subject-icon subject-modal-icon" style="--subject-color:${subject.color}" aria-hidden="true">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span><span>${escapeHtml(subject.name)}</span>`;
+  if (elements.subjectModalMeta) {
+    const scoreHtml = stats.average === null
+      ? ''
+      : `<span class="subject-modal-percent">${stats.average.toFixed(1)}<span class="subject-modal-unit">%</span></span>${v2GradeBadge(stats.grade, ' subject-modal-grade')}`;
+    elements.subjectModalMeta.innerHTML = `${scoreHtml}<span class="subject-modal-count">${countText}</span>`;
   }
 
   const history = sortAssessments(subject.assessments).reverse();
-  const relative = isUiV2() ? buildRelativeMarks() : new Map();
+  const relative = buildRelativeMarks();
   const historyHtml = history.length
     ? history
         .map((assessment) => {
@@ -308,7 +299,6 @@ function openSubjectModal(subjectId) {
       <div class="modal-chart">
         <canvas id="subject-modal-chart"></canvas>
       </div>
-      ${isUiV2() ? `
       <div class="modal-actions">
         <button class="primary-button with-icon" type="button" data-action="open-assessment">
           ${iconHtml('plus-circle')}
@@ -325,26 +315,9 @@ function openSubjectModal(subjectId) {
             <button type="button" role="menuitem" class="is-danger" data-action="delete-subject">${iconHtml('trash')}Delete subject</button>
           </div>
         </div>
-      </div>` : `<div class="modal-actions">
-        <button class="primary-button with-icon" type="button" data-action="open-assessment">
-          ${iconHtml('plus-circle')}
-          Add Assessment
-        </button>
-        <button class="ghost-button with-icon" type="button" data-action="open-edit-subject">
-          ${iconHtml('pencil-simple')}
-          Edit Subject
-        </button>
-        <button class="ghost-button with-icon" type="button" data-action="open-upcoming">
-          ${iconHtml('calendar')}
-          Add Upcoming
-        </button>
-        <button class="ghost-button with-icon" type="button" data-action="delete-subject">
-          ${iconHtml('trash')}
-          Delete Subject
-        </button>
-      </div>`}
+      </div>
       ${buildTargetStripHtml(subject)}
-      ${isUiV2() ? buildNextGradeHtml(subject) + buildSubjectSpreadHtml(subject) : ''}
+      ${buildNextGradeHtml(subject)}${buildSubjectSpreadHtml(subject)}
       <details class="what-if" id="what-if-panel"${whatIfState.open ? ' open' : ''}>
         <summary class="what-if-summary">
           ${iconHtml('flask')}
@@ -361,9 +334,8 @@ function openSubjectModal(subjectId) {
         </div>
       </details>
       ${(() => {
-        // V2 leaves out any list with nothing in it; V1 keeps its empty states.
-        const v2 = isUiV2();
-        const section = (title, items, html) => (v2 && !items.length ? '' : `
+        // Leave out any list with nothing in it.
+        const section = (title, items, html) => (!items.length ? '' : `
           <div class="subject-upcoming">
             <div class="history-title">${title}</div>
             <div class="upcoming-list">
@@ -378,7 +350,7 @@ function openSubjectModal(subjectId) {
         ].join('');
         return sections.trim() ? `<div class="subject-upcoming-grid">${sections}</div>` : '';
       })()}
-      ${isUiV2() && !history.length ? '' : `
+      ${!history.length ? '' : `
       <div class="subject-history">
         <div class="history-title">Assessment history</div>
         <div class="history-list">${historyHtml}</div>
@@ -1175,69 +1147,7 @@ function renderSubjects() {
     return;
   }
 
-  if (isUiV2()) {
-    elements.subjectGrid.innerHTML = `<div class="v2-subject-list">${state.data.subjects.map(buildV2SubjectRow).join('')}</div>`;
-    return;
-  }
-
-  elements.subjectGrid.innerHTML = state.data.subjects
-    .map((subject) => {
-      const stats = subjectStats(subject);
-      const averageValue = stats.average === null ? 0 : Math.max(0, Math.min(100, stats.average));
-      const averageText = stats.average === null ? '--' : `${stats.average.toFixed(1)}%`;
-      const subjectIcon = subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name));
-      const hasTarget = Number.isFinite(subject.target);
-      const targetMet = hasTarget && stats.average !== null && stats.average >= subject.target;
-      const targetLine = hasTarget
-        ? `<div class="subject-target-line${targetMet ? ' is-met' : ''}">
-            <span>${iconHtml('target')}Target ${formatPercentValue(subject.target)}%</span>
-            <span>${stats.average === null ? 'No marks yet' : targetMet ? 'On target' : `${(subject.target - stats.average).toFixed(1)}% to go`}</span>
-          </div>`
-        : '';
-      return `
-        <button class="subject-button" type="button" data-action="open-subject" data-id="${subject.id}">
-          <div class="card subject-card glow-soft" data-id="${subject.id}">
-            <div class="subject-header">
-              <div class="subject-info">
-                <div class="subject-icon" style="background:${subject.color}">${subjectIcon}</div>
-                <div>
-                  <div class="subject-title">${subject.name}</div>
-                  <div class="subject-meta">${subject.assessments.length} assessments</div>
-                </div>
-              </div>
-            </div>
-            <div class="subject-stats">
-              <div class="stat-box">
-                <span>Average</span>
-                <strong>${averageText}</strong>
-              </div>
-              <div class="stat-box">
-                <span>Grade</span>
-                <strong>${stats.grade ?? '--'}</strong>
-              </div>
-            </div>
-            <div
-              class="subject-average-progress"
-              role="progressbar"
-              aria-label="${subject.name} average"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="${averageValue.toFixed(1)}"
-            >
-              <div class="subject-average-progress-track">
-                <div
-                  class="subject-average-progress-fill"
-                  style="width:${averageValue}%; --subject-color:${subject.color};"
-                ></div>
-                ${hasTarget ? `<span class="target-bar-marker" style="left:${subject.target}%"></span>` : ''}
-              </div>
-            </div>
-            ${targetLine}
-          </div>
-        </button>
-      `;
-    })
-    .join('');
+  elements.subjectGrid.innerHTML = `<div class="v2-subject-list">${state.data.subjects.map(buildV2SubjectRow).join('')}</div>`;
 }
 
 function buildV2SubjectRow(subject) {
@@ -1351,7 +1261,7 @@ function renderAssessmentSortState() {
 }
 
 // One table row in V2: subject dot, tabular numbers, a grade badge and icon-only actions.
-// Keeps the same data-action buttons as V1 so the table's click handler works unchanged.
+// Uses the same data-action buttons so the table's click handler works.
 function buildAssessmentRowV2(row) {
   const { assessment, percent, grade } = row;
   const ids = `data-subject-id="${assessment.subjectId}" data-assessment-id="${assessment.id}"`;
@@ -1393,9 +1303,8 @@ function renderAssessments() {
   state.assessmentTable.sortDirection = normalizeAssessmentSortDirection(state.assessmentTable.sortDirection);
   renderAssessmentSortState();
 
-  const v2 = isUiV2();
   if (elements.assessmentSearch) {
-    elements.assessmentSearch.placeholder = v2 ? 'Search assessments or subjects' : 'Type an assessment name';
+    elements.assessmentSearch.placeholder = 'Search assessments or subjects';
   }
   const countLabel = document.getElementById('analytics-assessment-count');
   const allAssessments = sortAssessments(getAllAssessments()).reverse();
@@ -1407,8 +1316,8 @@ function renderAssessments() {
 
   const searchQuery = String(state.assessmentTable.search || '').trim().toLowerCase();
   const rows = buildAssessmentRows(allAssessments);
-  // V2 also matches the subject name, and can be narrowed to one grade from the Grade breakdown.
-  const gradeFilter = v2 ? getAnalyticsGradeFilter() : '';
+  // Matching also covers the subject name, and it can be narrowed to one grade from the Grade breakdown.
+  const gradeFilter = getAnalyticsGradeFilter();
   const filterTag = document.getElementById('analytics-grade-filter');
   if (filterTag) {
     filterTag.hidden = !gradeFilter;
@@ -1419,7 +1328,7 @@ function renderAssessments() {
     (!gradeFilter || row.grade === gradeFilter) &&
     (!searchQuery ||
       row.assessment.name.toLowerCase().includes(searchQuery) ||
-      (v2 && String(row.assessment.subjectName || '').toLowerCase().includes(searchQuery)))
+      String(row.assessment.subjectName || '').toLowerCase().includes(searchQuery))
   );
   if (countLabel) {
     countLabel.textContent = searchQuery || gradeFilter
@@ -1438,44 +1347,15 @@ function renderAssessments() {
     state.assessmentTable.sortDirection
   );
 
-  if (v2) {
-    const relative = buildRelativeMarks();
-    elements.assessmentTable.innerHTML = orderedRows.map((row) => buildAssessmentRowV2({ ...row, relative })).join('');
-    return;
-  }
-
-  elements.assessmentTable.innerHTML = orderedRows
-    .map((row) => {
-      const { assessment, percent, grade } = row;
-      return `
-        <tr>
-          <td>${assessment.subjectName}</td>
-          <td>${assessment.name}</td>
-          <td>${assessment.score} / ${assessment.total}</td>
-          <td>${assessment.weight ?? '--'}</td>
-          <td>${percent.toFixed(1)}%</td>
-          <td><span class="badge">${grade}</span></td>
-          <td>${formatDate(assessment.date)}</td>
-          <td>
-            <div style="display: flex; gap: 8px;">
-              <button class="ghost-button ghost-button--small" data-action="edit-assessment" data-subject-id="${assessment.subjectId}" data-assessment-id="${assessment.id}">Edit</button>
-              <button class="ghost-button ghost-button--small${assessment.leaderboardDocId ? ' is-shared' : ''}" data-action="share-assessment" data-subject-id="${assessment.subjectId}" data-assessment-id="${assessment.id}" ${canShareSubjectMarks(assessment.subjectId) ? '' : 'hidden'}>
-                ${assessment.leaderboardDocId ? '<i class="ph ph-cloud-check" style="margin-right:4px;"></i>Shared' : '<i class="ph ph-share-network" style="margin-right:4px;"></i>Share'}
-              </button>
-              <button class="delete-button" data-action="delete-assessment" data-subject-id="${assessment.subjectId}" data-assessment-id="${assessment.id}">Remove</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    })
-    .join('');
+  const relative = buildRelativeMarks();
+  elements.assessmentTable.innerHTML = orderedRows.map((row) => buildAssessmentRowV2({ ...row, relative })).join('');
 }
 
 function renderUpcomingDashboard() {
   if (!elements.upcomingList) return;
   const upcoming = sortUpcoming(getVisibleUpcomingItems());
   // In V2 the next assessment's row is hidden under the exam countdown, so show one more.
-  const maxItems = isUiV2() && document.getElementById('exam-countdown') ? 5 : 4;
+  const maxItems = document.getElementById('exam-countdown') ? 5 : 4;
   const canExpand = upcoming.length > maxItems;
   const visible = state.upcomingExpanded ? upcoming : upcoming.slice(0, maxItems);
 
@@ -2191,7 +2071,7 @@ function bindSubjectsEvents() {
           existing.total = total;
           existing.weight = weight;
           existing.date = date;
-          if (isUiV2()) existing.term = term;
+          existing.term = term;
           existing.components = [...assessmentComponents];
         }
       } else {
@@ -2202,7 +2082,7 @@ function bindSubjectsEvents() {
           total,
           weight,
           date,
-          term: isUiV2() ? term : null,
+          term,
           createdAt: Date.now(),
           components: [...assessmentComponents],
         });
