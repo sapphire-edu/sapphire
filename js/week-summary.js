@@ -26,7 +26,7 @@ function weekSummaryItemHtml(item, dayText) {
 function renderWeekSummary() {
   const container = document.getElementById('week-summary');
   if (!container) return;
-  if (!isUiV2() || !state.data.subjects.length) {
+  if (!state.data.subjects.length) {
     container.hidden = true;
     container.innerHTML = '';
     return;

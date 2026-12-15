@@ -218,7 +218,7 @@ function buildDateAxisLabels(minDateValue, maxDateValue, minX, maxX) {
 }
 
 function chartFont(size) {
-  return `${size}px ${isUiV2() ? '"Space Grotesk", sans-serif' : '"Red Hat Display", sans-serif'}`;
+  return `${size}px "Space Grotesk", sans-serif`;
 }
 
 function drawLineChart(canvas, points, options = {}) {
@@ -240,7 +240,7 @@ function drawLineChart(canvas, points, options = {}) {
   const axisColor = getComputedStyle(document.documentElement).getPropertyValue('--text-tertiary').trim() || '#7a8292';
   const showAxis = options.showAxis !== false;
   // V2 (optional): hairline grid, left-hand labels, flat fill and an end dot.
-  // `compact` draws a bare sparkline. V1 callers don't pass these and render as before.
+  // `compact` draws a bare sparkline. Callers that don't pass it render the fuller chart.
   const v2 = options.v2 === true;
   const compact = v2 && options.compact === true;
   const v2Colors = v2 ? getV2ChartColors() : null;
@@ -420,8 +420,8 @@ function drawLineChart(canvas, points, options = {}) {
     gradient.addColorStop(0, withAlpha(stroke, 0.35));
     gradient.addColorStop(1, withAlpha(stroke, 0.05));
   }
-  // V2 fills from two marks up (the subject popup uses this path); V1 keeps its three.
-  if (!v2 && realPoints.length > (isUiV2() ? 1 : 2)) {
+  // The subject popup fills from two marks up; V1 used to keep its three.
+  if (!v2 && realPoints.length > 1) {
     ctx.fillStyle = gradient;
     traceSmoothLine(ctx, realPoints, lineSmoothness, { clampY: options.v2 === true });
     ctx.lineTo(realPoints[realPoints.length - 1].x, height - paddingBottom);
@@ -812,12 +812,10 @@ function buildOverallTimelinePoints(items) {
 }
 
 function bindChartsEvents() {
-  // Canvas text can't trigger a web-font download, so V2 asks for it and redraws the charts once it's ready.
+  // Canvas text can't trigger a web-font download, so ask for it and redraw the charts once it's ready.
   if (document.fonts && typeof document.fonts.load === 'function') {
     window.addEventListener('load', () => {
-      document.fonts.load('400 12px "Space Grotesk"').then(() => {
-        if (isUiV2()) renderCharts();
-      }).catch(() => {});
+      document.fonts.load('400 12px "Space Grotesk"').then(() => renderCharts()).catch(() => {});
     });
   }
 }
