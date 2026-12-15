@@ -34,8 +34,8 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 - Settings: name, theme and variant, graph smoothing, and reset (local + cloud). Share/export strings, either subjects only or everything.
 - Wrapped: a full-screen year in review opened from the header (`?wrapped=1` also works). Sixteen slides computed only from the student's own marks and timetable, in the student's own light or dark theme and accent, with the final report card saved as a PNG or copied as text. Slides that have no data to show skip themselves.
 - Friend-only features are gated by `isFriend` (`js/leaderboard.js`): leaderboard, schedule import, and mark sharing. Do not expose them to the open audience.
-- **No build step.** The site is plain static HTML/CSS/JS served as files: `js/` per feature, `css/` for V1, `css/v2/` for V2. No framework or bundler.
-- **Two UIs.** V2 is the default look. V1 stays supported and must not break until it is retired. V1 users see an interactive tour and an upgrade banner.
+- **No build step.** The site is plain static HTML/CSS/JS served as files: `js/` per feature, `css/tokens.css` for shared tokens and `css/v2/` for the interface stylesheets. No framework or bundler.
+- **One UI.** The 2025 redesign is the only interface. The pre-redesign UI was retired: its stylesheets, its Settings toggle, its tour and its upgrade banner are gone, and a stored choice from the old toggle is rewritten on first load.
 - The Rust API stores synced data in SQLite. Keep synced state compact.
 
 ## Brand Commitments
@@ -45,7 +45,7 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 
 ## Evidence on Hand
 
-- README screenshots of V1 in dark and light themes.
+- README screenshots in dark and light themes.
 - No testimonials, user counts, school endorsements, or other claims exist. Do not invent any.
 
 ## Product Principles
