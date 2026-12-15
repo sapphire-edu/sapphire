@@ -32,7 +32,7 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 
 - Tabs: Dashboard (subjects, Upcoming), Analytics (weighted trend, per-subject lines on canvas charts), Calendar, Timetable (grid plus Daily view), Leaderboard (friends only).
 - Settings: name, theme and variant, graph smoothing, and reset (local + cloud). Share/export strings, either subjects only or everything.
-- Wrapped: a full-screen year in review opened from the header (`?wrapped=1` also works). Sixteen slides computed only from the student's own marks and timetable, with the final report card saved as a PNG or copied as text. Slides that have no data to show skip themselves.
+- Wrapped: a full-screen year in review opened from the header (`?wrapped=1` also works). Sixteen slides computed only from the student's own marks and timetable, in the student's own light or dark theme and accent, with the final report card saved as a PNG or copied as text. Slides that have no data to show skip themselves.
 - Friend-only features are gated by `isFriend` (`js/leaderboard.js`): leaderboard, schedule import, and mark sharing. Do not expose them to the open audience.
 - **No build step.** The site is plain static HTML/CSS/JS served as files: `js/` per feature, `css/` for V1, `css/v2/` for V2. No framework or bundler.
 - **Two UIs.** V2 is the default look. V1 stays supported and must not break until it is retired. V1 users see an interactive tour and an upgrade banner.

@@ -1,9 +1,9 @@
-/* Hallmark · theme: Hum (dealt 1/3) · shape: app screen · scope: app · posture: full-palette · fonts: Chillax over ui-rounded · motion: one rise per slide, transform and opacity only */
+/* Hallmark · theme: Hum (dealt 1/3), re-tinted by the app theme: dark slate paper at night, accent field from the active theme · shape: app screen · scope: app · posture: full-palette · fonts: Chillax over ui-rounded · motion: one rise per slide, transform and opacity only */
 /* Hallmark · dismissed 40 · the two app buttons reported sit behind the deck's opaque stage, so the measurement compared their text to the paper, not to their own fill */
 /* Hallmark · dismissed 56 · the sticky pair reported is the app header and the marks table behind the overlay, not the deck */
 /* Hallmark · dismissed 3 · the two borders draw an arrowhead inside the growth stat, not a card stripe */
 /* Hallmark · dismissed 41 · the grade band segments carry no text of their own; their labels sit outside on paper */
-/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V5 · weakest: E, a sixteen-slide deck can drift into one card after another; fixed by giving it three real compositions (paper stack, pear field, report sheet) and setting every other slide as figures on paper, one idea each */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V5 · weakest: E, a sixteen-slide deck can drift into one card after another; fixed by giving it three real compositions (paper stack, accent field, report sheet) and setting every other slide as figures on paper, one idea each */
 
 @import url("https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap");
 
@@ -21,8 +21,12 @@
   --w-muted: oklch(46% 0.016 258);
   --w-rule: oklch(84% 0.02 90);
   --w-edge: oklch(80% 0.03 88);
-  --w-pear: oklch(88% 0.155 96);
-  --w-pear-deep: oklch(70% 0.13 92);
+  /* The loud colour is the app's accent, whatever theme is on, so each theme deals a deck. */
+  --w-accent: var(--accent);
+  --w-accent-deep: color-mix(in oklab, var(--accent) 68%, oklch(21% 0.014 258));
+  /* Ink to sit on the accent field; js/wrapped.js overwrites it from the accent's own luminance. */
+  --w-on-accent: oklch(21% 0.014 258);
+  --w-accent-soft: color-mix(in oklab, var(--accent) 28%, var(--w-ink));
   --w-mint: oklch(89% 0.075 152);
   --w-mint-deep: oklch(46% 0.1 156);
   --w-coral: oklch(79% 0.095 30);
@@ -37,6 +41,31 @@
   --w-shadow-stamp: 6px 14px 22px -10px oklch(21% 0.014 258 / 0.35);
   --w-shadow-swatch: inset 0 0 0 1px oklch(21% 0.014 258 / 0.35);
   --w-shadow-card: 6px 16px 26px -14px oklch(21% 0.014 258 / 0.4);
+}
+
+/* The deck at night: dark slate paper, warm off-white ink, the same accent. */
+:root[data-theme="dark"] {
+  --w-paper: oklch(21.5% 0.012 262);
+  --w-paper-2: oklch(25.5% 0.014 262);
+  --w-paper-3: oklch(31% 0.016 262);
+  --w-card: oklch(18.5% 0.011 262);
+  --w-ink: oklch(95% 0.008 92);
+  --w-ink-2: oklch(85% 0.01 92);
+  --w-muted: oklch(73% 0.012 92);
+  --w-rule: oklch(36% 0.014 262);
+  --w-edge: oklch(42% 0.016 262);
+  --w-mint: oklch(31% 0.045 155);
+  --w-mint-deep: oklch(80% 0.12 155);
+  --w-coral: oklch(33% 0.06 30);
+  --w-coral-deep: oklch(72% 0.14 30);
+  --w-blue: oklch(70% 0.11 255);
+  --w-focus: oklch(84% 0.1 255);
+  --w-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  --w-shadow-sheet: drop-shadow(1px 2px 0.5px oklch(10% 0.01 262 / 0.5)) drop-shadow(8px 18px 22px oklch(10% 0.01 262 / 0.5));
+  --w-shadow-sticker: 6px 12px 18px -8px oklch(10% 0.01 262 / 0.7);
+  --w-shadow-stamp: 6px 14px 22px -10px oklch(10% 0.01 262 / 0.7);
+  --w-shadow-swatch: inset 0 0 0 1px oklch(95% 0.008 92 / 0.4);
+  --w-shadow-card: 6px 16px 26px -14px oklch(10% 0.01 262 / 0.8);
 }
 
 .wrapped {
@@ -68,7 +97,7 @@
 }
 
 .wrapped ::selection {
-  background: color-mix(in oklab, var(--w-pear) 70%, transparent);
+  background: color-mix(in oklab, var(--w-accent) 70%, transparent);
   color: var(--w-ink);
 }
 
@@ -128,8 +157,23 @@
   padding: clamp(64px, 8vh, 104px) clamp(20px, 5vw, 72px) clamp(84px, 10vh, 116px);
 }
 
-.w-slide--pear {
-  background: var(--w-pear);
+.w-slide--accent {
+  background: var(--w-accent);
+  color: var(--w-on-accent);
+}
+
+.w-slide--accent .w-head,
+.w-slide--accent .w-figure-value,
+.w-slide--accent .w-lead-name,
+.w-slide--accent .w-big {
+  color: var(--w-on-accent);
+}
+
+.w-slide--accent .w-line,
+.w-slide--accent .w-note,
+.w-slide--accent .w-figure-label,
+.w-slide--accent .w-unit {
+  color: color-mix(in oklab, var(--w-on-accent) 78%, transparent);
 }
 
 .w-slide--mint {
@@ -147,7 +191,7 @@
   min-width: 0;
 }
 
-.w-slide--pear .w-frame,
+.w-slide--accent .w-frame,
 .w-slide--mint .w-frame,
 .w-slide--coral .w-frame {
   max-width: 940px;
@@ -339,13 +383,13 @@
   width: clamp(80px, 9vw, 112px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--w-pear);
-  color: var(--w-ink);
+  background: var(--w-accent);
+  color: var(--w-on-accent);
   font-size: clamp(18px, 1.8vw, 24px);
   font-weight: 600;
   letter-spacing: -0.02em;
   transform: rotate(-8deg);
-  box-shadow: 0 5px 0 -1px var(--w-pear-deep), var(--w-shadow-sticker);
+  box-shadow: 0 5px 0 -1px var(--w-accent-deep), var(--w-shadow-sticker);
 }
 
 .w-sticker--small {
@@ -390,13 +434,13 @@
   width: clamp(96px, 11vw, 140px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--w-pear);
-  color: var(--w-ink);
+  background: var(--w-accent);
+  color: var(--w-on-accent);
   font-size: clamp(34px, 4.4vw, 52px);
   font-weight: 600;
   letter-spacing: -0.03em;
   transform: rotate(-7deg);
-  box-shadow: 0 6px 0 -1px var(--w-pear-deep), var(--w-shadow-stamp);
+  box-shadow: 0 6px 0 -1px var(--w-accent-deep), var(--w-shadow-stamp);
 }
 
 .w-stamp--small {
@@ -675,7 +719,7 @@
 }
 
 .w-band--c {
-  background: var(--w-pear-deep);
+  background: var(--w-accent-deep);
 }
 
 .w-band--d {
@@ -730,7 +774,7 @@
 }
 
 .w-band-swatch--c {
-  background: var(--w-pear-deep);
+  background: var(--w-accent-deep);
 }
 
 .w-band-swatch--d {
@@ -838,8 +882,8 @@
 }
 
 .w-day.is-peak .w-bar i {
-  background: var(--w-pear);
-  box-shadow: inset 0 0 0 1px var(--w-pear-deep);
+  background: var(--w-accent);
+  box-shadow: inset 0 0 0 1px var(--w-accent-deep);
 }
 
 /* ── Buttons ── */
@@ -883,16 +927,17 @@
 }
 
 .w-btn--primary {
-  background: var(--w-pear);
-  box-shadow: 0 4px 0 0 var(--w-pear-deep), inset 0 0 0 1px color-mix(in oklab, var(--w-pear-deep) 55%, transparent);
+  background: var(--w-accent);
+  color: var(--w-on-accent);
+  box-shadow: 0 4px 0 0 var(--w-accent-deep), inset 0 0 0 1px color-mix(in oklab, var(--w-accent-deep) 55%, transparent);
 }
 
 .w-btn--primary:hover {
-  box-shadow: 0 6px 0 0 var(--w-pear-deep), inset 0 0 0 1px color-mix(in oklab, var(--w-pear-deep) 55%, transparent);
+  box-shadow: 0 6px 0 0 var(--w-accent-deep), inset 0 0 0 1px color-mix(in oklab, var(--w-accent-deep) 55%, transparent);
 }
 
 .w-btn--primary:active {
-  box-shadow: 0 1px 0 0 var(--w-pear-deep), inset 0 0 0 1px color-mix(in oklab, var(--w-pear-deep) 55%, transparent);
+  box-shadow: 0 1px 0 0 var(--w-accent-deep), inset 0 0 0 1px color-mix(in oklab, var(--w-accent-deep) 55%, transparent);
 }
 
 /* ── Report card ── */
@@ -902,6 +947,7 @@
 }
 
 .w-card {
+  color: var(--w-ink);
   border-radius: 20px;
   padding: clamp(20px, 3vw, 36px);
   background-color: var(--w-card);
@@ -1028,6 +1074,43 @@
 }
 
 /* ── Chrome ── */
+
+/* On the accent field the chrome switches to that field's ink. */
+.wrapped[data-tone="accent"] .w-seg i {
+  background: color-mix(in oklab, var(--w-on-accent) 26%, transparent);
+}
+
+.wrapped[data-tone="accent"] .w-seg:hover i {
+  background: color-mix(in oklab, var(--w-on-accent) 44%, transparent);
+}
+
+.wrapped[data-tone="accent"] .w-seg.is-done i {
+  background: color-mix(in oklab, var(--w-on-accent) 62%, transparent);
+}
+
+.wrapped[data-tone="accent"] .w-seg.is-current i {
+  background: var(--w-on-accent);
+}
+
+.wrapped[data-tone="accent"] .w-close {
+  background: color-mix(in oklab, var(--w-on-accent) 12%, transparent);
+  color: var(--w-on-accent);
+}
+
+.wrapped[data-tone="accent"] .w-close:hover {
+  background: color-mix(in oklab, var(--w-on-accent) 20%, transparent);
+}
+
+.wrapped[data-tone="accent"] .w-nav-btn {
+  background: color-mix(in oklab, var(--w-on-accent) 14%, transparent);
+  color: var(--w-on-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--w-on-accent) 26%, transparent);
+}
+
+.wrapped[data-tone="accent"] .w-nav-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--w-on-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--w-on-accent) 30%, transparent);
+}
 
 .w-chrome {
   position: absolute;

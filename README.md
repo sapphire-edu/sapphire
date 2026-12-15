@@ -15,7 +15,7 @@ Access it here: https://app.sapphire.neonxsl.dev/
 - Add subjects and assessments (score, total, weight, date).
 - Calendar for upcoming assessments and reminders.
 - Analytics with weighted average trend and per-subject score lines (canvas charts).
-- Sapphire Wrapped: a full-screen year in review, 16 slides computed from your own marks, ending in a report card you can save as an image or copy as text.
+- Sapphire Wrapped: a full-screen year in review, 16 slides computed from your own marks, in your theme's light or dark palette and accent, ending in a report card you can save as an image or copy as text.
 - Share/export strings (subjects-only or everything). Exports include your name.
 - Settings panel to update name, theme, graph smoothing, and reset data (local + cloud).
 
