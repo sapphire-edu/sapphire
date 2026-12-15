@@ -1,5 +1,5 @@
 /*
- * Sapphire V2 (beta): Timetable page.
+ * Sapphire: Timetable page.
  * Loaded after the core css/v2 files; every rule is scoped to :root[data-ui="v2"] and uses its tokens.
  *
  * Page anatomy (V2 markup from renderTimetable / renderTimetableV2* in js/timetable.js):
@@ -57,7 +57,7 @@
   display: none;
 }
 
-/* V1-only pieces of the shared markup. */
+/* Pieces of the shared markup that the timetable page does not use. */
 :root[data-ui="v2"] .timetable-card > .timetable-header,
 :root[data-ui="v2"] .timetable-card > .timetable-meta,
 :root[data-ui="v2"] .timetable-card > .timetable-import-moved-note,
@@ -144,7 +144,7 @@
   flex-wrap: nowrap;
 }
 
-/* The upload trigger is an ordinary secondary button. Its V1 text ("Timetable") is a
+/* The upload trigger is an ordinary secondary button. Its hidden label ("Timetable") is a
    bare text node, so the label's own text is zeroed and the V2 label shown instead. */
 :root[data-ui="v2"] .timetable-file-trigger {
   gap: 8px;

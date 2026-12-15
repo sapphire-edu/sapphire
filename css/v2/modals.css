@@ -44,7 +44,7 @@
   width: min(var(--modal-width-large), calc(100vw - 32px));
 }
 
-/* Single-column forms read better narrow, even where V1 made them large. */
+/* Single-column forms read better narrow. */
 :root[data-ui="v2"] :is(#add-subject-modal, #edit-subject-modal, #settings-modal, #onboarding-modal) {
   --modal-width-large: 640px;
 }

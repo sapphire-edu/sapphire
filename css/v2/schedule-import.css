@@ -139,7 +139,7 @@
   display: none !important;
 }
 
-/* ── V2 refinements (the rules above are shared with V1 and stay as they are) ── */
+/* ── Refinements ── */
 
 :root[data-ui="v2"] .import-row,
 :root[data-ui="v2"] .import-source {
@@ -176,7 +176,7 @@
   border-color: var(--accent-border);
 }
 
-/* The V1 amber is too pale to read on V2's white; pull it toward the text colour so it
+/* The amber is too pale to read on white; pull it toward the text colour so it
    holds contrast in both themes. */
 :root[data-ui="v2"] .import-badge[data-tone="warn"] {
   color: color-mix(in srgb, var(--grade-c) 72%, var(--text-primary));

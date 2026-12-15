@@ -1,5 +1,5 @@
 /*
- * Sapphire V2 (beta): Calendar page.
+ * Sapphire: Calendar page.
  * Loaded after the core css/v2 files; every rule is scoped to :root[data-ui="v2"] and uses its tokens.
  *
  * Layout: header row (month + summary | filter, Today, prev/next, Add), then a month grid
