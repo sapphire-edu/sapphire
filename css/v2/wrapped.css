@@ -812,45 +812,41 @@
   background: color-mix(in srgb, var(--w-positive) 14%, transparent);
 }
 
-/* ── Week chart ── */
+/* ── Hours table ── */
 
-.w-week {
-  --chart-h: clamp(120px, 20vh, 190px);
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(8px, 1.4vw, 20px);
-  align-items: end;
-  height: calc(var(--chart-h) + 48px);
+.w-hours {
   margin-top: clamp(16px, 3vh, 28px);
-  max-width: 560px;
 }
 
-.w-day {
+.w-hours-name {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: 0;
+  font-weight: 500;
+}
+
+.w-hours-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--w-surface-2);
+}
+
+.w-hours-bar i {
+  display: block;
   height: 100%;
-  min-width: 0;
+  width: var(--w);
+  border-radius: 2px;
+  background: var(--subject-color, var(--w-accent));
 }
 
-.w-day-count {
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--w-ink-2);
-}
-
-.w-day-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--w-muted);
-}
-
-.w-day.is-peak .w-bar i {
-  background: color-mix(in srgb, var(--w-accent) 26%, var(--w-depth));
-  border-color: var(--w-accent-border);
+.w-hours-total th,
+.w-hours-total td {
+  font-weight: 600;
+  color: var(--w-ink);
+  border-top: 1px solid var(--w-rule);
+  border-bottom: 0;
 }
 
 /* ── Buttons: the app's primary and ghost controls ── */
