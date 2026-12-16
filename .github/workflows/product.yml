@@ -8,6 +8,7 @@ on:
       - css/tokens.css
       - css/v2/tokens.css
       - css/product.css
+      - js/product.js
       - favicon.png
       - docs/screenshots/**
       - server/deploy-product.sh
