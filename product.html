@@ -306,4 +306,80 @@
       <section class="band band--close" id="open">
         <div class="shell duo duo--phone">
           <div class="duo__copy">
-            <h2>Log your next mark</h2>
+            <h2>Log your next mark</h2>            <p>Adding a subject is the only setup. The first average appears as soon as you add one.</p>
+            <div class="hero__actions hero__actions--start">
+              <a class="btn btn--primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+            </div>
+            <p class="hero__note hero__note--start">Works in any modern browser. Nothing to install.</p>
+          </div>
+          <figure class="browser browser--plain duo__visual phone">
+            <div class="browser__screen">
+              <img
+                class="shot shot--light"
+                src="docs/screenshots/mobile-light.webp?v=20261216h"
+                loading="lazy"
+                width="780"
+                height="1688"
+                alt="The Sapphire dashboard on a phone: the average and grade cards, today’s timetable and the subject list."
+              />
+              <img
+                class="shot shot--dark"
+                src="docs/screenshots/mobile-dark.webp?v=20261216h"
+                loading="lazy"
+                width="780"
+                height="1688"
+                alt="The Sapphire dashboard on a phone: the average and grade cards, today’s timetable and the subject list."
+              />
+            </div>
+            <figcaption>Five subjects on one screen.</figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="shell footer__inner">
+        <div class="footer__brand">
+          <a class="brand" href="#top" aria-label="Sapphire, back to top">
+            <img src="favicon.png" alt="" width="26" height="26" />
+            <span>Sapphire</span>
+          </a>
+          <p class="footer__tag">A gradebook for NSW high school students.</p>
+        </div>
+        <nav class="footer__nav" aria-label="Footer">
+          <a href="#features">Features</a>
+          <a href="#screens">Screens</a>
+          <a href="#wrapped">Wrapped</a>
+          <a href="#privacy">Privacy</a>
+          <a href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+        </nav>
+      </div>
+      <div class="shell footer__legal">
+        <p>© 2026 Sapphire, made by neonxsl.</p>
+        <a href="https://app.sapphire.neonxsl.dev/">app.sapphire.neonxsl.dev</a>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var toggle = document.getElementById('theme-toggle');
+        if (!toggle) return;
+        function label() {
+          var dark = root.dataset.theme === 'dark';
+          toggle.setAttribute('aria-label', dark ? 'Switch to the light theme' : 'Switch to the dark theme');
+          toggle.setAttribute('aria-pressed', String(dark));
+        }
+        toggle.addEventListener('click', function () {
+          var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          root.dataset.theme = next;
+          try {
+            localStorage.setItem('sapphire-product-theme', next);
+          } catch (error) {}
+          label();
+        });
+        label();
+      })();
+    </script>
+  </body>
+</html>
