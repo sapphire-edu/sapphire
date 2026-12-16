@@ -17,9 +17,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="docs/screenshots/dashboard-dark.webp" />
     <link rel="icon" href="favicon.png" />
-    <link rel="stylesheet" href="css/tokens.css?v=20261216f" />
-    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216f" />
-    <link rel="stylesheet" href="css/product.css?v=20261216f" />
+    <link rel="stylesheet" href="css/tokens.css?v=20261216h" />
+    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216h" />
+    <link rel="stylesheet" href="css/product.css?v=20261216h" />
     <script>
       // Theme before first paint: ?theme=, then a saved choice, then the system.
       try {
@@ -84,7 +84,7 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/dashboard-light.webp?v=20261216f"
+                src="docs/screenshots/dashboard-light.webp?v=20261216h"
                 width="2880"
                 height="1800"
                 alt="Sapphire's dashboard: an 83.0% average, a B+ overall grade, today's timetable and each subject's current average."
@@ -92,7 +92,7 @@
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/dashboard-dark.webp?v=20261216f"
+                src="docs/screenshots/dashboard-dark.webp?v=20261216h"
                 width="2880"
                 height="1800"
                 alt="Sapphire's dashboard: an 83.0% average, a B+ overall grade, today's timetable and each subject's current average."
@@ -103,7 +103,48 @@
         </div>
       </section>
 
-      <section class="band band--full" id="screens">
+      <section class="band band--surface" id="features">
+        <div class="shell">
+          <div class="band__head">
+            <h2>One page for the whole year</h2>
+            <p>Five subjects, eighteen assessments, and a timetable that knows which week it is.</p>
+          </div>
+          <ul class="caps">
+            <li class="caps__item">
+              <svg class="caps__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+              <h3>Weighted, not averaged</h3>
+              <p>Each task carries the weight you gave it, so a 40% assessment counts like one.</p>
+            </li>
+            <li class="caps__item">
+              <svg class="caps__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              <h3>The trend, drawn</h3>
+              <p>A line for every subject, so you see a slide before the report does.</p>
+            </li>
+            <li class="caps__item">
+              <svg class="caps__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+              <h3>Targets kept in view</h3>
+              <p>The gap to your goal average, recalculated after every mark.</p>
+            </li>
+            <li class="caps__item">
+              <svg class="caps__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/></svg>
+              <h3>Week A and Week B</h3>
+              <p>Periods, rooms and teachers, with what’s due sitting beside them.</p>
+            </li>
+            <li class="caps__item">
+              <svg class="caps__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+              <h3>A nudge per device</h3>
+              <p>A reminder before a task is due, on the device you set it on.</p>
+            </li>
+            <li class="caps__item">
+              <svg class="caps__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>
+              <h3>Wrapped in December</h3>
+              <p>Sixteen slides of your own year, in the theme you’ve been using.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="band band--bleed" id="screens">
         <div class="shell">
           <div class="band__head">
             <h2>Log a mark, watch the line move</h2>
@@ -112,28 +153,32 @@
               grade and the gap to each target are worked out for you.
             </p>
           </div>
-          <figure class="browser browser--plain">
-            <div class="browser__screen">
+        </div>
+        <figure class="browser bleed">
+          <div class="browser__top" aria-hidden="true">
+            <span class="browser__dots"><i></i><i></i><i></i></span>
+            <span class="browser__url">app.sapphire.neonxsl.dev/analytics</span>
+          </div>
+          <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/analytics-light.webp?v=20261216f"
+                src="docs/screenshots/analytics-light.webp?v=20261216h"
                 loading="lazy"
                 width="2880"
                 height="1800"
-                alt="The Analytics tab: an 83.0% average, marks over time, and each subject's progress towards its target."
+                alt="The Analytics tab: an 83.0% average, marks over time, and each subject’s progress towards its target."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/analytics-dark.webp?v=20261216f"
+                src="docs/screenshots/analytics-dark.webp?v=20261216h"
                 loading="lazy"
                 width="2880"
                 height="1800"
-                alt="The Analytics tab: an 83.0% average, marks over time, and each subject's progress towards its target."
+                alt="The Analytics tab: an 83.0% average, marks over time, and each subject’s progress towards its target."
               />
-            </div>
-            <figcaption>Analytics, eighteen marks across five subjects.</figcaption>
-          </figure>
-        </div>
+          </div>
+          <figcaption>Analytics, eighteen marks across five subjects.</figcaption>
+        </figure>
       </section>
 
       <section class="band" id="week">
@@ -141,27 +186,27 @@
           <div class="duo__copy">
             <h2>The week, already filled in</h2>
             <p>
-              Week A and Week B, period by period, with rooms and teachers. The calendar of what's due
-              sits beside it, so Friday's task is in view on Monday.
+              Week A and Week B, period by period, with rooms and teachers. The calendar of what’s due
+              sits beside it, so Friday’s task is in view on Monday.
             </p>
           </div>
           <figure class="browser browser--plain duo__visual">
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/timetable-light.webp?v=20261216f"
+                src="docs/screenshots/timetable-light.webp?v=20261216h"
                 loading="lazy"
                 width="2880"
                 height="1800"
-                alt="The timetable: a Week A grid with each period's subject, room and teacher, above today's classes."
+                alt="The timetable: a Week A grid with each period’s subject, room and teacher, above today’s classes."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/timetable-dark.webp?v=20261216f"
+                src="docs/screenshots/timetable-dark.webp?v=20261216h"
                 loading="lazy"
                 width="2880"
                 height="1800"
-                alt="The timetable: a Week A grid with each period's subject, room and teacher, above today's classes."
+                alt="The timetable: a Week A grid with each period’s subject, room and teacher, above today’s classes."
               />
             </div>
             <figcaption>Six periods a day, recess before period 3.</figcaption>
@@ -169,12 +214,35 @@
         </div>
       </section>
 
+      <section class="band band--steps" id="how">
+        <div class="shell">
+          <div class="band__head">
+            <h2>Three things, then it’s yours</h2>
+            <p>There is no account to make and nothing to import.</p>
+          </div>
+          <ol class="steps">
+            <li class="steps__item">
+              <h3><span class="steps__num">01</span>Add your subjects</h3>
+              <p>Five names and their weightings. That is the whole setup.</p>
+            </li>
+            <li class="steps__item">
+              <h3><span class="steps__num">02</span>Log a mark</h3>
+              <p>A task, its weight, and what you scored. The average moves as you type.</p>
+            </li>
+            <li class="steps__item">
+              <h3><span class="steps__num">03</span>See where you stand</h3>
+              <p>The letter grade, the trend and the gap to your target, per subject.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
       <section class="band band--flip" id="wrapped">
         <div class="shell duo duo--flip">
           <div class="duo__copy">
-            <h2>Wrapped, when the year's over</h2>
+            <h2>Wrapped, when the year’s over</h2>
             <p>
-              Sixteen slides of your own year, in the theme you've been using, ending on a report card
+              Sixteen slides of your own year, in the theme you’ve been using, ending on a report card
               you can save as an image or copy as text.
             </p>
           </div>
@@ -182,19 +250,19 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/wrapped-light.webp?v=20261216f"
+                src="docs/screenshots/wrapped-light.webp?v=20261216h"
                 loading="lazy"
                 width="1752"
                 height="1194"
-                alt="Sapphire Wrapped on its last slide: Alex's report card, each subject's marks and average, and an 83% weighted average."
+                alt="Sapphire Wrapped on its last slide: Alex's report card, each subject’s marks and average, and an 83% weighted average."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/wrapped-dark.webp?v=20261216f"
+                src="docs/screenshots/wrapped-dark.webp?v=20261216h"
                 loading="lazy"
                 width="1752"
                 height="1194"
-                alt="Sapphire Wrapped on its last slide: Alex's report card, each subject's marks and average, and an 83% weighted average."
+                alt="Sapphire Wrapped on its last slide: Alex's report card, each subject’s marks and average, and an 83% weighted average."
               />
             </div>
             <figcaption>The report card, the last of sixteen slides.</figcaption>
@@ -202,7 +270,7 @@
         </div>
       </section>
 
-      <section class="band" id="privacy">
+      <section class="band band--quiet" id="privacy">
         <div class="shell duo">
           <div class="duo__copy">
             <h2>Your marks stay on this device</h2>
@@ -215,19 +283,19 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/settings-light.webp?v=20261216f"
+                src="docs/screenshots/settings-light.webp?v=20261216h"
                 loading="lazy"
-                width="2880"
-                height="1800"
-                alt="Sapphire's Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
+                width="1360"
+                height="1664"
+                alt="Sapphire’s Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/settings-dark.webp?v=20261216f"
+                src="docs/screenshots/settings-dark.webp?v=20261216h"
                 loading="lazy"
-                width="2880"
-                height="1800"
-                alt="Sapphire's Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
+                width="1360"
+                height="1664"
+                alt="Sapphire’s Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
               />
             </div>
             <figcaption>Settings, where reminders stay per device and data clears in one press.</figcaption>
@@ -238,8 +306,7 @@
       <section class="band band--close" id="open">
         <div class="shell duo duo--phone">
           <div class="duo__copy">
-            <h2>Log your next mark</h2>
-            <p>Adding a subject is the only setup. The first average appears as soon as you add one.</p>
+            <h2>Log your next mark</h2>            <p>Adding a subject is the only setup. The first average appears as soon as you add one.</p>
             <div class="hero__actions hero__actions--start">
               <a class="btn btn--primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
             </div>
@@ -249,17 +316,19 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/mobile-light.webp?v=20261216f"
+                src="docs/screenshots/mobile-light.webp?v=20261216h"
+                loading="lazy"
                 width="780"
                 height="1688"
-                alt="The Sapphire dashboard on a phone: the average and grade cards, today's timetable and the subject list."
+                alt="The Sapphire dashboard on a phone: the average and grade cards, today’s timetable and the subject list."
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/mobile-dark.webp?v=20261216f"
+                src="docs/screenshots/mobile-dark.webp?v=20261216h"
+                loading="lazy"
                 width="780"
                 height="1688"
-                alt="The Sapphire dashboard on a phone: the average and grade cards, today's timetable and the subject list."
+                alt="The Sapphire dashboard on a phone: the average and grade cards, today’s timetable and the subject list."
               />
             </div>
             <figcaption>Five subjects on one screen.</figcaption>
@@ -270,12 +339,24 @@
 
     <footer class="footer">
       <div class="shell footer__inner">
-        <a class="brand brand--small" href="#top">
-          <img src="favicon.png" alt="" width="22" height="22" />
-          <span>Sapphire</span>
-        </a>
-        <p>A gradebook for NSW high school students. Made by neonxsl.</p>
-        <a class="footer__link" href="https://app.sapphire.neonxsl.dev/">app.sapphire.neonxsl.dev</a>
+        <div class="footer__brand">
+          <a class="brand" href="#top" aria-label="Sapphire, back to top">
+            <img src="favicon.png" alt="" width="26" height="26" />
+            <span>Sapphire</span>
+          </a>
+          <p class="footer__tag">A gradebook for NSW high school students.</p>
+        </div>
+        <nav class="footer__nav" aria-label="Footer">
+          <a href="#features">Features</a>
+          <a href="#screens">Screens</a>
+          <a href="#wrapped">Wrapped</a>
+          <a href="#privacy">Privacy</a>
+          <a href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+        </nav>
+      </div>
+      <div class="shell footer__legal">
+        <p>© 2026 Sapphire, made by neonxsl.</p>
+        <a href="https://app.sapphire.neonxsl.dev/">app.sapphire.neonxsl.dev</a>
       </div>
     </footer>
 
