@@ -917,6 +917,7 @@ figcaption {
 
 .chart__table {
   position: absolute;
+  display: block;
   width: 1px;
   height: 1px;
   margin: -1px;
@@ -1227,11 +1228,11 @@ figcaption {
 }
 
 @media (max-width: 40rem) {
-  .tt__mobile {
+  .tt-ready .tt__mobile {
     display: block;
   }
 
-  .tt__scroll {
+  .tt-ready .tt__scroll {
     display: none;
   }
 }

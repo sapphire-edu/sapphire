@@ -75,6 +75,8 @@
       dayButtons.push(button);
     });
     renderDay(todayIndex);
+    buildWeek("A");
+    document.documentElement.classList.add("tt-ready");
 
     function cellFor(rotation, dayIndex, periodIndex) {
       var subject = rotation[dayIndex][periodIndex];
@@ -240,10 +242,13 @@
 
     function render(range) {
       var keep = ranges[range] || ranges.all;
-      var points = series.filter(function (point) {
-        return keep(point.date);
+      var plotted = series.map(function (point, index) {
+        return { point: point, mark: marks[index] };
+      }).filter(function (row) {
+        return keep(row.point.date);
       });
-      if (points.length < 2) points = series.slice(-2);
+      if (plotted.length < 2) plotted = series.map(function (point, index) { return { point: point, mark: marks[index] }; }).slice(-2);
+      var points = plotted.map(function (row) { return row.point; });
 
       var x0 = timeValue(points[0].date);
       var x1 = timeValue(points[points.length - 1].date);
@@ -310,11 +315,17 @@
       }
       if (rowsOut) {
         rowsOut.textContent = "";
-        points.forEach(function (point, index) {
+        plotted.forEach(function (entry) {
           var row = document.createElement("tr");
-          [point.date, "", point.average + "%", point.average + "%"].forEach(function (text, cellIndex) {
+          var mark = entry.mark || {};
+          [
+            entry.point.date,
+            (mark.subject ? mark.subject + " · " : "") + (mark.name || ""),
+            (mark.percent !== undefined ? mark.percent + "%" : ""),
+            entry.point.average + "%",
+          ].forEach(function (text) {
             var cell = document.createElement("td");
-            cell.textContent = cellIndex === 1 ? "" : text;
+            cell.textContent = text;
             row.appendChild(cell);
           });
           rowsOut.appendChild(row);
