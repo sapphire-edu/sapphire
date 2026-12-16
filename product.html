@@ -17,9 +17,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="docs/screenshots/dashboard-dark.webp" />
     <link rel="icon" href="favicon.png" />
-    <link rel="stylesheet" href="css/tokens.css?v=20261216h" />
-    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216h" />
-    <link rel="stylesheet" href="css/product.css?v=20261216h" />
+    <link rel="stylesheet" href="css/tokens.css?v=20261216i" />
+    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216i" />
+    <link rel="stylesheet" href="css/product.css?v=20261216i" />
     <script>
       // Theme before first paint: ?theme=, then a saved choice, then the system.
       try {
@@ -84,7 +84,7 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/dashboard-light.webp?v=20261216h"
+                src="docs/screenshots/dashboard-light.webp?v=20261216i"
                 width="2880"
                 height="1800"
                 alt="Sapphire's dashboard: an 83.0% average, a B+ overall grade, today's timetable and each subject's current average."
@@ -92,7 +92,7 @@
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/dashboard-dark.webp?v=20261216h"
+                src="docs/screenshots/dashboard-dark.webp?v=20261216i"
                 width="2880"
                 height="1800"
                 alt="Sapphire's dashboard: an 83.0% average, a B+ overall grade, today's timetable and each subject's current average."
@@ -144,76 +144,87 @@
         </div>
       </section>
 
-      <section class="band band--bleed" id="screens">
-        <div class="shell">
-          <div class="band__head">
+      <section class="band band--demo" id="screens">
+        <div class="shell demo">
+          <div class="demo__copy">
             <h2>Log a mark, watch the line move</h2>
             <p>
-              Eighteen assessments across five subjects, weighted as they land. The trend, the letter
-              grade and the gap to each target are worked out for you.
+              Eighteen assessments across five subjects, weighted as they land. Pick a range and the line
+              redraws from the same marks you see in the screenshots.
             </p>
+            <dl class="demo__stats">
+              <div><dt>Weighted average</dt><dd>83.0%</dd></div>
+              <div><dt>Marks logged</dt><dd>18</dd></div>
+              <div><dt>Subjects</dt><dd>5</dd></div>
+            </dl>
           </div>
-        </div>
-        <figure class="browser bleed">
-          <div class="browser__top" aria-hidden="true">
-            <span class="browser__dots"><i></i><i></i><i></i></span>
-            <span class="browser__url">app.sapphire.neonxsl.dev/analytics</span>
-          </div>
-          <div class="browser__screen">
-              <img
-                class="shot shot--light"
-                src="docs/screenshots/analytics-light.webp?v=20261216h"
-                loading="lazy"
-                width="2880"
-                height="1800"
-                alt="The Analytics tab: an 83.0% average, marks over time, and each subject’s progress towards its target."
-              />
-              <img
-                class="shot shot--dark"
-                src="docs/screenshots/analytics-dark.webp?v=20261216h"
-                loading="lazy"
-                width="2880"
-                height="1800"
-                alt="The Analytics tab: an 83.0% average, marks over time, and each subject’s progress towards its target."
-              />
-          </div>
-          <figcaption>Analytics, eighteen marks across five subjects.</figcaption>
-        </figure>
-      </section>
-
-      <section class="band" id="week">
-        <div class="shell duo">
-          <div class="duo__copy">
-            <h2>The week, already filled in</h2>
-            <p>
-              Week A and Week B, period by period, with rooms and teachers. The calendar of what’s due
-              sits beside it, so Friday’s task is in view on Monday.
-            </p>
-          </div>
-          <figure class="browser browser--plain duo__visual">
-            <div class="browser__screen">
-              <img
-                class="shot shot--light"
-                src="docs/screenshots/timetable-light.webp?v=20261216h"
-                loading="lazy"
-                width="2880"
-                height="1800"
-                alt="The timetable: a Week A grid with each period’s subject, room and teacher, above today’s classes."
-              />
-              <img
-                class="shot shot--dark"
-                src="docs/screenshots/timetable-dark.webp?v=20261216h"
-                loading="lazy"
-                width="2880"
-                height="1800"
-                alt="The timetable: a Week A grid with each period’s subject, room and teacher, above today’s classes."
-              />
+          <figure class="demo__card chart">
+            <div class="chart__head">
+              <p class="card__label">Average over time</p>
+              <div class="seg" role="group" aria-label="Range">
+                <button class="seg__btn" type="button" data-range="1m" aria-pressed="false">1M</button>
+                <button class="seg__btn" type="button" data-range="3m" aria-pressed="false">3M</button>
+                <button class="seg__btn" type="button" data-range="all" aria-pressed="true">All</button>
+              </div>
             </div>
-            <figcaption>Six periods a day, recess before period 3.</figcaption>
+            <p class="chart__value"><span data-chart-value>83.0%</span><span class="chart__delta" data-chart-delta></span></p>
+            <div class="chart__plot" data-chart role="img" aria-label="Weighted average over time, 83.0 per cent across eighteen assessments">
+              <svg class="chart__svg" viewBox="0 0 640 240" aria-hidden="true"><line class="chart__grid" x1="40" x2="626" y1="212.0" y2="212.0"/><text class="chart__tick" x="32" y="216" text-anchor="end">80%</text><line class="chart__grid" x1="40" x2="626" y1="146.7" y2="146.7"/><text class="chart__tick" x="32" y="150.7" text-anchor="end">83%</text><line class="chart__grid" x1="40" x2="626" y1="81.3" y2="81.3"/><text class="chart__tick" x="32" y="85.3" text-anchor="end">86%</text><line class="chart__grid" x1="40" x2="626" y1="16.0" y2="16.0"/><text class="chart__tick" x="32" y="20" text-anchor="end">89%</text><text class="chart__tick" x="40.0" y="232" text-anchor="middle">Feb</text><text class="chart__tick" x="59.3" y="232" text-anchor="middle">Mar</text><text class="chart__tick" x="134.4" y="232" text-anchor="middle">Apr</text><text class="chart__tick" x="194.5" y="232" text-anchor="middle">May</text><text class="chart__tick" x="250.4" y="232" text-anchor="middle">Jun</text><text class="chart__tick" x="370.6" y="232" text-anchor="middle">Jul</text><text class="chart__tick" x="389.9" y="232" text-anchor="middle">Aug</text><text class="chart__tick" x="450.0" y="232" text-anchor="middle">Sept</text><text class="chart__tick" x="538.0" y="232" text-anchor="middle">Oct</text><text class="chart__tick" x="613.1" y="232" text-anchor="middle">Nov</text><path class="chart__area" d="M40.0 103.1 L59.3 133.6 L89.4 74.8 L134.4 87.9 L194.5 161.9 L218.2 161.9 L250.4 133.6 L370.6 138.0 L389.9 127.1 L400.6 127.1 L430.7 118.4 L450.0 120.5 L538.0 114.0 L542.3 118.4 L555.2 114.0 L613.1 142.3 L617.4 148.8 L626.0 146.7 L626.0 212 L40.0 212 Z"/><path class="chart__line" d="M40.0 103.1 L59.3 133.6 L89.4 74.8 L134.4 87.9 L194.5 161.9 L218.2 161.9 L250.4 133.6 L370.6 138.0 L389.9 127.1 L400.6 127.1 L430.7 118.4 L450.0 120.5 L538.0 114.0 L542.3 118.4 L555.2 114.0 L613.1 142.3 L617.4 148.8 L626.0 146.7"/></svg>
+            </div>
+            <table class="chart__table">
+              <caption>Marks behind the line</caption>
+              <thead><tr><th scope="col">Date</th><th scope="col">Subject</th><th scope="col">Mark</th><th scope="col">Average after</th></tr></thead>
+              <tbody data-chart-rows>              <tr><td>2026-02-24</td><td>English · Speech</td><td>85%</td><td>85%</td></tr>              <tr><td>2026-03-05</td><td>Mathematics · Topic test 5</td><td>82.5%</td><td>83.6%</td></tr>              <tr><td>2026-03-19</td><td>Science · Practical report</td><td>90%</td><td>86.3%</td></tr>              <tr><td>2026-04-09</td><td>History · Source analysis</td><td>84%</td><td>85.7%</td></tr>              <tr><td>2026-05-07</td><td>Geography · Fieldwork report</td><td>73.3%</td><td>82.3%</td></tr>              <tr><td>2026-05-18</td><td>English · Research essay</td><td>82.5%</td><td>82.3%</td></tr>              <tr><td>2026-06-02</td><td>Mathematics · Topic test 6</td><td>92%</td><td>83.6%</td></tr>              <tr><td>2026-07-28</td><td>Science · Depth study</td><td>82.5%</td><td>83.4%</td></tr>              <tr><td>2026-08-06</td><td>History · Research essay</td><td>86.7%</td><td>83.9%</td></tr>              <tr><td>2026-08-11</td><td>English · Module B close study</td><td>84%</td><td>83.9%</td></tr>              <tr><td>2026-08-25</td><td>Mathematics · Depth study</td><td>90%</td><td>84.3%</td></tr>              <tr><td>2026-09-03</td><td>Geography · Map skills test</td><td>82.5%</td><td>84.2%</td></tr>              <tr><td>2026-10-14</td><td>English · Trial exam</td><td>87.1%</td><td>84.5%</td></tr>              <tr><td>2026-10-16</td><td>History · Trial exam</td><td>82.9%</td><td>84.3%</td></tr>              <tr><td>2026-10-22</td><td>Mathematics · Topic test 7</td><td>88%</td><td>84.5%</td></tr>              <tr><td>2026-11-18</td><td>Geography · Yearly exam</td><td>73.3%</td><td>83.2%</td></tr>              <tr><td>2026-11-20</td><td>Science · Yearly exam</td><td>80%</td><td>82.9%</td></tr>              <tr><td>2026-11-24</td><td>Mathematics · Yearly exam</td><td>86.7%</td><td>83%</td></tr></tbody>
+            </table>
+            <figcaption>Weighted average after each mark, from 2026-02-24 to 2026-11-24.</figcaption>
           </figure>
         </div>
       </section>
-
+      <section class="band band--demo band--timetable" id="week">
+        <div class="shell">
+          <div class="demo__copy demo__copy--wide">
+            <h2>The week, already filled in</h2>
+            <p>
+              Week A and Week B, period by period, with rooms and teachers. Switch the week, point at a
+              lesson, and the details follow.
+            </p>
+          </div>
+          <figure class="demo__card tt">
+            <div class="tt__bar">
+              <div class="seg" role="group" aria-label="Timetable week">
+                <button class="seg__btn" type="button" data-week="A" aria-pressed="true">Week A</button>
+                <button class="seg__btn" type="button" data-week="B" aria-pressed="false">Week B</button>
+              </div>
+              <p class="tt__readout" data-tt-readout aria-live="polite">Wednesday, period 1 · Mathematics · MATHS-12 · Mr Nguyen</p>
+            </div>
+            <div class="tt__scroll" data-tt-table>
+              <table class="tt__table" data-tt>
+              <thead>
+                <tr>
+                  <th scope="col" class="tt__corner"><span class="sr-only">Period</span></th>
+                  <th scope="col">Mon</th>
+                  <th scope="col">Tue</th>
+                  <th scope="col" class="tt__today">Wed<span class="tt__todaymark">Today</span></th>
+                  <th scope="col">Thu</th>
+                  <th scope="col">Fri</th>
+                </tr>
+              </thead>
+              <tbody>
+              <tr><th scope="row"><span class="tt__num">1</span><span class="tt__time">08:55</span></th><td class="tt__cell" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks" data-period="1"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel" data-period="1"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell tt__cell--today" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="1"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly" data-period="1"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi" data-period="1"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td></tr>
+              <tr><th scope="row"><span class="tt__num">2</span><span class="tt__time">09:55</span></th><td class="tt__cell" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi" data-period="2"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="2"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell tt__cell--today" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks" data-period="2"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel" data-period="2"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly" data-period="2"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td></tr>
+              <tr class="tt__breakrow"><td class="tt__break" colspan="6">Recess · 10:55–11:20</td></tr>
+              <tr><th scope="row"><span class="tt__num">3</span><span class="tt__time">11:20</span></th><td class="tt__cell" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel" data-period="3"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks" data-period="3"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell tt__cell--today" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi" data-period="3"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="3"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel" data-period="3"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td></tr>
+              <tr><th scope="row"><span class="tt__num">4</span><span class="tt__time">12:20</span></th><td class="tt__cell" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="4"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly" data-period="4"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell tt__cell--today" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel" data-period="4"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi" data-period="4"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks" data-period="4"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td></tr>
+              <tr class="tt__breakrow"><td class="tt__break" colspan="6">Lunch · 12:20–14:00</td></tr>
+              <tr><th scope="row"><span class="tt__num">5</span><span class="tt__time">14:00</span></th><td class="tt__cell" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly" data-period="5"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi" data-period="5"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell tt__cell--today" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly" data-period="5"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks" data-period="5"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="5"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td></tr>
+              <tr><th scope="row"><span class="tt__num">6</span><span class="tt__time">15:00</span></th><td class="tt__cell" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="6"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel" data-period="6"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell tt__cell--today" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks" data-period="6"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen" data-period="6"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly" data-period="6"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td></tr>
+              </tbody>
+              </table>
+            </div>
+            <figcaption>Six periods a day, recess before period 3 and lunch before period 5.</figcaption>
+          </figure>
+        </div>
+      </section>
       <section class="band band--steps" id="how">
         <div class="shell">
           <div class="band__head">
@@ -237,6 +248,31 @@
         </div>
       </section>
 
+      <section class="band band--demo" id="calendar">
+        <div class="shell demo demo--flip">
+          <div class="demo__copy">
+            <h2>What's due, before it's due</h2>
+            <p>
+              Five assessments left in December. Tick one off when you log it and the calendar keeps the
+              count for you.
+            </p>
+          </div>
+          <figure class="demo__card cal">
+            <div class="chart__head">
+              <p class="card__label">December 2026</p>
+              <p class="cal__count" data-cal-count>5 due</p>
+            </div>
+            <ul class="cal__grid" aria-label="December 2026">
+              <li class="cal__head" aria-hidden="true">Mo</li>              <li class="cal__head" aria-hidden="true">Tu</li>              <li class="cal__head" aria-hidden="true">We</li>              <li class="cal__head" aria-hidden="true">Th</li>              <li class="cal__head" aria-hidden="true">Fr</li>
+            <li class="cal__day cal__day--empty" aria-hidden="true"></li>            <li class="cal__day"><span class="cal__num">1</span></li>            <li class="cal__day"><span class="cal__num">2</span></li>            <li class="cal__day"><span class="cal__num">3</span></li>            <li class="cal__day"><span class="cal__num">4</span></li>            <li class="cal__day"><span class="cal__num">7</span></li>            <li class="cal__day"><span class="cal__num">8</span></li>            <li class="cal__day"><span class="cal__num">9</span></li>            <li class="cal__day"><span class="cal__num">10</span></li>            <li class="cal__day"><span class="cal__num">11</span></li>            <li class="cal__day"><span class="cal__num">14</span></li>            <li class="cal__day"><span class="cal__num">15</span></li>            <li class="cal__day cal__day--today"><span class="cal__num">16</span></li>            <li class="cal__day cal__day--due"><span class="cal__num">17</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-17-English" aria-label="Mark English Creative writing task, History Oral history task as logged"><span class="cal__dot"></span><span class="cal__taskname">Creative writing task · Oral history task</span></button></li>            <li class="cal__day cal__day--due"><span class="cal__num">18</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-18-Mathematics" aria-label="Mark Mathematics Topic test 8 as logged"><span class="cal__dot"></span><span class="cal__taskname">Topic test 8</span></button></li>            <li class="cal__day cal__day--due"><span class="cal__num">21</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-21-Science" aria-label="Mark Science Practical report, Geography Fieldwork report as logged"><span class="cal__dot"></span><span class="cal__taskname">Practical report · Fieldwork report</span></button></li>            <li class="cal__day"><span class="cal__num">22</span></li>            <li class="cal__day"><span class="cal__num">23</span></li>            <li class="cal__day"><span class="cal__num">24</span></li>            <li class="cal__day"><span class="cal__num">25</span></li>            <li class="cal__day"><span class="cal__num">28</span></li>            <li class="cal__day"><span class="cal__num">29</span></li>            <li class="cal__day"><span class="cal__num">30</span></li>            <li class="cal__day"><span class="cal__num">31</span></li>
+            </ul>
+            <ul class="cal__list">
+              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-17-English" aria-label="Mark English Creative writing task as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Creative writing task</span><span class="cal__rowmeta">English · 15% · 17 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-17-History" aria-label="Mark History Oral history task as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Oral history task</span><span class="cal__rowmeta">History · 20% · 17 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-18-Mathematics" aria-label="Mark Mathematics Topic test 8 as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Topic test 8</span><span class="cal__rowmeta">Mathematics · 15% · 18 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-21-Science" aria-label="Mark Science Practical report as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Practical report</span><span class="cal__rowmeta">Science · 20% · 21 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-21-Geography" aria-label="Mark Geography Fieldwork report as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Fieldwork report</span><span class="cal__rowmeta">Geography · 20% · 21 Dec</span></span></button></li>
+            </ul>
+            <figcaption>Assessments in December; logging a mark ticks it off.</figcaption>
+          </figure>
+        </div>
+      </section>
       <section class="band band--flip" id="wrapped">
         <div class="shell duo duo--flip">
           <div class="duo__copy">
@@ -250,7 +286,7 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/wrapped-light.webp?v=20261216h"
+                src="docs/screenshots/wrapped-light.webp?v=20261216i"
                 loading="lazy"
                 width="1752"
                 height="1194"
@@ -258,7 +294,7 @@
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/wrapped-dark.webp?v=20261216h"
+                src="docs/screenshots/wrapped-dark.webp?v=20261216i"
                 loading="lazy"
                 width="1752"
                 height="1194"
@@ -283,7 +319,7 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/settings-light.webp?v=20261216h"
+                src="docs/screenshots/settings-light.webp?v=20261216i"
                 loading="lazy"
                 width="1360"
                 height="1664"
@@ -291,7 +327,7 @@
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/settings-dark.webp?v=20261216h"
+                src="docs/screenshots/settings-dark.webp?v=20261216i"
                 loading="lazy"
                 width="1360"
                 height="1664"
@@ -316,7 +352,7 @@
             <div class="browser__screen">
               <img
                 class="shot shot--light"
-                src="docs/screenshots/mobile-light.webp?v=20261216h"
+                src="docs/screenshots/mobile-light.webp?v=20261216i"
                 loading="lazy"
                 width="780"
                 height="1688"
@@ -324,7 +360,7 @@
               />
               <img
                 class="shot shot--dark"
-                src="docs/screenshots/mobile-dark.webp?v=20261216h"
+                src="docs/screenshots/mobile-dark.webp?v=20261216i"
                 loading="lazy"
                 width="780"
                 height="1688"
@@ -359,6 +395,402 @@
         <a href="https://app.sapphire.neonxsl.dev/">app.sapphire.neonxsl.dev</a>
       </div>
     </footer>
+
+    <script type="application/json" id="demo-data">
+{
+ "subjects": [
+  {
+   "id": "english",
+   "name": "English",
+   "color": "#e26a49",
+   "target": 85,
+   "average": 85
+  },
+  {
+   "id": "maths",
+   "name": "Mathematics",
+   "color": "#ce8c5a",
+   "target": 90,
+   "average": 87.7
+  },
+  {
+   "id": "science",
+   "name": "Science",
+   "color": "#c89b77",
+   "target": 80,
+   "average": 83.1
+  },
+  {
+   "id": "history",
+   "name": "History",
+   "color": "#d29086",
+   "target": 80,
+   "average": 84.2
+  },
+  {
+   "id": "geography",
+   "name": "Geography",
+   "color": "#9db18a",
+   "target": 82,
+   "average": 75.2
+  }
+ ],
+ "marks": [
+  {
+   "subject": "English",
+   "name": "Speech",
+   "date": "2026-02-24",
+   "percent": 85,
+   "weight": 15
+  },
+  {
+   "subject": "Mathematics",
+   "name": "Topic test 5",
+   "date": "2026-03-05",
+   "percent": 82.5,
+   "weight": 20
+  },
+  {
+   "subject": "Science",
+   "name": "Practical report",
+   "date": "2026-03-19",
+   "percent": 90,
+   "weight": 25
+  },
+  {
+   "subject": "History",
+   "name": "Source analysis",
+   "date": "2026-04-09",
+   "percent": 84,
+   "weight": 20
+  },
+  {
+   "subject": "Geography",
+   "name": "Fieldwork report",
+   "date": "2026-05-07",
+   "percent": 73.3,
+   "weight": 30
+  },
+  {
+   "subject": "English",
+   "name": "Research essay",
+   "date": "2026-05-18",
+   "percent": 82.5,
+   "weight": 25
+  },
+  {
+   "subject": "Mathematics",
+   "name": "Topic test 6",
+   "date": "2026-06-02",
+   "percent": 92,
+   "weight": 20
+  },
+  {
+   "subject": "Science",
+   "name": "Depth study",
+   "date": "2026-07-28",
+   "percent": 82.5,
+   "weight": 25
+  },
+  {
+   "subject": "History",
+   "name": "Research essay",
+   "date": "2026-08-06",
+   "percent": 86.7,
+   "weight": 30
+  },
+  {
+   "subject": "English",
+   "name": "Module B close study",
+   "date": "2026-08-11",
+   "percent": 84,
+   "weight": 20
+  },
+  {
+   "subject": "Mathematics",
+   "name": "Depth study",
+   "date": "2026-08-25",
+   "percent": 90,
+   "weight": 15
+  },
+  {
+   "subject": "Geography",
+   "name": "Map skills test",
+   "date": "2026-09-03",
+   "percent": 82.5,
+   "weight": 20
+  },
+  {
+   "subject": "English",
+   "name": "Trial exam",
+   "date": "2026-10-14",
+   "percent": 87.1,
+   "weight": 40
+  },
+  {
+   "subject": "History",
+   "name": "Trial exam",
+   "date": "2026-10-16",
+   "percent": 82.9,
+   "weight": 50
+  },
+  {
+   "subject": "Mathematics",
+   "name": "Topic test 7",
+   "date": "2026-10-22",
+   "percent": 88,
+   "weight": 20
+  },
+  {
+   "subject": "Geography",
+   "name": "Yearly exam",
+   "date": "2026-11-18",
+   "percent": 73.3,
+   "weight": 50
+  },
+  {
+   "subject": "Science",
+   "name": "Yearly exam",
+   "date": "2026-11-20",
+   "percent": 80,
+   "weight": 50
+  },
+  {
+   "subject": "Mathematics",
+   "name": "Yearly exam",
+   "date": "2026-11-24",
+   "percent": 86.7,
+   "weight": 25
+  }
+ ],
+ "series": [
+  {
+   "date": "2026-02-24",
+   "average": 85
+  },
+  {
+   "date": "2026-03-05",
+   "average": 83.6
+  },
+  {
+   "date": "2026-03-19",
+   "average": 86.3
+  },
+  {
+   "date": "2026-04-09",
+   "average": 85.7
+  },
+  {
+   "date": "2026-05-07",
+   "average": 82.3
+  },
+  {
+   "date": "2026-05-18",
+   "average": 82.3
+  },
+  {
+   "date": "2026-06-02",
+   "average": 83.6
+  },
+  {
+   "date": "2026-07-28",
+   "average": 83.4
+  },
+  {
+   "date": "2026-08-06",
+   "average": 83.9
+  },
+  {
+   "date": "2026-08-11",
+   "average": 83.9
+  },
+  {
+   "date": "2026-08-25",
+   "average": 84.3
+  },
+  {
+   "date": "2026-09-03",
+   "average": 84.2
+  },
+  {
+   "date": "2026-10-14",
+   "average": 84.5
+  },
+  {
+   "date": "2026-10-16",
+   "average": 84.3
+  },
+  {
+   "date": "2026-10-22",
+   "average": 84.5
+  },
+  {
+   "date": "2026-11-18",
+   "average": 83.2
+  },
+  {
+   "date": "2026-11-20",
+   "average": 82.9
+  },
+  {
+   "date": "2026-11-24",
+   "average": 83
+  }
+ ],
+ "timetable": {
+  "days": [
+   "Mon",
+   "Tue",
+   "Wed",
+   "Thu",
+   "Fri"
+  ],
+  "todayIndex": 2,
+  "periods": [
+   {
+    "n": "1",
+    "start": "08:55",
+    "end": "09:55"
+   },
+   {
+    "n": "2",
+    "start": "09:55",
+    "end": "10:55"
+   },
+   {
+    "n": "3",
+    "start": "11:20",
+    "end": "12:20"
+   },
+   {
+    "n": "4",
+    "start": "12:20",
+    "end": "13:20"
+   },
+   {
+    "n": "5",
+    "start": "14:00",
+    "end": "15:00"
+   },
+   {
+    "n": "6",
+    "start": "15:00",
+    "end": "16:00"
+   }
+  ],
+  "rotationA": [
+   [
+    "Science",
+    "History",
+    "English",
+    "Mathematics",
+    "Geography",
+    "Mathematics"
+   ],
+   [
+    "English",
+    "Mathematics",
+    "Science",
+    "Geography",
+    "History",
+    "English"
+   ],
+   [
+    "Mathematics",
+    "Science",
+    "History",
+    "English",
+    "Geography",
+    "Science"
+   ],
+   [
+    "Geography",
+    "English",
+    "Mathematics",
+    "History",
+    "Science",
+    "Mathematics"
+   ],
+   [
+    "History",
+    "Geography",
+    "English",
+    "Science",
+    "Mathematics",
+    "Geography"
+   ]
+  ],
+  "rotationB": [
+   [
+    "English",
+    "Mathematics",
+    "Science",
+    "Geography",
+    "History",
+    "English"
+   ],
+   [
+    "Mathematics",
+    "Science",
+    "History",
+    "English",
+    "Geography",
+    "Science"
+   ],
+   [
+    "Geography",
+    "English",
+    "Mathematics",
+    "History",
+    "Science",
+    "Mathematics"
+   ],
+   [
+    "History",
+    "Geography",
+    "English",
+    "Science",
+    "Mathematics",
+    "Geography"
+   ],
+   [
+    "Science",
+    "History",
+    "English",
+    "Mathematics",
+    "Geography",
+    "Mathematics"
+   ]
+  ],
+  "rooms": {
+   "English": "ENG-04",
+   "Mathematics": "MATHS-12",
+   "Science": "SCI-07",
+   "History": "HIS-03",
+   "Geography": "GEO-11"
+  },
+  "teachers": {
+   "English": "Ms Patel",
+   "Mathematics": "Mr Nguyen",
+   "Science": "Mr Brooks",
+   "History": "Ms Rossi",
+   "Geography": "Ms Kelly"
+  },
+  "breaks": {
+   "after2": {
+    "label": "Recess",
+    "from": "10:55",
+    "to": "11:20"
+   },
+   "after4": {
+    "label": "Lunch",
+    "from": "12:20",
+    "to": "14:00"
+   }
+  }
+ }
+}    </script>
+    <script src="js/product.js?v=20261216i" defer></script>
 
     <script>
       (function () {
