@@ -6,9 +6,14 @@
 # Needs python3, openssl and oha (https://github.com/hatoo/oha). Results land in
 # bench/results/<label>/ as oha JSON plus a summary.md table printed at the end.
 set -euo pipefail
-cd "$(dirname "$0")"
 
 binary=${1:?usage: bench.sh <sapphire-api binary> [label] [duration]}
+# Resolve before changing directory, so a path relative to the caller still works.
+case $binary in
+  /*) ;;
+  *) binary=$PWD/$binary ;;
+esac
+cd "$(dirname "$0")"
 label=${2:-run}
 duration=${3:-${BENCH_DURATION:-5s}}
 oha=${OHA:-oha}
@@ -64,7 +69,7 @@ for concurrency in 1 8 32; do
   load me-data-put "$concurrency" -m PUT -T application/json -D "$work/body.json" \
     "http://127.0.0.1:$port/me/data"
   load leaderboard "$concurrency" "http://127.0.0.1:$port/leaderboard?limit=100"
-  load leaderboard-page "$concurrency" "http://127.0.0.1:$port/leaderboard?cursor=lb0000000015000&limit=100"
+  load leaderboard-page "$concurrency" "http://127.0.0.1:$port/leaderboard?cursor=lb000000000015000&limit=100"
   load presence-put "$concurrency" -m PUT "http://127.0.0.1:$port/presence"
   load schedules "$concurrency" "http://127.0.0.1:$port/schedules?limit=50"
 done
