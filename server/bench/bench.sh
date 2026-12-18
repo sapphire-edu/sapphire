@@ -48,6 +48,7 @@ PY
 # an allowance the harness cannot reach. A 429 in results/ means a run outgrew this number.
 SAPPHIRE_WEB_ORIGIN=$origin CLERK_ISSUER=$issuer CLERK_JWT_KEY_FILE="$work/key.pub" \
   SAPPHIRE_UNAUTHENTICATED_PER_MINUTE=6000000 SAPPHIRE_AUTHENTICATED_PER_MINUTE=6000000 \
+  SAPPHIRE_USER_PER_MINUTE=6000000 \
   SAPPHIRE_DB="$work/bench.sqlite3" SAPPHIRE_LISTEN="127.0.0.1:$port" \
   "$binary" &
 server=$!
