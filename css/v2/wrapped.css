@@ -3,8 +3,6 @@
    the UI. Every rule is scoped to .wrapped, and every colour is an app token, so the deck
    follows the light and dark themes and the chosen accent without a second palette. */
 
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap");
-
 .wrapped {
   --w-bg: var(--bg-primary);
   --w-surface: var(--bg-secondary);

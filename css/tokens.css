@@ -1,7 +1,5 @@
 /* Fonts and theme tokens: dark/light palettes and theme variants. */
 
-@import url("https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@300;400;500;600;700;800&display=swap");
-
 [hidden] {
   display: none !important;
 }
