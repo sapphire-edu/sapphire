@@ -17,21 +17,11 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="docs/screenshots/dashboard-dark.webp" />
     <link rel="icon" href="favicon.png" />
+    <link rel="stylesheet" href="css/vendor/webfonts.css?v=20261216j" />
     <link rel="stylesheet" href="css/tokens.css?v=20261216j" />
     <link rel="stylesheet" href="css/v2/tokens.css?v=20261216j" />
     <link rel="stylesheet" href="css/product.css?v=20261216j" />
-    <script>
-      // Theme before first paint: ?theme=, then a saved choice, then the system.
-      try {
-        var forced = new URLSearchParams(location.search).get('theme');
-        var saved = localStorage.getItem('sapphire-product-theme');
-        var theme = forced === 'light' || forced === 'dark' ? forced : saved;
-        if (theme !== 'light' && theme !== 'dark') {
-          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.dataset.theme = theme;
-      } catch (error) {}
-    </script>
+    <script src="js/product-theme.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -792,27 +782,5 @@
 }
     </script>
     <script src="js/product.js?v=20261216j" defer></script>
-
-    <script>
-      (function () {
-        var root = document.documentElement;
-        var toggle = document.getElementById('theme-toggle');
-        if (!toggle) return;
-        function label() {
-          var dark = root.dataset.theme === 'dark';
-          toggle.setAttribute('aria-label', dark ? 'Switch to the light theme' : 'Switch to the dark theme');
-          toggle.setAttribute('aria-pressed', String(dark));
-        }
-        toggle.addEventListener('click', function () {
-          var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-          root.dataset.theme = next;
-          try {
-            localStorage.setItem('sapphire-product-theme', next);
-          } catch (error) {}
-          label();
-        });
-        label();
-      })();
-    </script>
   </body>
 </html>

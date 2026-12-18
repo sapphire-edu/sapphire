@@ -124,6 +124,30 @@ impl TestApp {
 }
 
 #[tokio::test]
+async fn every_response_carries_the_security_headers() {
+    let app = TestApp::new();
+    let response = app.send(Request::get("/me"), "", Value::Null).await;
+    let headers = response.headers();
+    assert_eq!(
+        headers[HeaderName::from_static("x-content-type-options")],
+        "nosniff"
+    );
+    assert_eq!(
+        headers[HeaderName::from_static("referrer-policy")],
+        "no-referrer"
+    );
+    assert_eq!(
+        headers[HeaderName::from_static("strict-transport-security")],
+        "max-age=31536000"
+    );
+    assert_eq!(
+        headers[HeaderName::from_static("content-security-policy")],
+        "default-src 'none'; frame-ancestors 'none'"
+    );
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-store");
+}
+
+#[tokio::test]
 async fn session_and_friend_checks_cover_all_collections_and_events() {
     let app = TestApp::new();
     assert_eq!(

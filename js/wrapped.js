@@ -388,7 +388,7 @@ function wrappedFigure(value, label, options = {}) {
 }
 
 function wrappedSubjectMark(subject, className = '') {
-  return `<span class="w-mark${className ? ` ${className}` : ''}" style="--subject-color:${subject.color}" aria-hidden="true">${iconHtml(subject.icon, '')}</span>`;
+  return `<span class="w-mark${className ? ` ${className}` : ''}" style="--subject-color:${safeColor(subject.color)}" aria-hidden="true">${iconHtml(subject.icon, '')}</span>`;
 }
 
 function wrappedMonthsChart(stats) {
@@ -438,14 +438,14 @@ function wrappedScatter(stats) {
     .map((assessment, index) => {
       const cx = xFor(assessment.when).toFixed(1);
       const cy = yFor(assessment.pct).toFixed(1);
-      return `<circle class="w-dot" style="--i:${index}" cx="${cx}" cy="${cy}" r="7.5" fill="${assessment.subjectColor}" />`;
+      return `<circle class="w-dot" style="--i:${index}" cx="${cx}" cy="${cy}" r="7.5" fill="${safeColor(assessment.subjectColor)}" />`;
     })
     .join('');
   const averageY = yFor(stats.overall).toFixed(1);
   const legend = stats.subjectRows
     .map(
       (subject) => `
-      <li><span class="w-key-swatch" style="--subject-color:${subject.color}"></span>${escapeHtml(subject.name)}</li>`
+      <li><span class="w-key-swatch" style="--subject-color:${safeColor(subject.color)}"></span>${escapeHtml(subject.name)}</li>`
     )
     .join('');
   return `
@@ -724,7 +724,7 @@ function buildWrappedSlides(stats) {
                       (item) => `
                     <li class="w-best-item">
                       <span class="w-best-name"><span class="w-card-mark" style="--subject-color:${
-                        item.subjectColor || 'var(--w-accent)'
+                        safeColor(item.subjectColor)
                       }"></span>${escapeHtml(item.name)}</span>
                       <span class="w-best-meta">${escapeHtml(item.subjectName)}, ${wrappedLongDate(item.date)}</span>
                     </li>`
@@ -769,12 +769,12 @@ function buildWrappedSlides(stats) {
                   (subject, index) => `
                 <div class="w-h2h-row${index === 0 ? ' is-leader' : ''}" style="--i:${index}">
                   <span class="w-h2h-name"><span class="w-card-mark" style="--subject-color:${
-                    subject.color
+                    safeColor(subject.color)
                   }"></span>${escapeHtml(subject.name)}</span>
                   <span class="w-h2h-value">${wrappedNumber(subject.average)}%${
                     index === 0 ? `<span class="w-h2h-gap">+${wrappedNumber(gap)}</span>` : ''
                   }</span>
-                  <span class="w-h2h-bar" style="--subject-color:${subject.color};--v:${clamp(
+                  <span class="w-h2h-bar" style="--subject-color:${safeColor(subject.color)};--v:${clamp(
                     subject.average,
                     0,
                     100
@@ -906,7 +906,7 @@ function buildWrappedSlides(stats) {
           ${wrappedRise(wrappedHead('Where the hours go.'), 0)}
           ${wrappedRise(
             `<p class="w-line">${stats.lessonsPerWeek} lessons a week${
-              stats.busiestDay.name ? `, heaviest on ${stats.busiestDay.name}` : ''
+              stats.busiestDay.name ? `, heaviest on ${escapeHtml(stats.busiestDay.name)}` : ''
             }. At 10 weeks a term and four terms, that is ${wrappedNumber(
               stats.totalYearHours,
               0
@@ -930,10 +930,10 @@ function buildWrappedSlides(stats) {
                   <tr>
                     <th scope="row">
                       <span class="w-hours-name"><span class="w-card-mark" style="--subject-color:${
-                        subject.color || 'var(--w-accent)'
+                        safeColor(subject.color)
                       }"></span>${escapeHtml(subject.name)}</span>
                       <span class="w-hours-bar" style="--subject-color:${
-                        subject.color || 'var(--w-accent)'
+                        safeColor(subject.color)
                       };--w:${((subject.year / maxYear) * 100).toFixed(1)}%"><i></i></span>
                     </th>
                     <td class="w-right">${wrappedNumber(subject.term, 0)} h</td>
@@ -1010,7 +1010,7 @@ function buildWrappedSlides(stats) {
                   .map(
                     (subject) => `
                   <tr>
-                    <th scope="row"><span class="w-card-mark" style="--subject-color:${subject.color}" aria-hidden="true"></span>${escapeHtml(
+                    <th scope="row"><span class="w-card-mark" style="--subject-color:${safeColor(subject.color)}" aria-hidden="true"></span>${escapeHtml(
                       subject.name
                     )}</th>
                     <td class="w-right">${subject.count}</td>

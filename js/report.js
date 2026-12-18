@@ -392,7 +392,7 @@ function reportSpreadHtml(subject, marks) {
   const f = (value) => value.toFixed(1);
   const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   return `
-    <div class="report-spread" style="--subject-color:${subject.color}">
+    <div class="report-spread" style="--subject-color:${safeColor(subject.color)}">
       <div class="report-spread-plot" aria-hidden="true">
         ${spreadGridHtml(scale)}
         <span class="an-spread-whisker" style="${scale.span(spread.low, spread.high)}"></span>
@@ -481,12 +481,12 @@ function reportTrendHtml(row, activeTerms, year, visible) {
   return `
     <section class="report-section">
       <h4 class="report-section-title">${visible === TERM_PERIODS.length ? `Marks through ${year}` : `Marks up to ${escapeHtml(TERM_PERIODS[visible - 1].label)}`} <span class="report-section-note">Each task in order, with your running average</span></h4>
-      <div class="report-trend" style="--subject-color:${subject.color};--report-bands:${visible}" aria-label="${escapeHtml(`${subject.name} marks through ${year}: ${points.map((point) => `${reportTaskName(point.mark.assessment.name)} ${reportPercent(reportMarkPercent(point.mark.assessment))}`).join(', ')}`)}">
+      <div class="report-trend" style="--subject-color:${safeColor(subject.color)};--report-bands:${visible}" aria-label="${escapeHtml(`${subject.name} marks through ${year}: ${points.map((point) => `${reportTaskName(point.mark.assessment.name)} ${reportPercent(reportMarkPercent(point.mark.assessment))}`).join(', ')}`)}">
         <div class="report-trend-axis" aria-hidden="true">${ticks.map((value) => `<span style="bottom:${y(value)}%">${value}</span>`).join('')}</div>
         <div class="report-trend-plot" aria-hidden="true">
           <div class="report-trend-bands">${terms.map((_, term) => `<span class="${activeTerms.includes(term) ? 'is-active' : ''}"></span>`).join('')}</div>
           ${ticks.map((value) => `<span class="report-trend-grid" style="bottom:${y(value)}%"></span>`).join('')}
-          <svg class="report-trend-line" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><path d="${line}" fill="none" stroke="${subject.color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0.6"></path></svg>
+          <svg class="report-trend-line" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><path d="${line}" fill="none" stroke="${safeColor(subject.color)}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0.6"></path></svg>
           ${dots}
         </div>
         <div class="report-trend-terms" aria-hidden="true">${terms.map((period, term) => `<span class="${activeTerms.includes(term) ? 'is-active' : ''}">${period.label}</span>`).join('')}</div>
@@ -672,7 +672,7 @@ function reportSubjectPageHtml(data, index, row, relative, rank, rankedCount, pa
   const termStrip = reportTermStripHtml(row.terms, activeTerms);
 
   return `
-    <article class="report-page report-page--subject" style="--subject-color:${subject.color}" aria-label="${escapeHtml(`${subject.name}, ${reportPeriodName(data, index)}`)}">
+    <article class="report-page report-page--subject" style="--subject-color:${safeColor(subject.color)}" aria-label="${escapeHtml(`${subject.name}, ${reportPeriodName(data, index)}`)}">
       ${reportMastheadHtml(data, index)}
       <div class="report-subject-head">
         <div class="report-subject-title">

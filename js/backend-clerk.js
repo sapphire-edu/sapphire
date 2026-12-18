@@ -1,4 +1,4 @@
-// The same user/document interface as the Appwrite adapter, using Clerk session tokens.
+// The cloud backend: Clerk session tokens over the Rust API, behind a document-shaped interface.
 function createClerkBackend(apiBase) {
   const api = apiBase === '/api' ? apiBase : new URL(apiBase).origin;
   const pageSize = 100;
