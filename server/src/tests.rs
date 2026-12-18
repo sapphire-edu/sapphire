@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::*;
-use crate::limit::{Class, MAX_TRACKED};
+use crate::limit::{AUTHENTICATED_PER_MINUTE, Class, MAX_TRACKED, UNAUTHENTICATED_PER_MINUTE};
 
 const ORIGIN: &str = "https://sapphire.example";
 const ISSUER: &str = "https://clerk.example";
@@ -87,7 +87,7 @@ impl TestApp {
             db: db.clone(),
             clerk: Arc::new(clerk),
             changes: broadcast::channel(8).0,
-            limiter: Limiter::new(60.0, 1200.0),
+            limiter: Limiter::new(UNAUTHENTICATED_PER_MINUTE, AUTHENTICATED_PER_MINUTE),
         };
         Self {
             router: router(app, ORIGIN.parse().unwrap()),
@@ -409,7 +409,7 @@ fn from(ip: &'static str) -> Builder {
 
 #[tokio::test]
 async fn rate_buckets_refill_by_time_and_stay_bounded() {
-    let limiter = Limiter::new(60.0, 1200.0);
+    let limiter = Limiter::new(UNAUTHENTICATED_PER_MINUTE, AUTHENTICATED_PER_MINUTE);
     let ip = "203.0.113.7".parse().unwrap();
     let start = std::time::Instant::now();
     for _ in 0..30 {
@@ -436,6 +436,9 @@ async fn rate_buckets_refill_by_time_and_stay_bounded() {
         None
     );
     assert_eq!(limiter.check(ip, Class::Authenticated, later), None);
+    // A rate low enough to leave a bucket under one token still admits a request.
+    let slow = Limiter::new(2.0, 2.0);
+    assert_eq!(slow.check(ip, Class::Unauthenticated, start), None);
     // An address flood is capped instead of growing the map without limit.
     for index in 0..(MAX_TRACKED as u32 + 500) {
         let ip = std::net::Ipv4Addr::from(index | 0x0a00_0000).into();
@@ -493,6 +496,48 @@ async fn unauthenticated_flood_is_throttled_but_students_and_preflights_are_not(
         app.send(preflight, "", Value::Null).await.status(),
         StatusCode::OK
     );
+}
+
+#[tokio::test]
+async fn a_classroom_of_thirty_stays_inside_the_authenticated_policy() {
+    // js/presence.js: every client sends a heartbeat every 25 s, each heartbeat is broadcast, and
+    // every subscribed client refetches the whole presence list. Thirty students on one school
+    // address are 30 heartbeats plus 900 refetches per 25 s, about 37 requests a second.
+    let limiter = Limiter::new(UNAUTHENTICATED_PER_MINUTE, AUTHENTICATED_PER_MINUTE);
+    let address = "203.0.113.10".parse().unwrap();
+    let students: Vec<String> = (0..30).map(|index| format!("student-{index}")).collect();
+    let window = Duration::from_secs(25);
+    let events = 30 * 31;
+    let step = window.as_secs_f64() / events as f64;
+    let start = std::time::Instant::now();
+    let mut limited = 0;
+    for round in 0..6 {
+        for index in 0..events {
+            let now = start + Duration::from_secs_f64(round as f64 * 25.0 + index as f64 * step);
+            let student = &students[index % students.len()];
+            limited += limiter.check(address, Class::Authenticated, now).is_some() as usize;
+            limited += limiter.check_user(student, now).is_some() as usize;
+        }
+    }
+    assert_eq!(limited, 0);
+}
+
+#[tokio::test]
+async fn one_account_cannot_spend_a_classrooms_allowance() {
+    let limiter = Limiter::new(UNAUTHENTICATED_PER_MINUTE, AUTHENTICATED_PER_MINUTE);
+    let address = "203.0.113.11".parse().unwrap();
+    let now = std::time::Instant::now();
+    let mut served = 0;
+    for second in 0..120 {
+        let at = now + Duration::from_secs(second);
+        for _ in 0..60 {
+            // The address ceiling is generous; the account bucket is what bites.
+            assert_eq!(limiter.check(address, Class::Authenticated, at), None);
+            served += limiter.check_user("one-account", at).is_none() as usize;
+        }
+    }
+    // 600 per minute plus the 30-second burst: two minutes buy about 1,500 requests, not 7,200.
+    assert!((1_400..=1_550).contains(&served), "{served}");
 }
 
 impl Drop for TestApp {

@@ -1,24 +1,30 @@
-// Coarse per-IP token buckets for the whole API. They live in this process: no extra service,
-// no new dependency, and a rejected request costs one map lookup.
+// Coarse token buckets for the whole API. They live in this process: no extra service, no new
+// dependency, and a rejected request costs one map lookup.
 //
-// Requests carrying a bearer token share the generous bucket, because a shared school or carrier
-// NAT puts a whole classroom behind one address and a lesson must never be cut off. Requests with
-// no credentials have no legitimate high-volume use, so they get the small bucket.
+// Two tiers, because a school or carrier NAT puts a whole classroom behind one address:
+//
+// - Signed-in traffic is limited per account (small bucket) and per client address (large
+//   ceiling). The ceiling has to cover the presence fanout in js/presence.js: every client sends a
+//   heartbeat every 25 s, each heartbeat is broadcast, and every subscribed client refetches the
+//   whole presence list after a 200 ms debounce. A room of N students therefore settles at about
+//   N^2/25 requests per second from one address, which is ~37/s for 30 students.
+// - Requests with no credentials have no legitimate high-volume use, so they get a small bucket.
 //
 // Buckets refill continuously rather than resetting on a window boundary, so a client that is
 // throttled recovers as soon as it slows down, and bursts spread across a minute are not merged.
 
 use std::{
     collections::HashMap,
+    hash::Hash,
     io,
     net::{IpAddr, Ipv4Addr},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
 use axum::{
     extract::{Request, State},
-    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
+    http::{HeaderMap, Method, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -29,14 +35,17 @@ use crate::App;
 /// reach this service. A request without it is local (the deploy readiness check, for instance).
 const CLIENT_IP_HEADER: &str = "cf-connecting-ip";
 
-/// Enough for a burst and any idle client; past this, full buckets are dropped instead.
+/// Enough for a burst and any idle client; past this, refilled buckets are dropped instead.
 pub(crate) const MAX_TRACKED: usize = 4096;
 
-/// Burst is this many seconds of the class's rate.
+/// Burst is this many seconds of the bucket's rate.
 const BURST_SECONDS: f64 = 30.0;
 
-const UNAUTHENTICATED_PER_MINUTE: f64 = 60.0;
-const AUTHENTICATED_PER_MINUTE: f64 = 1200.0;
+pub(crate) const UNAUTHENTICATED_PER_MINUTE: f64 = 60.0;
+/// Ceiling for all signed-in traffic from one address, sized for ~40 students mid-lesson.
+pub(crate) const AUTHENTICATED_PER_MINUTE: f64 = 6000.0;
+/// One account, so a single client cannot spend the address ceiling on its own.
+pub(crate) const USER_PER_MINUTE: f64 = 600.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Class {
@@ -46,22 +55,78 @@ pub(crate) enum Class {
 
 struct Bucket {
     tokens: f64,
+    capacity: f64,
+    per_second: f64,
     updated: Instant,
+}
+
+impl Bucket {
+    fn new(per_minute: f64, now: Instant) -> Self {
+        // A bucket must always be able to hold one request, whatever the configured rate is.
+        let capacity = (per_minute / 60.0 * BURST_SECONDS).max(1.0);
+        Self {
+            tokens: capacity,
+            capacity,
+            per_second: per_minute / 60.0,
+            updated: now,
+        }
+    }
+
+    fn take(&mut self, now: Instant) -> Option<Duration> {
+        let elapsed = now.saturating_duration_since(self.updated).as_secs_f64();
+        self.tokens = (self.tokens + elapsed * self.per_second).min(self.capacity);
+        self.updated = now;
+        if self.tokens < 1.0 {
+            return Some(Duration::from_secs_f64(
+                (1.0 - self.tokens) / self.per_second,
+            ));
+        }
+        self.tokens -= 1.0;
+        None
+    }
+
+    /// A bucket that has refilled to capacity is indistinguishable from an absent one.
+    fn refilled(&self, now: Instant) -> bool {
+        self.tokens + now.saturating_duration_since(self.updated).as_secs_f64() * self.per_second
+            >= self.capacity
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn evict<K: Eq + Hash>(buckets: &mut HashMap<K, Bucket>, now: Instant) {
+    if buckets.len() < MAX_TRACKED {
+        return;
+    }
+    buckets.retain(|_, bucket| !bucket.refilled(now));
+    if buckets.len() >= MAX_TRACKED {
+        // An address flood still filling buckets: bounded memory is worth a coarse reset, and
+        // every client keeps its own burst either way.
+        buckets.clear();
+    }
 }
 
 #[derive(Clone)]
 pub(crate) struct Limiter {
-    unauthenticated_per_second: f64,
-    authenticated_per_second: f64,
-    buckets: Arc<Mutex<HashMap<(IpAddr, Class), Bucket>>>,
+    unauthenticated_per_minute: f64,
+    authenticated_per_minute: f64,
+    user_per_minute: f64,
+    addresses: Arc<Mutex<HashMap<(IpAddr, Class), Bucket>>>,
+    users: Arc<Mutex<HashMap<String, Bucket>>>,
 }
 
 impl Limiter {
     pub(crate) fn new(unauthenticated_per_minute: f64, authenticated_per_minute: f64) -> Self {
         Self {
-            unauthenticated_per_second: unauthenticated_per_minute / 60.0,
-            authenticated_per_second: authenticated_per_minute / 60.0,
-            buckets: Arc::new(Mutex::new(HashMap::new())),
+            unauthenticated_per_minute,
+            authenticated_per_minute,
+            user_per_minute: USER_PER_MINUTE,
+            addresses: Arc::new(Mutex::new(HashMap::new())),
+            users: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -69,9 +134,10 @@ impl Limiter {
     pub(crate) fn from_env() -> io::Result<Self> {
         let rate = |name: &str, default: f64| match std::env::var(name) {
             Ok(value) => match value.trim().parse::<f64>() {
-                Ok(per_minute) if per_minute > 0.0 && per_minute.is_finite() => Ok(per_minute),
+                // Below 2 per minute a bucket could not hold a single request.
+                Ok(per_minute) if per_minute >= 2.0 && per_minute.is_finite() => Ok(per_minute),
                 _ => Err(io::Error::other(format!(
-                    "{name} must be a positive number of requests per minute"
+                    "{name} must be at least 2 requests per minute"
                 ))),
             },
             Err(_) => Ok(default),
@@ -90,44 +156,39 @@ impl Limiter {
 
     fn rate(&self, class: Class) -> f64 {
         match class {
-            Class::Unauthenticated => self.unauthenticated_per_second,
-            Class::Authenticated => self.authenticated_per_second,
+            Class::Unauthenticated => self.unauthenticated_per_minute,
+            Class::Authenticated => self.authenticated_per_minute,
         }
     }
 
-    /// `None` lets the request through; otherwise this is how long until it would be served.
+    /// The address ceiling. `None` lets the request through; otherwise this is how long until it
+    /// would be served.
     pub(crate) fn check(&self, ip: IpAddr, class: Class, now: Instant) -> Option<Duration> {
-        let rate = self.rate(class);
-        let capacity = rate * BURST_SECONDS;
-        let mut buckets = self
-            .buckets
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if buckets.len() >= MAX_TRACKED {
-            // A bucket refilled to capacity is identical to an absent one, so dropping it is free.
-            buckets.retain(|&(_, class), bucket| {
-                let rate = self.rate(class);
-                bucket.tokens + now.saturating_duration_since(bucket.updated).as_secs_f64() * rate
-                    < rate * BURST_SECONDS
-            });
-            if buckets.len() >= MAX_TRACKED {
-                // An address flood still filling buckets: bounded memory is worth a coarse reset,
-                // and every client keeps its own burst either way.
-                buckets.clear();
-            }
+        let per_minute = self.rate(class);
+        let mut buckets = lock(&self.addresses);
+        evict(&mut buckets, now);
+        buckets
+            .entry((ip, class))
+            .or_insert_with(|| Bucket::new(per_minute, now))
+            .take(now)
+    }
+
+    /// The per-account bucket, counted only for a verified token.
+    pub(crate) fn check_user(&self, id: &str, now: Instant) -> Option<Duration> {
+        let mut buckets = lock(&self.users);
+        evict(&mut buckets, now);
+        if let Some(bucket) = buckets.get_mut(id) {
+            return bucket.take(now);
         }
-        let bucket = buckets.entry((ip, class)).or_insert(Bucket {
-            tokens: capacity,
-            updated: now,
-        });
-        let elapsed = now.saturating_duration_since(bucket.updated).as_secs_f64();
-        bucket.tokens = (bucket.tokens + elapsed * rate).min(capacity);
-        bucket.updated = now;
-        if bucket.tokens < 1.0 {
-            return Some(Duration::from_secs_f64((1.0 - bucket.tokens) / rate));
-        }
-        bucket.tokens -= 1.0;
-        None
+        let mut bucket = Bucket::new(self.user_per_minute, now);
+        let outcome = bucket.take(now);
+        buckets.insert(id.to_owned(), bucket);
+        outcome
+    }
+
+    #[cfg(test)]
+    pub(crate) fn tracked(&self) -> usize {
+        lock(&self.addresses).len()
     }
 }
 
@@ -141,30 +202,12 @@ pub(crate) async fn throttle(State(app): State<App>, request: Request, next: Nex
     } else {
         Class::Unauthenticated
     };
-    let Some(retry) = app
+    match app
         .limiter
         .check(client_ip(request.headers()), class, Instant::now())
-    else {
-        return next.run(request).await;
-    };
-    let seconds = retry.as_secs_f64().ceil().max(1.0) as u64;
-    let mut response = (StatusCode::TOO_MANY_REQUESTS, "Too many requests").into_response();
-    let headers = response.headers_mut();
-    headers.insert(header::RETRY_AFTER, HeaderValue::from(seconds));
-    headers.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    );
-    response
-}
-
-#[cfg(test)]
-impl Limiter {
-    pub(crate) fn tracked(&self) -> usize {
-        self.buckets
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .len()
+    {
+        None => next.run(request).await,
+        Some(retry) => crate::Error::limited(retry).into_response(),
     }
 }
 
