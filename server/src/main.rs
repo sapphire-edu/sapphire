@@ -16,7 +16,14 @@ use axum::{
 };
 use futures_util::stream;
 use tokio::{sync::broadcast, time::Instant};
-use tower_http::{cors::CorsLayer, set_header::SetResponseHeaderLayer};
+use tower_http::{
+    compression::{
+        CompressionLayer, CompressionLevel,
+        predicate::{NotForContentType, Predicate, SizeAbove},
+    },
+    cors::CorsLayer,
+    set_header::SetResponseHeaderLayer,
+};
 
 use auth::{Clerk, Friend};
 use db::Database;
@@ -112,6 +119,13 @@ fn router(app: App, origin: HeaderValue) -> Router {
             header::CACHE_CONTROL,
             HeaderValue::from_static("private, no-store"),
         ))
+        .layer(
+            // Gradebooks are large JSON and compress ~10x; small bodies and the SSE stream
+            // are left alone so keep-alive events are never buffered.
+            CompressionLayer::new()
+                .quality(CompressionLevel::Fastest)
+                .compress_when(SizeAbove::new(1024).and(NotForContentType::SSE)),
+        )
         .layer(cors)
         .with_state(app)
 }
