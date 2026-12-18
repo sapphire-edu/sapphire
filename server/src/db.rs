@@ -133,7 +133,7 @@ impl Database {
             .clone()
             .acquire_owned()
             .await
-            .map_err(|_| Error(StatusCode::INTERNAL_SERVER_ERROR))?;
+            .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             let mut conn = pool.take()?;
@@ -142,7 +142,7 @@ impl Database {
             result
         })
         .await
-        .map_err(|_| Error(StatusCode::INTERNAL_SERVER_ERROR))?
+        .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?
     }
 }
 
@@ -151,7 +151,7 @@ impl Pool {
         let mut idle = self
             .idle
             .lock()
-            .map_err(|_| Error(StatusCode::INTERNAL_SERVER_ERROR))?;
+            .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
         if let Some(conn) = idle.pop() {
             return Ok(conn);
         }
@@ -159,7 +159,7 @@ impl Pool {
         let path = self
             .path
             .as_deref()
-            .ok_or(Error(StatusCode::INTERNAL_SERVER_ERROR))?;
+            .ok_or(Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         configure(&conn)?;
         Ok(conn)
