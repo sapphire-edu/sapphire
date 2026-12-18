@@ -3,7 +3,7 @@ use axum::{
     http::{StatusCode, header, request::Parts},
 };
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::{App, Error, Result};
@@ -86,37 +86,73 @@ impl FromRequestParts<App> for User {
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self> {
         let claims = app.clerk.verify(parts)?;
-        app.db.run(move |db| {
-            let id = &claims.sapphire_id;
-            let sub = &claims.sub;
-            // Link only the external_id asserted by Clerk; never attach data based on a
-            // browser-supplied ID or email. An unknown migrated ID must not seed an empty copy.
-            let tx = db.transaction()?;
-            if id == sub {
-                // A sign-in before the Clerk import must not fork an existing user's gradebook.
-                tx.execute("INSERT INTO users (id,clerk_id,email,name,email_verified,enabled,created_at)
-                    SELECT ?1,?1,?2,?3,?4,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')
-                    WHERE NOT EXISTS (SELECT 1 FROM users WHERE email=?2 COLLATE NOCASE AND id<>?1)
-                    ON CONFLICT DO NOTHING",
-                    params![id, claims.email, claims.name.as_deref().unwrap_or(""), claims.email_verified])?;
-            } else {
-                tx.execute("UPDATE users SET clerk_id=?1 WHERE id=?2 AND enabled=1 AND clerk_id IS NULL
-                    AND NOT EXISTS (SELECT 1 FROM users WHERE clerk_id=?1)", params![sub, id])?;
-            }
-            let name: String = tx.query_row(
-                "SELECT name FROM users WHERE id=?1 AND clerk_id=?2 AND enabled=1", params![id, sub],
-                |r| r.get(0),
-            ).optional()?.ok_or(Error(StatusCode::FORBIDDEN))?;
-            tx.commit()?;
-            Ok(User {
-                id: claims.sapphire_id,
-                name: claims.name.unwrap_or(name),
-                email: claims.email,
-                is_friend: claims.friend == Some(true),
-                expires: claims.exp,
+        app.db
+            .run(move |db| {
+                let id = &claims.sapphire_id;
+                let sub = &claims.sub;
+                // Every request through a pooled connection is a read unless the account still
+                // needs linking; a write transaction here would serialise the whole API.
+                let linked = db
+                    .prepare_cached(
+                        "SELECT name FROM users WHERE id=?1 AND clerk_id=?2 AND enabled=1",
+                    )?
+                    .query_row(params![id, sub], |r| r.get::<_, String>(0))
+                    .optional()?;
+                let name = match linked {
+                    Some(name) => name,
+                    None => link(db, &claims)?,
+                };
+                Ok(User {
+                    id: claims.sapphire_id,
+                    name: claims.name.unwrap_or(name),
+                    email: claims.email,
+                    is_friend: claims.friend == Some(true),
+                    expires: claims.exp,
+                })
             })
-        }).await
+            .await
     }
+}
+
+// Link only the external_id asserted by Clerk; never attach data based on a
+// browser-supplied ID or email. An unknown migrated ID must not seed an empty copy.
+fn link(db: &mut Connection, claims: &Claims) -> Result<String> {
+    let id = &claims.sapphire_id;
+    let sub = &claims.sub;
+    // IMMEDIATE takes the write lock up front, so the busy timeout applies instead of a
+    // deferred read-to-write upgrade failing immediately under concurrent sign-ins.
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if id == sub {
+        // A sign-in before the Clerk import must not fork an existing user's gradebook.
+        tx.execute(
+            "INSERT INTO users (id,clerk_id,email,name,email_verified,enabled,created_at)
+            SELECT ?1,?1,?2,?3,?4,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE NOT EXISTS (SELECT 1 FROM users WHERE email=?2 COLLATE NOCASE AND id<>?1)
+            ON CONFLICT DO NOTHING",
+            params![
+                id,
+                claims.email,
+                claims.name.as_deref().unwrap_or(""),
+                claims.email_verified
+            ],
+        )?;
+    } else {
+        tx.execute(
+            "UPDATE users SET clerk_id=?1 WHERE id=?2 AND enabled=1 AND clerk_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM users WHERE clerk_id=?1)",
+            params![sub, id],
+        )?;
+    }
+    let name: String = tx
+        .query_row(
+            "SELECT name FROM users WHERE id=?1 AND clerk_id=?2 AND enabled=1",
+            params![id, sub],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or(Error(StatusCode::FORBIDDEN))?;
+    tx.commit()?;
+    Ok(name)
 }
 
 pub(crate) struct Friend(pub(crate) User);
