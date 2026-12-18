@@ -60,8 +60,10 @@ pub(crate) const UNAUTHENTICATED_PER_MINUTE: f64 = 60.0;
 pub(crate) const AUTHENTICATED_PER_MINUTE: f64 = 12000.0;
 /// One account, so a single client cannot spend the address ceiling on its own. A client refetches
 /// `rows x pages / 25` times a second: a single page (at most 99 rows) is at most 3.96/s and cannot
-/// bind, and paging starts to bind at ~125 rows. Also `SAPPHIRE_USER_PER_MINUTE`. Nothing in this
-/// crate prunes presence rows, so `rows` only grows.
+/// bind, and paging starts to bind at ~125 rows. Also `SAPPHIRE_USER_PER_MINUTE`. `rows` is capped
+/// by `api::PRESENCE_TTL_SECONDS`: presence rows are swept once they are five minutes old, so the
+/// list counts accounts seen in the last few minutes rather than every account that ever
+/// opened the app.
 pub(crate) const USER_PER_MINUTE: f64 = 600.0;
 
 pub(crate) const UNVERIFIED_PER_MINUTE: f64 = 600.0;
