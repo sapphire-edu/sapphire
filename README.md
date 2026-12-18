@@ -56,5 +56,10 @@ On a phone:
 
 - Bug reports and improvements welcome. Open a PR with focused changes.
 
+**Tests**
+
+- `bash server/test.sh` (the project's `test` command) runs the API's Rust tests, then a headless-browser regression test that imports a forged share string and fails if its payload reaches the page.
+- The browser test uses Chromium or Chrome; set `CHROME=/path/to/browser` if it is not in a usual place.
+
 **License**
 See the `LICENSE` file in this repository.
