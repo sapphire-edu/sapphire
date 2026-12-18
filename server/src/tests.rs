@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::*;
+use crate::api::PRESENCE_TTL_SECONDS;
 use crate::limit::{
     AUTHENTICATED_PER_MINUTE, Class, MAX_TRACKED, UNAUTHENTICATED_PER_MINUTE, USER_PER_MINUTE,
 };
@@ -128,6 +129,36 @@ impl TestApp {
             "private, no-store"
         );
         serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap()).unwrap()
+    }
+
+    /// Moves every presence row `seconds` into the past, as if its heartbeats had stopped.
+    async fn age_presence(&self, seconds: i64) {
+        let stale = format!("-{seconds} seconds");
+        self.db
+            .run(move |db| {
+                db.execute(
+                    "UPDATE presence SET last_seen=strftime('%Y-%m-%dT%H:%M:%fZ','now',?1)",
+                    [stale],
+                )?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+    }
+
+    /// How old one presence row is, in milliseconds, by SQLite's clock.
+    async fn presence_age_ms(&self, user_id: &str) -> f64 {
+        let user_id = user_id.to_owned();
+        self.db
+            .run(move |db| {
+                Ok(db.query_row(
+                    "SELECT (julianday('now')-julianday(last_seen))*86400000.0 FROM presence WHERE user_id=?1",
+                    [user_id],
+                    |r| r.get(0),
+                )?)
+            })
+            .await
+            .unwrap()
     }
 }
 
@@ -385,6 +416,84 @@ async fn leaderboard_and_presence_notify_streams() {
     let list = app.get("/presence", &member).await;
     assert_eq!(list[0]["userId"], "other-friend");
     assert!(list[0]["lastSeen"].as_str().unwrap().ends_with('Z'));
+}
+
+#[tokio::test]
+async fn a_reconnecting_client_keeps_the_fresh_row_it_just_wrote() {
+    let app = TestApp::new();
+    let student = token(&claims("reconnect", true));
+    app.send(Request::put("/presence"), &student, Value::Null)
+        .await;
+    // The tab sleeps past the window, then beats again on waking: the upsert rewrites last_seen,
+    // so the sweep leaves the row it just refreshed alone.
+    app.age_presence(PRESENCE_TTL_SECONDS * 2).await;
+    assert_eq!(
+        app.send(Request::put("/presence"), &student, Value::Null)
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(api::prune_presence(&app.db).await.unwrap(), 0);
+    let list = app.get("/presence", &student).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert!(
+        app.presence_age_ms("reconnect").await < 5_000.0,
+        "a reconnect must leave a heartbeat-fresh row"
+    );
+}
+
+#[tokio::test]
+async fn a_row_past_the_window_is_removed_and_a_fresh_one_stays() {
+    let app = TestApp::pooled(1);
+    let stale = token(&claims("stale", true));
+    let fresh = token(&claims("fresh", true));
+    for user in [&stale, &fresh] {
+        app.send(Request::put("/presence"), user, Value::Null).await;
+    }
+    // Both rows were written together; only "fresh" beats again, so only "stale" expires.
+    app.age_presence(PRESENCE_TTL_SECONDS + 1).await;
+    app.send(Request::put("/presence"), &fresh, Value::Null)
+        .await;
+    assert_eq!(api::prune_presence(&app.db).await.unwrap(), 1);
+    let list = app.get("/presence", &fresh).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["userId"], "fresh");
+    // The sweep's cutoff is compared against the indexed column, so its cost stays flat.
+    let indexed: i64 = app
+        .db
+        .run(|db| {
+            Ok(db.query_row(
+                "SELECT count(*) FROM pragma_index_list('presence') WHERE name='presence_last_seen'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(indexed, 1);
+}
+
+#[tokio::test]
+async fn the_clients_60s_offline_threshold_still_holds() {
+    // js/presence.js reads a row as offline at PRESENCE_ONLINE_MS = 60 s, off a 25 s heartbeat.
+    // A row the app calls offline must still be served, and the window must sit well past it.
+    const CLIENT_OFFLINE_MS: f64 = 60_000.0;
+    assert!(
+        (PRESENCE_TTL_SECONDS as f64) * 1000.0 > CLIENT_OFFLINE_MS * 4.0,
+        "the sweep window must leave the offline threshold far behind"
+    );
+    let app = TestApp::new();
+    let student = token(&claims("lapsed", true));
+    app.send(Request::put("/presence"), &student, Value::Null)
+        .await;
+    app.age_presence(61).await;
+    let list = app.get("/presence", &student).await;
+    assert_eq!(list[0]["userId"], "lapsed");
+    let age = app.presence_age_ms("lapsed").await;
+    assert!(age >= CLIENT_OFFLINE_MS, "the row must read offline: {age}");
+    // Offline in the UI, and still there: the leaderboard keeps saying when they were last seen
+    // until the row is old enough to prune.
+    assert_eq!(api::prune_presence(&app.db).await.unwrap(), 0);
 }
 
 #[tokio::test]

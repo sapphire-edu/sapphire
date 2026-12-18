@@ -12,6 +12,7 @@ use serde::{
 use crate::{
     App, Error, Result,
     auth::{Friend, User},
+    db::Database,
 };
 
 pub(crate) async fn me(user: User) -> Json<User> {
@@ -281,6 +282,31 @@ pub(crate) async fn heartbeat(State(app): State<App>, Friend(user): Friend) -> R
     }).await?;
     let _ = app.changes.send("presence");
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// How long a presence row outlives its last heartbeat. Nothing used to delete these rows, so a
+/// closed tab, a dropped tunnel or a shut lid left one behind forever. Five times the 60 s offline
+/// threshold in js/presence.js and twelve heartbeat intervals: long enough that a client which
+/// loses the network and beats again keeps its row, short enough that the table holds only
+/// accounts seen within the last few minutes — the row count behind the throttle's address
+/// ceiling (src/limit.rs).
+pub(crate) const PRESENCE_TTL_SECONDS: i64 = 300;
+
+/// How often the sweep runs. `main` starts it ticking when the service boots.
+pub(crate) const PRESENCE_SWEEP_SECONDS: u64 = 60;
+
+/// Compares the stored timestamp text, so the sweep reads `presence_last_seen` instead of the
+/// table, and takes its cutoff from SQLite's clock — the one the heartbeat stamps.
+const PRUNE_PRESENCE: &str =
+    "DELETE FROM presence WHERE last_seen<strftime('%Y-%m-%dT%H:%M:%fZ','now',?1)";
+
+/// Deletes presence rows past the window and returns how many went. Silent by design: the app
+/// refetches on the next presence change anyway, and broadcasting a sweep would spend every open
+/// app a presence fetch to learn what it already shows.
+pub(crate) async fn prune_presence(db: &Database) -> Result<usize> {
+    let stale = format!("-{PRESENCE_TTL_SECONDS} seconds");
+    db.run_write(move |db| Ok(db.prepare_cached(PRUNE_PRESENCE)?.execute([stale])?))
+        .await
 }
 
 #[derive(Serialize)]
