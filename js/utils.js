@@ -99,9 +99,10 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-// Attribute values need quotes and backticks neutralised as well as tags.
+// Attribute values need quotes and backticks neutralised as well as tags, and zero is a value,
+// not an absence: scores and weights of 0 must survive into their inputs.
 function escapeAttr(value) {
-  return escapeHtml(value).replace(/`/g, '&#96;');
+  return escapeHtml(String(value ?? '')).replace(/`/g, '&#96;');
 }
 
 // Only a hex colour may reach a style attribute; anything else would be CSS injection.
