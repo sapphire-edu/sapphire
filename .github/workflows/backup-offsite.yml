@@ -1,0 +1,57 @@
+name: Off-site backup
+
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+    inputs:
+      fresh:
+        description: Take a new backup on the VPS before pulling the newest archive
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  offsite:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull and encrypt the newest backup
+        env:
+          DEPLOY_KEY: ${{ secrets.SAPPHIRE_DEPLOY_KEY }}
+          DEPLOY_TARGET: ${{ vars.SAPPHIRE_DEPLOY_TARGET }}
+          KNOWN_HOST: ${{ vars.SAPPHIRE_DEPLOY_KNOWN_HOST }}
+          SAPPHIRE_DEPLOY_TARGET: ${{ vars.SAPPHIRE_DEPLOY_TARGET }}
+          SAPPHIRE_BACKUP_PASSPHRASE: ${{ secrets.SAPPHIRE_BACKUP_PASSPHRASE }}
+          SAPPHIRE_BACKUP_FRESH: ${{ inputs.fresh && '1' || '0' }}
+        run: |
+          test -n "$DEPLOY_KEY" && test -n "$DEPLOY_TARGET" && test -n "$KNOWN_HOST"
+          test -n "$SAPPHIRE_BACKUP_PASSPHRASE" || {
+            echo 'The SAPPHIRE_BACKUP_PASSPHRASE environment secret is missing' >&2
+            exit 1
+          }
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          trap 'rm -f ~/.ssh/id_ed25519' EXIT
+          printf '%s\n' "$KNOWN_HOST" >> ~/.ssh/known_hosts
+          unset DEPLOY_KEY
+          bash server/offsite-backup.sh offsite
+      - name: Upload the encrypted archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sapphire-backup-${{ github.run_id }}
+          path: offsite/
+          retention-days: 90
+          if-no-files-found: error
