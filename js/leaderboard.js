@@ -689,6 +689,14 @@ function leaderboardAverage(docs) {
   return weightedAverage(docs.map((d) => ({ score: d.score, total: d.total, weight: d.weight ?? null }))) ?? 0;
 }
 
+// Entries carry the account's full name, so the board labels everyone by their first name:
+// classmates recognise each other by it, and a surname never shows up or gets clipped by
+// the name column on a narrow screen.
+function leaderboardFirstName(name) {
+  const first = String(name || '').trim().split(/\s+/)[0];
+  return first || 'Anonymous';
+}
+
 function renderLeaderboardView(docs) {
   if (!elements.leaderboardList) return;
   leaderboardDocs = docs;
@@ -777,7 +785,7 @@ function renderLeaderboardView(docs) {
 
   const isCurrentUser = (uid) => cloudState.user?.id === uid;
   const avatarInitials = (name) => {
-    const base = String(name || '').trim();
+    const base = leaderboardFirstName(name);
     return base ? escapeHtml(initials(base)) : '?';
   };
   const v2RankHtml = (rank) => rank <= 3
@@ -812,7 +820,7 @@ function renderLeaderboardView(docs) {
         !me ? 'Not on this board yet' : me.rank === 1 ? 'Top of the board' : `${gap.toFixed(1)}% behind #1`),
       cell('Top average',
         `${top.average.toFixed(1)}%`,
-        escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : top.userName || 'Anonymous')),
+        escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : leaderboardFirstName(top.userName))),
       cell('Sharing',
         `${users.length}<span class="lb-stat-of"> ${users.length === 1 ? 'person' : 'people'}</span>`,
         escapeHtml(filterLabel)),
@@ -855,7 +863,7 @@ function renderLeaderboardView(docs) {
           <div class="lb-rank">${rankIcon}${v2RankHtml(rank)}</div>
           <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(user.userName)}${presenceDotHtml(user.userId)}</span>
           <div class="lb-info">
-            <div class="lb-name">${presenceDotHtml(user.userId)}${escapeHtml(user.userName)}${isCurrentUser(user.userId) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
+            <div class="lb-name">${presenceDotHtml(user.userId)}${escapeHtml(leaderboardFirstName(user.userName))}${isCurrentUser(user.userId) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
             <div class="lb-meta muted">${presenceTextHtml(user.userId)}${metaText}</div>
           </div>
           <span class="lb-grade v2-only">${grade ? `<span class="v2-grade" data-grade="${grade[0]}">${grade}</span>` : '—'}</span>
@@ -906,7 +914,7 @@ function openLeaderboardPopup(userData) {
   const body = popup.querySelector('#lb-popup-body');
 
   const isYou = cloudState.user?.id === userData.userId;
-  const name = String(userData.userName || '').trim();
+  const name = leaderboardFirstName(userData.userName);
   const grade = getLetterGrade(userData.average);
   const rank = userData.rank;
   const rankIcon = rank === 1 ? 'ph-trophy' : rank <= 3 ? 'ph-medal' : '';
@@ -950,7 +958,7 @@ function openLeaderboardPopup(userData) {
     <div class="lb-pop-id">
       <span class="lb-avatar lb-avatar--lg${isYou ? ' is-you' : ''}" aria-hidden="true">${name ? escapeHtml(initials(name)) : '?'}${presenceDotHtml(userData.userId)}</span>
       <div>
-        <h2 class="section-title">${escapeHtml(userData.userName)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
+        <h2 class="section-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
         <div class="modal-meta">${presenceTextHtml(userData.userId)}${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
       </div>
     </div>
