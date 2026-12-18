@@ -1,4 +1,4 @@
-// App-wide constants: storage keys, Appwrite IDs, palettes, subject and icon lists.
+// App-wide constants: storage keys, palettes, subject and icon lists.
 
 const STORAGE_KEY = 'nsw-grade-tracker-v1';
 
@@ -12,19 +12,11 @@ const GRAPH_SMOOTHNESS_KEY = 'sapphire-graph-smoothness';
 
 const USER_NAME_KEY = 'sapphire-user-name';
 
-const APPWRITE_SYNC_KEY = 'sapphire-last-sync';
+const LAST_SYNC_KEY = 'sapphire-last-sync';
 
 const LEADERBOARD_RANKS_KEY = 'sapphire-leaderboard-ranks';
 
 const UI_VERSION_KEY = 'sapphire-ui-version';
-
-const APPWRITE_ENDPOINT = 'https://auth.sapphire.neonxsl.dev/v1';
-
-const APPWRITE_PROJECT_ID = 'sapphire';
-
-const APPWRITE_DATABASE_ID = 'sapphire-storage';
-
-const APPWRITE_COLLECTION_ID = 'sapphire-storage';
 
 const palette = [
   '#e26a49',
