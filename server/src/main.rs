@@ -177,6 +177,21 @@ fn router(app: App, origin: HeaderValue) -> Router {
         .with_state(app)
 }
 
+/// Presence rows are written by the heartbeat and by nothing else, so a tab that closes or a lid
+/// that shuts would leak its row forever. Expire them instead of chasing every disconnect path:
+/// the SSE stream also ends on token expiry, which is not a disconnect at all.
+async fn sweep_presence(db: Database) {
+    let mut tick = tokio::time::interval(Duration::from_secs(api::PRESENCE_SWEEP_SECONDS));
+    loop {
+        tick.tick().await;
+        match api::prune_presence(&db).await {
+            Ok(0) => {}
+            Ok(removed) => eprintln!("Pruned {removed} stale presence rows"),
+            Err(error) => eprintln!("Presence sweep failed: {error:?}"),
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let origin = env::var("SAPPHIRE_WEB_ORIGIN")?;
@@ -194,6 +209,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let address: SocketAddr = env::var("SAPPHIRE_LISTEN")
         .unwrap_or_else(|_| "127.0.0.1:8080".into())
         .parse()?;
+    tokio::spawn(sweep_presence(app.db.clone()));
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("Sapphire API listening on {}", listener.local_addr()?);
     axum::serve(listener, router(app, origin.parse()?)).await?;

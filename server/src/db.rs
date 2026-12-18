@@ -23,10 +23,12 @@ const PRAGMAS: &str = "PRAGMA journal_mode=WAL;
     PRAGMA temp_store=MEMORY;";
 
 // Restored databases carry the version 1 schema, so these are created at startup: the first
-// sign-in of a migrated account no longer scans users, and the schedules page walks an index
-// instead of sorting the whole table for every request.
+// sign-in of a migrated account no longer scans users, the schedules page walks an index instead
+// of sorting the whole table for every request, and the presence sweep (api::prune_presence)
+// deletes its expired rows without reading the table.
 const INDEXES: &str = "CREATE INDEX IF NOT EXISTS users_email ON users(email COLLATE NOCASE);
-    CREATE INDEX IF NOT EXISTS schedules_created ON schedules(julianday(created_at) DESC, id DESC);";
+    CREATE INDEX IF NOT EXISTS schedules_created ON schedules(julianday(created_at) DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS presence_last_seen ON presence(last_seen);";
 
 #[derive(Clone)]
 pub(crate) struct Database {
