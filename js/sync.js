@@ -30,7 +30,7 @@ let openingGoogle = false;
 const sessionRetryDelays = [1000, 2500, 5000, 8000];
 
 function loadLastSync() {
-  const raw = safeGetItem(APPWRITE_SYNC_KEY);
+  const raw = safeGetItem(LAST_SYNC_KEY);
   const value = raw ? Number(raw) : 0;
   return Number.isFinite(value) ? value : 0;
 }
@@ -459,7 +459,7 @@ async function performCloudSync() {
     cloudState.syncingVisible = false;
     if (!cloudState.error) {
       cloudState.lastSyncedAt = Date.now();
-      safeSetItem(APPWRITE_SYNC_KEY, String(cloudState.lastSyncedAt));
+      safeSetItem(LAST_SYNC_KEY, String(cloudState.lastSyncedAt));
     }
     cloudState.syncing = false;
     if (cloudState.error) {
@@ -589,7 +589,7 @@ async function clearCloudData() {
     // Ignore delete errors; local reset should still proceed.
   } finally {
     cloudState.lastSyncedAt = null;
-    safeSetItem(APPWRITE_SYNC_KEY, '');
+    safeSetItem(LAST_SYNC_KEY, '');
     updateSyncStatus();
   }
 }

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parent.parent
-APPWRITE_TAG = '<script src="https://cdn.jsdelivr.net/npm/appwrite@13.0.1/dist/iife/sdk.min.js"></script>'
+CLERK_PLACEHOLDER = '<!-- clerk-sdk: replaced with the Clerk script tags by server/package_site.py -->'
 LOCAL_ASSET = re.compile(r'(src|href)="(js/[\w-]+\.js|css/[\w/-]+\.css|favicon\.png)"')
 CSP_META = re.compile(r'<meta http-equiv="Content-Security-Policy" content="[^"]*" />')
 
@@ -61,8 +61,8 @@ def package(destination, key, api_base):
            f'data-sapphire-api="{escape(api_base.rstrip("/"), quote=True)}" '
            f'src="{cdn}/clerk-js@6/dist/clerk.browser.js"></script>')
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    if html.count(APPWRITE_TAG) != 1:
-        raise ValueError("The SDK tag in index.html has changed; update the site template")
+    if html.count(CLERK_PLACEHOLDER) != 1:
+        raise ValueError("The Clerk placeholder in index.html has changed; update the site template")
     if len(CSP_META.findall(html)) != 1:
         raise ValueError("The Content-Security-Policy meta tag in index.html has changed; update the site template")
     policy = csp_for(f"https://{decoded[:-1]}", None if api_base == "/api" else api_base.rstrip("/"))
@@ -83,7 +83,7 @@ def package(destination, key, api_base):
     html = LOCAL_ASSET.sub(copy_asset, html)
     # Vendored fonts and their stylesheets are referenced from CSS, so they are copied whole.
     shutil.copytree(ROOT / "css" / "vendor", destination / "css" / "vendor", dirs_exist_ok=True)
-    (destination / "index.html").write_text(html.replace(APPWRITE_TAG, sdk), encoding="utf-8")
+    (destination / "index.html").write_text(html.replace(CLERK_PLACEHOLDER, sdk), encoding="utf-8")
 
 
 if __name__ == "__main__":
