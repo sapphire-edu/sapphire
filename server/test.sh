@@ -5,4 +5,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/usr/local/cargo/bin:$PATH"
 cargo test --locked --manifest-path server/Cargo.toml
+python3 server/test_product_package.py
 python3 server/test_share_import.py
