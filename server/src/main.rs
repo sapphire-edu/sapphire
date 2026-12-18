@@ -40,23 +40,47 @@ struct App {
 }
 
 #[derive(Debug)]
-struct Error(StatusCode);
+struct Error(StatusCode, Option<u64>);
 type Result<T> = std::result::Result<T, Error>;
+
+impl Error {
+    fn new(status: StatusCode) -> Self {
+        Self(status, None)
+    }
+
+    /// A throttled request; the seconds to wait travel in `Retry-After`.
+    fn limited(retry: Duration) -> Self {
+        Self(
+            StatusCode::TOO_MANY_REQUESTS,
+            Some(retry.as_secs_f64().ceil().max(1.0) as u64),
+        )
+    }
+}
 
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
-        (
-            self.0,
-            self.0.canonical_reason().unwrap_or("Request failed"),
+        let Self(status, retry_after) = self;
+        let mut response = (
+            status,
+            status.canonical_reason().unwrap_or("Request failed"),
         )
-            .into_response()
+            .into_response();
+        if let Some(seconds) = retry_after {
+            let headers = response.headers_mut();
+            headers.insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+            headers.insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, no-store"),
+            );
+        }
+        response
     }
 }
 
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Self {
         eprintln!("SQLite: {error}");
-        Self(StatusCode::INTERNAL_SERVER_ERROR)
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR)
     }
 }
 
