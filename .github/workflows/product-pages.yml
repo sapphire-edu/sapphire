@@ -1,0 +1,60 @@
+name: Publish product page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - product.html
+      - 404.html
+      - css/tokens.css
+      - css/v2/tokens.css
+      - css/product.css
+      - css/vendor/**
+      - js/product-theme.js
+      - js/product.js
+      - favicon.png
+      - docs/screenshots/**
+      - server/package_product.py
+      - server/test_product_package.py
+      - .github/workflows/product-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-product-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the packaging
+        run: python3 server/test_product_package.py
+      - name: Package the product page
+        run: python3 server/package_product.py _product_site --cname sapphire.neonxsl.dev
+      - name: Publish to sapphire-edu/sapphire-product-site
+        env:
+          PRODUCT_PAGES_TOKEN: ${{ secrets.PRODUCT_PAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PRODUCT_PAGES_TOKEN" ]; then
+            echo 'Missing the PRODUCT_PAGES_TOKEN secret: a fine-grained token with Contents: write on sapphire-edu/sapphire-product-site.' >&2
+            exit 1
+          fi
+          # GitHub Pages serves one site per repository, so the product page has its own repository
+          # and this job only ever pushes the files server/package_product.py produced.
+          cd _product_site
+          git init -q -b main
+          git config user.name neonxsl
+          git config user.email 122333061+neonxsl@users.noreply.github.com
+          git add -A
+          git commit -q -m "Publish the product page from sapphire-edu/sapphire@${GITHUB_SHA::7}"
+          git remote add origin "https://x-access-token:${PRODUCT_PAGES_TOKEN}@github.com/sapphire-edu/sapphire-product-site.git"
+          git push --quiet --force origin main
