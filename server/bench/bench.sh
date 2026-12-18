@@ -43,7 +43,10 @@ with open(sys.argv[3], "w", encoding="utf-8") as body:
                "score": 84, "total": 100, "percent": 84, "weight": 20}, body, separators=(",", ":"))
 PY
 
+# One address at concurrency 32 outruns the per-IP throttle, and the benchmark is about the
+# API itself, so it raises the limits instead of measuring the limiter.
 SAPPHIRE_WEB_ORIGIN=$origin CLERK_ISSUER=$issuer CLERK_JWT_KEY_FILE="$work/key.pub" \
+  SAPPHIRE_UNAUTHENTICATED_PER_MINUTE=60000 SAPPHIRE_AUTHENTICATED_PER_MINUTE=60000 \
   SAPPHIRE_DB="$work/bench.sqlite3" SAPPHIRE_LISTEN="127.0.0.1:$port" \
   "$binary" &
 server=$!
