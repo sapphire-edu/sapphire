@@ -8,7 +8,7 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
-use crate::{App, Error, Result};
+use crate::{App, Error, Result, limit};
 
 pub(crate) struct Clerk {
     validation: Validation,
@@ -87,10 +87,25 @@ impl FromRequestParts<App> for User {
     type Rejection = Error;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self> {
-        let claims = app.clerk.verify(parts)?;
+        let now = Instant::now();
+        let claims = match app.clerk.verify(parts) {
+            Ok(claims) => claims,
+            Err(error) => {
+                // Presenting a bearer token that does not verify buys the signed-in address
+                // ceiling at the throttle, so it also pays its own bucket here; otherwise a junk
+                // header would be a cheap way into the larger allowance.
+                if parts.headers.contains_key(header::AUTHORIZATION) {
+                    let address = limit::client_ip(&parts.headers);
+                    if let Some(retry) = app.limiter.check(address, limit::Class::Unverified, now) {
+                        return Err(Error::limited(retry));
+                    }
+                }
+                return Err(error);
+            }
+        };
         // Counted per account as well as per address, so one client cannot spend a whole
         // classroom's allowance.
-        if let Some(retry) = app.limiter.check_user(&claims.sapphire_id, Instant::now()) {
+        if let Some(retry) = app.limiter.check_user(&claims.sapphire_id, now) {
             return Err(Error::limited(retry));
         }
         app.db

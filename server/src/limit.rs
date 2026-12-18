@@ -5,10 +5,13 @@
 //
 // - Signed-in traffic is limited per account (small bucket) and per client address (large
 //   ceiling). The ceiling has to cover the presence fanout in js/presence.js: every client sends a
-//   heartbeat every 25 s, each heartbeat is broadcast, and every subscribed client refetches the
-//   whole presence list after a 200 ms debounce. A room of N students therefore settles at about
-//   N^2/25 requests per second from one address, which is ~37/s for 30 students.
-// - Requests with no credentials have no legitimate high-volume use, so they get a small bucket.
+//   heartbeat every 25 s, every heartbeat is broadcast to every subscriber app-wide, and each
+//   subscriber refetches the whole presence list after a 200 ms debounce. One address therefore
+//   carries about (devices here x friends active app-wide x pages)/25 requests a second: 30
+//   students with 60 people online is ~72/s, and it grows with the user base, not with the room.
+// - Requests with no credentials have no legitimate high-volume use, so they get a small bucket. A
+//   bearer token that fails verification gets a middle one: generous enough for a classroom whose
+//   tokens all expired at once during a Clerk wobble, tight enough that junk headers are useless.
 //
 // Buckets refill continuously rather than resetting on a window boundary, so a client that is
 // throttled recovers as soon as it slows down, and bursts spread across a minute are not merged.
@@ -42,14 +45,29 @@ pub(crate) const MAX_TRACKED: usize = 4096;
 const BURST_SECONDS: f64 = 30.0;
 
 pub(crate) const UNAUTHENTICATED_PER_MINUTE: f64 = 60.0;
-/// Ceiling for all signed-in traffic from one address, sized for ~40 students mid-lesson.
-pub(crate) const AUTHENTICATED_PER_MINUTE: f64 = 6000.0;
-/// One account, so a single client cannot spend the address ceiling on its own.
+/// Ceiling for all signed-in traffic from one address, in requests per minute. A credential-less
+/// flood does not reach it — that pays the bucket above, and so does a bearer token that fails
+/// verification.
+///
+/// Sizing, from the fanout above: one address carries `devices x rows x pages / 25` requests a
+/// second, where `rows` is how many presence rows are heartbeating app-wide and `pages` is
+/// `ceil(rows / 100)` because `listAll` pages at 100 (js/backend-clerk.js). 200/s therefore covers
+/// 30 devices up to ~166 heartbeating users on one page, or ~83 users once paging starts. At the
+/// cutover export's 14 accounts a 30-device classroom is ~17/s, twelve times under. Raise
+/// `SAPPHIRE_AUTHENTICATED_PER_MINUTE` when a real room needs more; the per-account tier below is
+/// what keeps a single client from spending this.
+pub(crate) const AUTHENTICATED_PER_MINUTE: f64 = 12000.0;
+/// One account, so a single client cannot spend the address ceiling on its own. A client refetches
+/// `rows x pages / 25` times a second, so this binds at ~250 heartbeating users on one page or
+/// ~125 once paging starts. Also `SAPPHIRE_USER_PER_MINUTE`.
 pub(crate) const USER_PER_MINUTE: f64 = 600.0;
+
+pub(crate) const UNVERIFIED_PER_MINUTE: f64 = 600.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Class {
     Unauthenticated,
+    Unverified,
     Authenticated,
 }
 
@@ -120,11 +138,15 @@ pub(crate) struct Limiter {
 }
 
 impl Limiter {
-    pub(crate) fn new(unauthenticated_per_minute: f64, authenticated_per_minute: f64) -> Self {
+    pub(crate) fn new(
+        unauthenticated_per_minute: f64,
+        authenticated_per_minute: f64,
+        user_per_minute: f64,
+    ) -> Self {
         Self {
             unauthenticated_per_minute,
             authenticated_per_minute,
-            user_per_minute: USER_PER_MINUTE,
+            user_per_minute,
             addresses: Arc::new(Mutex::new(HashMap::new())),
             users: Arc::new(Mutex::new(HashMap::new())),
         }
@@ -151,12 +173,14 @@ impl Limiter {
                 "SAPPHIRE_AUTHENTICATED_PER_MINUTE",
                 AUTHENTICATED_PER_MINUTE,
             )?,
+            rate("SAPPHIRE_USER_PER_MINUTE", USER_PER_MINUTE)?,
         ))
     }
 
     fn rate(&self, class: Class) -> f64 {
         match class {
             Class::Unauthenticated => self.unauthenticated_per_minute,
+            Class::Unverified => UNVERIFIED_PER_MINUTE,
             Class::Authenticated => self.authenticated_per_minute,
         }
     }
@@ -211,7 +235,7 @@ pub(crate) async fn throttle(State(app): State<App>, request: Request, next: Nex
     }
 }
 
-fn client_ip(headers: &HeaderMap) -> IpAddr {
+pub(crate) fn client_ip(headers: &HeaderMap) -> IpAddr {
     headers
         .get(CLIENT_IP_HEADER)
         .and_then(|value| value.to_str().ok())
