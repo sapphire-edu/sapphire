@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Sapphire database backup at 02:30 UTC
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=sapphire-backup.service
+
+[Install]
+WantedBy=timers.target

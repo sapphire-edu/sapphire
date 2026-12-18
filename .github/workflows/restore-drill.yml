@@ -1,0 +1,54 @@
+name: Restore drill
+
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Off-site backup run id to drill (blank for the newest artifact)
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the newest off-site archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming
+          if [[ -n "$RUN_ID" ]]; then
+            run=$RUN_ID
+          else
+            found=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+              --jq '[.[].artifacts[] | select(.expired == false and (.name | startswith("sapphire-backup-")))]
+                    | sort_by(.created_at) | last | .workflow_run.id // empty')
+            if [[ -z "$found" ]]; then
+              echo 'No off-site backup artifact exists in the last 90 days: the nightly backup is not running' >&2
+              exit 1
+            fi
+            run=$found
+          fi
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "sapphire-backup-$run" -D incoming
+          ls -l incoming
+      - name: Restore and verify
+        env:
+          SAPPHIRE_BACKUP_PASSPHRASE: ${{ secrets.SAPPHIRE_BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$SAPPHIRE_BACKUP_PASSPHRASE" || {
+            echo 'The SAPPHIRE_BACKUP_PASSPHRASE environment secret is missing' >&2
+            exit 1
+          }
+          bash server/restore-drill.sh incoming

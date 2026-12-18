@@ -1,0 +1,25 @@
+[Unit]
+Description=Back up the Sapphire SQLite database
+Documentation=https://github.com/sapphire-edu/sapphire/blob/main/server/BACKUPS.md
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=sapphire
+Group=sapphire
+UMask=0077
+ExecStart=/usr/bin/python3 -B /usr/local/lib/sapphire/backup.py
+TimeoutStartSec=10min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/var/backups/sapphire

@@ -58,7 +58,7 @@ Use the same schedule ID to update an existing release. The command runs the man
 
 ## Backups and restore
 
-The final export, Appwrite settings, and verified SQLite copy are in `~/Library/Application Support/Sapphire/migration/20261201T073538Z-cutover/` on the Mac. The `dev.neonxsl.sapphire-backup` LaunchAgent pulls a checked copy from the VPS to `~/Library/Application Support/Sapphire/vps-backups/` at 03:30 local time and at login. It uses the Mac's SSH key from Keychain, so it depends on the Mac's user session. Check `backup.stderr.log` and the latest dated file in that directory. There is no object-storage backup configured.
+The final export, Appwrite settings, and verified SQLite copy are in `~/Library/Application Support/Sapphire/migration/20261201T073538Z-cutover/` on the Mac. The `dev.neonxsl.sapphire-backup` LaunchAgent pulls a checked copy from the VPS to `~/Library/Application Support/Sapphire/vps-backups/` at 03:30 local time and at login. It uses the Mac's SSH key from Keychain, so it depends on the Mac's user session. Check `backup.stderr.log` and the latest dated file in that directory. This LaunchAgent is now a third, manual copy: the VPS takes its own nightly verified backup and an encrypted off-site copy into GitHub artifacts, documented in `server/BACKUPS.md`.
 
 ```sh
 python3 server/manage.py pull-backup "$VPS" \
