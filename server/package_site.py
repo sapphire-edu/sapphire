@@ -6,12 +6,39 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 import re
+import shutil
 from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parent.parent
 APPWRITE_TAG = '<script src="https://cdn.jsdelivr.net/npm/appwrite@13.0.1/dist/iife/sdk.min.js"></script>'
 LOCAL_ASSET = re.compile(r'(src|href)="(js/[\w-]+\.js|css/[\w/-]+\.css|favicon\.png)"')
+CSP_META = re.compile(r'<meta http-equiv="Content-Security-Policy" content="[^"]*" />')
+
+
+def csp_for(clerk_origin, api_origin):
+    """The app's policy, with only the origins this deployment actually uses.
+
+    GitHub Pages cannot send response headers, so the policy ships as a meta tag. A meta policy
+    cannot carry frame-ancestors, so framing has to be refused by a proxy in front of the host.
+    """
+    connect = ["'self'", clerk_origin, "https://cdnjs.cloudflare.com"]
+    if api_origin:
+        connect.append(api_origin)
+    policy = [
+        "default-src 'self'",
+        f"script-src 'self' {clerk_origin} https://cdnjs.cloudflare.com",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self' data:",
+        f"img-src 'self' data: blob: {clerk_origin} https://img.clerk.com",
+        f"connect-src {' '.join(connect)}",
+        f"frame-src 'self' {clerk_origin} https://challenges.cloudflare.com",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ]
+    return "; ".join(policy)
 
 
 def package(destination, key, api_base):
@@ -36,6 +63,12 @@ def package(destination, key, api_base):
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     if html.count(APPWRITE_TAG) != 1:
         raise ValueError("The SDK tag in index.html has changed; update the site template")
+    if len(CSP_META.findall(html)) != 1:
+        raise ValueError("The Content-Security-Policy meta tag in index.html has changed; update the site template")
+    policy = csp_for(f"https://{decoded[:-1]}", None if api_base == "/api" else api_base.rstrip("/"))
+    if "'unsafe-inline'" in policy.split("script-src")[1].split(";")[0]:
+        raise ValueError("The Content-Security-Policy must not allow inline script")
+    html = CSP_META.sub(f'<meta http-equiv="Content-Security-Policy" content="{escape(policy, quote=True)}" />', html)
     destination.mkdir(parents=True, exist_ok=False)
     # Only the public static assets referenced by the entry page belong on the web host.
     def copy_asset(match):
@@ -48,6 +81,8 @@ def package(destination, key, api_base):
         return f'{attribute}="{asset}?v={version}"'
 
     html = LOCAL_ASSET.sub(copy_asset, html)
+    # Vendored fonts and their stylesheets are referenced from CSS, so they are copied whole.
+    shutil.copytree(ROOT / "css" / "vendor", destination / "css" / "vendor", dirs_exist_ok=True)
     (destination / "index.html").write_text(html.replace(APPWRITE_TAG, sdk), encoding="utf-8")
 
 
