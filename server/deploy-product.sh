@@ -3,7 +3,7 @@
 set -euo pipefail
 host="${1:?usage: deploy-product.sh user@vps}"
 cd "$(dirname "$0")/.."
-files=(product.html css/tokens.css css/v2/tokens.css css/product.css css/vendor js/product-theme.js js/product.js favicon.png docs/screenshots)
+files=(product.html 404.html css/tokens.css css/v2/tokens.css css/product.css css/vendor js/product-theme.js js/product.js favicon.png docs/screenshots)
 for file in "${files[@]}"; do
     [[ -r $file ]] || { echo "Cannot read $file" >&2; exit 1; }
 done
