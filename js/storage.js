@@ -79,7 +79,7 @@ function clearAllStoredData() {
     TAB_KEY,
     GRAPH_SMOOTHNESS_KEY,
     USER_NAME_KEY,
-    APPWRITE_SYNC_KEY,
+    LAST_SYNC_KEY,
     LEADERBOARD_RANKS_KEY,
     UI_VERSION_KEY,
   ].forEach((key) => safeRemoveItem(key));
@@ -115,7 +115,7 @@ function normalizeData(parsed) {
     return {
       id: subject.id || cryptoRandomId(),
       name,
-      color: subject.color || palette[index % palette.length],
+      color: normalizeColorValue(subject.color) || palette[index % palette.length],
       icon: resolveSubjectIcon(subject.icon || subject.subjectIcon, name),
       target: normalizeTarget(subject.target),
       assessments: assessments.map((assessment, assessmentIndex) => {
@@ -136,7 +136,16 @@ function normalizeData(parsed) {
           // Optional school term (1–4) the student picked; null means Analytics works it out.
           term: [1, 2, 3, 4].includes(assessment.term) ? assessment.term : null,
           createdAt,
-          components: Array.isArray(assessment.components) ? assessment.components : [],
+          components: Array.isArray(assessment.components)
+            ? assessment.components
+                .filter((component) => component && typeof component === 'object')
+                .map((component) => ({
+                  name: String(component.name ?? ''),
+                  score: Number.isFinite(component.score) ? component.score : null,
+                  total: Number.isFinite(component.total) ? component.total : null,
+                  weight: Number.isFinite(component.weight) ? component.weight : null,
+                }))
+            : [],
           leaderboardDocId: assessment.leaderboardDocId || null,
         };
       }),

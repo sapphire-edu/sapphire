@@ -152,7 +152,7 @@ function buildCalendarChipV2(event, dateKey) {
     : `data-action="edit-upcoming" data-subject-id="${escapeHtml(event.subjectId)}" data-upcoming-id="${escapeHtml(event.upcomingId)}"`;
   const title = `${event.name} · ${event.subject} · ${isCompleted ? 'Marked' : calendarEventTypeLabel(event)}`;
   return `
-    <button class="${classes}" type="button" style="--event-color:${escapeHtml(event.color)}" data-calendar-date="${dateKey}" ${actionAttrs} title="${escapeHtml(title)}">
+    <button class="${classes}" type="button" style="--event-color:${safeColor(event.color)}" data-calendar-date="${dateKey}" ${actionAttrs} title="${escapeHtml(title)}">
       ${isCompleted ? iconHtml('check', 'calendar-v2-chip-icon') : calendarSubjectIconHtml(event)}
       <span class="calendar-v2-chip-name">${escapeHtml(event.name)}</span>
     </button>
@@ -177,7 +177,7 @@ function buildCalendarAgendaItemV2(event, dateKey) {
     ? `<button class="ghost-button ghost-button--small" type="button" data-action="complete-upcoming" data-subject-id="${escapeHtml(event.subjectId)}" data-upcoming-id="${escapeHtml(event.upcomingId)}">Add marks</button>`
     : '';
   return `
-    <li class="calendar-v2-agenda-item is-${type}${isCompleted ? ' is-completed' : ''}" style="--event-color:${escapeHtml(event.color)}">
+    <li class="calendar-v2-agenda-item is-${type}${isCompleted ? ' is-completed' : ''}" style="--event-color:${safeColor(event.color)}">
       <button class="calendar-v2-agenda-main" type="button" ${mainAttrs}>
         <span class="calendar-v2-agenda-mark" aria-hidden="true">${calendarSubjectIconHtml(event, '')}</span>
         <span class="calendar-v2-agenda-text">
@@ -237,7 +237,7 @@ function buildCalendarAgendaV2(selected, eventsByDate, filterEvents, busyWeeks =
             return `
               ${busyHtml}
               <li>
-                <button class="calendar-v2-next-item" type="button" data-calendar-date="${dateKey}" style="--event-color:${escapeHtml(event.color)}">
+                <button class="calendar-v2-next-item" type="button" data-calendar-date="${dateKey}" style="--event-color:${safeColor(event.color)}">
                   <span class="calendar-v2-next-date">
                     <span>${d.toLocaleDateString('en-AU', { weekday: 'short' })}</span>
                     <strong>${d.getDate()}</strong>
@@ -331,7 +331,7 @@ function renderCalendarV2(year, month, activeFilter) {
             ${moreCount > 0 ? `<button class="calendar-more calendar-v2-more" type="button" data-calendar-date="${dateKey}">+${moreCount} more</button>` : ''}
           </div>
           <div class="calendar-v2-dots" aria-hidden="true">
-            ${events.slice(0, 3).map((event) => `<span class="calendar-v2-chip-dot is-${event.upcomingType === 'homework' ? 'homework' : 'assessment'}${event.type === 'completed' ? ' is-completed' : ''}" style="--event-color:${escapeHtml(event.color)}"></span>`).join('')}
+            ${events.slice(0, 3).map((event) => `<span class="calendar-v2-chip-dot is-${event.upcomingType === 'homework' ? 'homework' : 'assessment'}${event.type === 'completed' ? ' is-completed' : ''}" style="--event-color:${safeColor(event.color)}"></span>`).join('')}
             ${events.length > 3 ? `<span class="calendar-v2-dots-more">+${events.length - 3}</span>` : ''}
           </div>
         ` : ''}
