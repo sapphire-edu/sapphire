@@ -1,4 +1,7 @@
-use std::sync::OnceLock;
+use std::sync::{
+    OnceLock,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use axum::{
     body::{Body, to_bytes},
@@ -49,11 +52,35 @@ fn token(claims: &Value) -> String {
 struct TestApp {
     router: Router,
     db: Database,
+    path: Option<std::path::PathBuf>,
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let stem = format!(
+        "sapphire-{name}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    );
+    let path = std::env::temp_dir().join(format!("{stem}.sqlite3"));
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{stem}.sqlite3{suffix}"));
+    }
+    path
 }
 
 impl TestApp {
     fn new() -> Self {
-        let db = Database::in_memory();
+        Self::with(Database::in_memory(), None)
+    }
+
+    /// A WAL database on disk behind a real connection pool.
+    fn pooled(capacity: usize) -> Self {
+        let path = scratch("pool");
+        Self::with(Database::pooled(&path, capacity), Some(path))
+    }
+
+    fn with(db: Database, path: Option<std::path::PathBuf>) -> Self {
         let clerk = Clerk::new(ISSUER.into(), ORIGIN.into(), keys().1.as_bytes()).unwrap();
         let app = App {
             db: db.clone(),
@@ -63,6 +90,7 @@ impl TestApp {
         Self {
             router: router(app, ORIGIN.parse().unwrap()),
             db,
+            path,
         }
     }
 
@@ -345,4 +373,283 @@ async fn schedules_are_newest_first_and_read_only() {
             .status(),
         StatusCode::METHOD_NOT_ALLOWED
     );
+}
+
+impl Drop for TestApp {
+    fn drop(&mut self) {
+        if let Some(path) = &self.path {
+            let stem = path
+                .to_string_lossy()
+                .trim_end_matches(".sqlite3")
+                .to_string();
+            for suffix in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{stem}.sqlite3{suffix}"));
+            }
+        }
+    }
+}
+
+fn mark_input(percent: f64) -> Value {
+    json!({"subjectName":"Maths", "assessmentName":"Exam", "score":percent, "total":100,
+        "percent":percent, "weight":10})
+}
+
+fn large_payload(assessments: usize) -> String {
+    let items: Vec<String> = (0..assessments)
+        .map(|index| format!(r#"{{"id":"a{index}","name":"Assessment {index}","score":8{index:02},"total":100,"date":"2026-03-0{}"}}"#, index % 9 + 1))
+        .collect();
+    format!(
+        r#"{{"subjects":[{{"id":"s1","name":"Maths","assessments":[{}]}}],"timetable":{{"lessons":[]}}}}"#,
+        items.join(",")
+    )
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pooled_connections_take_concurrent_writes_without_losing_upserts() {
+    let app = TestApp::pooled(4);
+    let owner = token(&claims("writer", true));
+    let responses = futures_util::future::join_all((0..64).map(|index| {
+        app.send(
+            Request::put(format!("/leaderboard/mark{index:02}")),
+            &owner,
+            mark_input(index as f64),
+        )
+    }))
+    .await;
+    assert!(
+        responses
+            .iter()
+            .all(|response| response.status() == StatusCode::NO_CONTENT),
+        "{:?}",
+        responses.iter().map(|r| r.status()).collect::<Vec<_>>()
+    );
+
+    let beacons: Vec<String> = (0..40)
+        .map(|index| token(&claims(&format!("beat{index:02}"), true)))
+        .collect();
+    let presences = futures_util::future::join_all(
+        beacons
+            .iter()
+            .map(|user| app.send(Request::put("/presence"), user, Value::Null)),
+    )
+    .await;
+    assert!(
+        presences
+            .iter()
+            .all(|response| response.status() == StatusCode::NO_CONTENT),
+        "{:?}",
+        presences.iter().map(|r| r.status()).collect::<Vec<_>>()
+    );
+
+    let counts = app
+        .db
+        .run(|db| {
+            Ok((
+                db.query_row("SELECT count(*) FROM leaderboard", [], |r| {
+                    r.get::<_, i64>(0)
+                })?,
+                db.query_row("SELECT count(*) FROM presence", [], |r| r.get::<_, i64>(0))?,
+            ))
+        })
+        .await
+        .unwrap();
+    assert_eq!(counts, (64, 40));
+    let mark = app.get("/leaderboard/mark63", &owner).await;
+    assert_eq!(
+        (&mark["percent"], &mark["userId"]),
+        (&json!(63.0), &json!("writer"))
+    );
+    assert_eq!(
+        app.get("/leaderboard/mark07?limit=1", &owner).await["percent"],
+        7.0
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_saves_of_one_gradebook_keep_a_single_intact_row() {
+    let app = TestApp::pooled(4);
+    let owner = token(&claims("saver", true));
+    let payloads: Vec<String> = (0..24).map(|index| large_payload(4 + index)).collect();
+    let responses = futures_util::future::join_all(payloads.iter().map(|payload| {
+        app.send(
+            Request::put("/me/data"),
+            &owner,
+            json!({"userName": "Saver", "payload": payload}),
+        )
+    }))
+    .await;
+    assert!(
+        responses
+            .iter()
+            .all(|response| response.status() == StatusCode::NO_CONTENT)
+    );
+    let stored = app.get("/me/data", &owner).await;
+    let payload = stored["payload"].as_str().unwrap();
+    assert!(payloads.iter().any(|candidate| candidate == payload));
+    let rows: i64 = app
+        .db
+        .run(|db| Ok(db.query_row("SELECT count(*) FROM user_data", [], |r| r.get(0))?))
+        .await
+        .unwrap();
+    assert_eq!(rows, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pooled_reads_answer_identically_under_contention() {
+    let app = TestApp::pooled(2);
+    let owner = token(&claims("reader", true));
+    app.db.run(|db| {
+        db.execute("INSERT INTO users (id,clerk_id,email,name,email_verified,enabled,created_at)
+            VALUES ('reader','reader','reader@example.test','Student',1,1,'2026-01-01')", [])?;
+        for index in 0..8 {
+            db.execute(
+                "INSERT INTO leaderboard (id,user_id,user_name,subject_name,assessment_name,score,total,percent,weight,updated_at)
+                 VALUES (?1,'reader','Student','Maths','Exam',80,100,80,NULL,'2026-01-01')",
+                [format!("row{index:02}")],
+            )?;
+        }
+        Ok(())
+    }).await.unwrap();
+    let responses = futures_util::future::join_all(
+        (0..32).map(|_| app.send(Request::get("/leaderboard?limit=8"), &owner, Value::Null)),
+    )
+    .await;
+    let mut bodies = Vec::new();
+    for response in responses {
+        assert_eq!(response.status(), StatusCode::OK);
+        bodies.push(to_bytes(response.into_body(), 1024 * 1024).await.unwrap());
+    }
+    assert!(bodies.windows(2).all(|pair| pair[0] == pair[1]));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&bodies[0])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        8
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_200_kb_gradebook_round_trips_through_the_pool() {
+    let app = TestApp::pooled(2);
+    let owner = token(&claims("heavy", true));
+    let payload = large_payload(2400);
+    assert!(payload.len() > 200_000, "{}", payload.len());
+    assert_eq!(
+        app.send(
+            Request::put("/me/data"),
+            &owner,
+            json!({"userName": "Heavy", "payload": payload})
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let stored = app.get("/me/data", &owner).await;
+    assert_eq!(stored["payload"].as_str().unwrap().len(), payload.len());
+    assert_eq!(stored["payload"], payload);
+}
+
+#[tokio::test]
+async fn compression_touches_large_json_only() {
+    let app = TestApp::new();
+    let owner = token(&claims("zipper", true));
+    app.send(
+        Request::put("/me/data"),
+        &owner,
+        json!({"userName": "Zip", "payload": large_payload(60)}),
+    )
+    .await;
+    let compressed = app
+        .send(
+            Request::get("/me/data").header(header::ACCEPT_ENCODING, "gzip"),
+            &owner,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(compressed.status(), StatusCode::OK);
+    assert_eq!(compressed.headers()[header::CONTENT_ENCODING], "gzip");
+    let body = to_bytes(compressed.into_body(), 1024 * 1024).await.unwrap();
+    assert!(body.len() < 8 * 1024, "{}", body.len());
+
+    let small = app
+        .send(
+            Request::get("/leaderboard").header(header::ACCEPT_ENCODING, "gzip, br"),
+            &owner,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(small.status(), StatusCode::OK);
+    assert!(small.headers().get(header::CONTENT_ENCODING).is_none());
+
+    let events = app
+        .send(
+            Request::get("/events").header(header::ACCEPT_ENCODING, "gzip, br"),
+            &owner,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(events.headers()[header::CONTENT_TYPE], "text/event-stream");
+    assert!(events.headers().get(header::CONTENT_ENCODING).is_none());
+}
+
+#[tokio::test]
+async fn the_storage_contract_the_admin_snapshot_reads_is_unchanged() {
+    let app = TestApp::pooled(1);
+    let owner = token(&claims("contract", true));
+    app.send(
+        Request::put("/me/data"),
+        &owner,
+        json!({"userName": "Contract", "payload": large_payload(2)}),
+    )
+    .await;
+    app.send(
+        Request::put("/leaderboard/contract"),
+        &owner,
+        mark_input(91.0),
+    )
+    .await;
+    app.send(Request::put("/presence"), &owner, Value::Null)
+        .await;
+    let report = app
+        .db
+        .run(|db| {
+            let columns = |table: &str| -> rusqlite::Result<Vec<String>> {
+                let mut query = db.prepare(&format!(
+                    "SELECT name FROM pragma_table_info('{table}') ORDER BY cid"
+                ))?;
+                query.query_map([], |r| r.get(0))?.collect()
+            };
+            let mut tables = std::collections::BTreeMap::new();
+            for table in ["users", "user_data", "leaderboard", "presence", "schedules"] {
+                tables.insert(table.to_string(), columns(table)?);
+            }
+            let payload_type: String = db.query_row(
+                "SELECT json_type(payload) FROM user_data WHERE user_id='contract'",
+                [],
+                |r| r.get(0),
+            )?;
+            let indexes: Vec<String> = db
+                .prepare("SELECT name FROM pragma_index_list('leaderboard')")?
+                .query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            let user_index: i64 = db.query_row(
+                "SELECT count(*) FROM pragma_index_list('users') WHERE name='users_email'",
+                [],
+                |r| r.get(0),
+            )?;
+            Ok((tables, payload_type, indexes, user_index))
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        report.0["user_data"],
+        ["user_id", "user_name", "payload", "updated_at"]
+    );
+    assert_eq!(report.0["presence"], ["user_id", "user_name", "last_seen"]);
+    assert_eq!(report.0["users"][..2], ["id", "clerk_id"]);
+    assert_eq!(report.1, "object");
+    assert!(report.2.contains(&"leaderboard_user".to_string()));
+    assert_eq!(report.3, 1);
 }
