@@ -21,18 +21,22 @@ def csp_for(clerk_origin, api_origin):
 
     GitHub Pages cannot send response headers, so the policy ships as a meta tag. A meta policy
     cannot carry frame-ancestors, so framing has to be refused by a proxy in front of the host.
+    cdn.protect.clerk.com is Clerk's own bot-protection script and *.client.protect.clerk.com the
+    probe host it calls: the sign-in path expects both, so they are allowed rather than silently
+    blocked by the policy.
     """
-    connect = ["'self'", clerk_origin, "https://cdnjs.cloudflare.com"]
+    protect = "https://cdn.protect.clerk.com"
+    connect = ["'self'", clerk_origin, protect, "https://*.client.protect.clerk.com", "https://cdnjs.cloudflare.com"]
     if api_origin:
         connect.append(api_origin)
     policy = [
         "default-src 'self'",
-        f"script-src 'self' {clerk_origin} https://cdnjs.cloudflare.com",
+        f"script-src 'self' {clerk_origin} {protect} https://cdnjs.cloudflare.com",
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self' data:",
         f"img-src 'self' data: blob: {clerk_origin} https://img.clerk.com",
         f"connect-src {' '.join(connect)}",
-        f"frame-src 'self' {clerk_origin} https://challenges.cloudflare.com",
+        f"frame-src 'self' {clerk_origin} {protect} https://challenges.cloudflare.com",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",

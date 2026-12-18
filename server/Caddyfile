@@ -44,8 +44,9 @@ http://sapphire-stage.neonxsl.dev:8788 {
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
 		Strict-Transport-Security "max-age=31536000"
-		# The page has no inline script or inline handlers, so script-src stays on this origin.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		# The page has no inline script or inline handlers, so script-src stays on this origin, plus
+		# Cloudflare's Web Analytics beacon, which their proxy injects into this host.
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 	}
 	file_server
 }
