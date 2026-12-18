@@ -31,8 +31,9 @@ On the VPS, all owned by `sapphire` with mode `0750` on the directory:
 /var/backups/sapphire/sapphire-20261219T023001Z.sqlite3.gz   verified archive (gzip)
 /var/backups/sapphire/backup.json                            status, read by the dashboard
 /usr/local/lib/sapphire/backup.py                            the script
-/usr/local/sbin/sapphire-backup-fetch                        streams the newest archive (root)
-/usr/local/sbin/install-sapphire-backup                      installer (root)
+/usr/local/sbin/sapphire-backup-fetch                        streams the newest archive (as sapphire)
+/usr/local/sbin/sapphire-deploy-gateway                      the deploy key's forced command
+/usr/local/sbin/install-sapphire-backup                      installer (root, administrators only)
 /etc/systemd/system/sapphire-backup.service|.timer           units
 /etc/sudoers.d/sapphire-backup                               what the deploy key may run
 ```
@@ -123,22 +124,31 @@ database before swapping.
 ## Installing or updating the backup on the VPS
 
 ```bash
-# From the repository, over an account with full sudo (neon), one time:
-bash server/deploy-backup.sh neon@<vps> --bootstrap
-
-# Every update after that, including from the deploy key's account:
+# From the repository, as an administrator (neon, which has full sudo):
 bash server/deploy-backup.sh neon@<vps>
 ```
 
-`deploy-backup.sh` sends `backup.py`, the two units and the fetch helper to
-`/usr/local/sbin/install-sapphire-backup`, which installs them root-owned, prepares
-`/var/backups/sapphire`, points `/var/lib/sapphire-admin/backup.json` at the status file, grants the
-GitHub deploy user (`sapphire-deploy`) exactly three sudo commands — install this unit, start the
-service, stream the newest archive — and then runs one backup. It is idempotent and never restarts
-the API.
+`deploy-backup.sh` installs `/usr/local/sbin/install-sapphire-backup` from stdin, then sends
+`backup.py`, the fetch helper, the gateway and the two units to it. The installer writes them
+root-owned, prepares `/var/backups/sapphire`, points `/var/lib/sapphire-admin/backup.json` at the
+status file, installs `/etc/sudoers.d/sapphire-backup`, routes the GitHub deploy key through
+`sapphire-deploy-gateway`, and then runs one backup. It is idempotent and never restarts the API.
 
-`--bootstrap` is only needed the first time, because the deploy key cannot yet run an installer that
-does not exist. Everything else on the VPS is untouched.
+**This is an administrator command on purpose.** The deploy key cannot install anything: its
+`authorized_keys` entry is a forced command, and the gateway it now runs accepts three exact
+operations — the API install it already had, `backup-run`, and `backup-fetch` — and refuses
+everything else. Nothing the deploy account can send can place root-owned code on the host.
+
+The first install rewrites the key's `command="sudo -n /usr/local/sbin/install-sapphire-api"` to
+`command="/usr/local/sbin/sapphire-deploy-gateway"`. It keeps a copy of the previous file at
+`/var/lib/sapphire-deploy/.ssh/authorized_keys.before-backup`, verifies that both keys still parse
+and that the key material is byte-identical, and restores the copy if either check fails. To undo the
+routing by hand:
+
+```bash
+sudo -n cp -p /var/lib/sapphire-deploy/.ssh/authorized_keys.before-backup \
+  /var/lib/sapphire-deploy/.ssh/authorized_keys
+```
 
 The off-site workflows need the environment secret `SAPPHIRE_BACKUP_PASSPHRASE` in
 `production-api`; without it they fail immediately rather than uploading a plaintext archive. Keep a

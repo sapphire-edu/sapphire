@@ -33,11 +33,11 @@ trap 'rm -rf -- "$work"' EXIT
 
 if [[ $fresh == 1 ]]; then
     echo "Taking a fresh backup on $host"
-    remote 'sudo -n systemctl start sapphire-backup.service'
+    remote 'backup-run'
 fi
 
 echo "Pulling the newest archive from $host"
-remote 'sudo -n /usr/local/sbin/sapphire-backup-fetch' > "$out/archive.sqlite3.gz" 2> "$work/fetch.txt"
+remote 'backup-fetch' > "$out/archive.sqlite3.gz" 2> "$work/fetch.txt"
 
 archive=$(sed -n 's/^archive=//p' "$work/fetch.txt" | head -n 1)
 expected=$(sed -n 's/^sha256=//p' "$work/fetch.txt" | head -n 1)
