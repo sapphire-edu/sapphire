@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::*;
+use crate::limit::{Class, MAX_TRACKED};
 
 const ORIGIN: &str = "https://sapphire.example";
 const ISSUER: &str = "https://clerk.example";
@@ -86,6 +87,7 @@ impl TestApp {
             db: db.clone(),
             clerk: Arc::new(clerk),
             changes: broadcast::channel(8).0,
+            limiter: Limiter::new(60.0, 1200.0),
         };
         Self {
             router: router(app, ORIGIN.parse().unwrap()),
@@ -396,6 +398,100 @@ async fn schedules_are_newest_first_and_read_only() {
             .await
             .status(),
         StatusCode::METHOD_NOT_ALLOWED
+    );
+}
+
+const CLIENT: &str = "cf-connecting-ip";
+
+fn from(ip: &'static str) -> Builder {
+    Request::get("/me").header(CLIENT, ip)
+}
+
+#[tokio::test]
+async fn rate_buckets_refill_by_time_and_stay_bounded() {
+    let limiter = Limiter::new(60.0, 1200.0);
+    let ip = "203.0.113.7".parse().unwrap();
+    let start = std::time::Instant::now();
+    for _ in 0..30 {
+        assert_eq!(limiter.check(ip, Class::Unauthenticated, start), None);
+    }
+    let retry = limiter.check(ip, Class::Unauthenticated, start).unwrap();
+    assert!(
+        retry > Duration::from_millis(900) && retry <= Duration::from_secs(1),
+        "{retry:?}"
+    );
+    // One token per second, so three seconds buys three requests rather than a fresh burst.
+    let later = start + Duration::from_secs(3);
+    for _ in 0..3 {
+        assert_eq!(limiter.check(ip, Class::Unauthenticated, later), None);
+    }
+    assert!(limiter.check(ip, Class::Unauthenticated, later).is_some());
+    // Addresses are independent, and so are the two classes.
+    assert_eq!(
+        limiter.check(
+            "198.51.100.9".parse().unwrap(),
+            Class::Unauthenticated,
+            later
+        ),
+        None
+    );
+    assert_eq!(limiter.check(ip, Class::Authenticated, later), None);
+    // An address flood is capped instead of growing the map without limit.
+    for index in 0..(MAX_TRACKED as u32 + 500) {
+        let ip = std::net::Ipv4Addr::from(index | 0x0a00_0000).into();
+        limiter.check(ip, Class::Unauthenticated, later);
+    }
+    assert!(limiter.tracked() <= MAX_TRACKED, "{}", limiter.tracked());
+}
+
+#[tokio::test]
+async fn unauthenticated_flood_is_throttled_but_students_and_preflights_are_not() {
+    let app = TestApp::new();
+    for _ in 0..30 {
+        assert_eq!(
+            app.send(from("203.0.113.7"), "", Value::Null)
+                .await
+                .status(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    let response = app.send(from("203.0.113.7"), "", Value::Null).await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+    let retry: u64 = response.headers()[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=2).contains(&retry), "{retry}");
+    // A neighbour on another address is untouched.
+    assert_eq!(
+        app.send(from("198.51.100.9"), "", Value::Null)
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    // A signed-in student behind the throttled address has their own generous bucket.
+    let student = token(&claims("student", false));
+    for _ in 0..40 {
+        assert_eq!(app.get("/me", &student).await["isFriend"], false);
+    }
+    // Preflights carry no work, so an exhausted address still gets its CORS answer.
+    for _ in 0..31 {
+        app.send(from("198.51.100.20"), "", Value::Null).await;
+    }
+    let preflight = Request::builder()
+        .method(Method::OPTIONS)
+        .uri("/me/data")
+        .header(CLIENT, "198.51.100.20")
+        .header(header::ORIGIN, ORIGIN)
+        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "PUT");
+    assert_eq!(
+        app.send(preflight, "", Value::Null).await.status(),
+        StatusCode::OK
     );
 }
 
