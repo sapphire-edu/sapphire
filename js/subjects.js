@@ -39,15 +39,15 @@ function renderAssessmentComponents() {
       </label>
       <label class="field" style="flex: 1 1 80px; margin: 0;">
         <span>Score</span>
-        <input class="component-input" type="number" placeholder="10" step="0.1" min="0" value="${comp.score != null ? escapeAttr(comp.score) : ''}" data-index="${i}" data-field="score" required>
+        <input class="component-input" type="number" placeholder="10" step="0.1" min="0" value="${escapeAttr(comp.score)}" data-index="${i}" data-field="score" required>
       </label>
       <label class="field" style="flex: 1 1 80px; margin: 0;">
         <span>Total</span>
-        <input class="component-input" type="number" placeholder="10" step="0.1" min="0.1" value="${comp.total != null ? escapeAttr(comp.total) : ''}" data-index="${i}" data-field="total" required>
+        <input class="component-input" type="number" placeholder="10" step="0.1" min="0.1" value="${escapeAttr(comp.total)}" data-index="${i}" data-field="total" required>
       </label>
       <label class="field" style="flex: 1 1 80px; margin: 0;">
         <span>Wt(%)</span>
-        <input class="component-input" type="number" placeholder="20" step="0.1" min="0" value="${comp.weight != null ? escapeAttr(comp.weight) : ''}" data-index="${i}" data-field="weight">
+        <input class="component-input" type="number" placeholder="20" step="0.1" min="0" value="${escapeAttr(comp.weight)}" data-index="${i}" data-field="weight">
       </label>
       <button type="button" class="icon-button" style="color: var(--danger); margin-bottom: 6px; flex-shrink: 0;" data-action="remove-component" data-index="${i}">
         <i class="ph ph-trash" aria-hidden="true"></i>
