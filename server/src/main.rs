@@ -1,6 +1,7 @@
 mod api;
 mod auth;
 mod db;
+mod limit;
 
 use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc, time::Duration};
 
@@ -8,6 +9,7 @@ use axum::{
     Router,
     extract::{DefaultBodyLimit, State},
     http::{HeaderName, HeaderValue, Method, StatusCode, header},
+    middleware,
     response::{
         IntoResponse, Response, Sse,
         sse::{Event, KeepAlive},
@@ -27,32 +29,58 @@ use tower_http::{
 
 use auth::{Clerk, Friend};
 use db::Database;
+use limit::Limiter;
 
 #[derive(Clone)]
 struct App {
     db: Database,
     clerk: Arc<Clerk>,
     changes: broadcast::Sender<&'static str>,
+    limiter: Limiter,
 }
 
 #[derive(Debug)]
-struct Error(StatusCode);
+struct Error(StatusCode, Option<u64>);
 type Result<T> = std::result::Result<T, Error>;
+
+impl Error {
+    fn new(status: StatusCode) -> Self {
+        Self(status, None)
+    }
+
+    /// A throttled request; the seconds to wait travel in `Retry-After`.
+    fn limited(retry: Duration) -> Self {
+        Self(
+            StatusCode::TOO_MANY_REQUESTS,
+            Some(retry.as_secs_f64().ceil().max(1.0) as u64),
+        )
+    }
+}
 
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
-        (
-            self.0,
-            self.0.canonical_reason().unwrap_or("Request failed"),
+        let Self(status, retry_after) = self;
+        let mut response = (
+            status,
+            status.canonical_reason().unwrap_or("Request failed"),
         )
-            .into_response()
+            .into_response();
+        if let Some(seconds) = retry_after {
+            let headers = response.headers_mut();
+            headers.insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+            headers.insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, no-store"),
+            );
+        }
+        response
     }
 }
 
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Self {
         eprintln!("SQLite: {error}");
-        Self(StatusCode::INTERNAL_SERVER_ERROR)
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR)
     }
 }
 
@@ -115,6 +143,8 @@ fn router(app: App, origin: HeaderValue) -> Router {
         .route("/schedules", get(api::schedules))
         .route("/events", get(events))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+        // Inside the header layers, so a 429 carries the same security headers as any other reply.
+        .layer(middleware::from_fn_with_state(app.clone(), limit::throttle))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("private, no-store"),
@@ -159,6 +189,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         db: Database::open(std::path::Path::new(&env::var("SAPPHIRE_DB")?))?,
         clerk: Arc::new(clerk),
         changes: broadcast::channel(64).0,
+        limiter: Limiter::from_env()?,
     };
     let address: SocketAddr = env::var("SAPPHIRE_LISTEN")
         .unwrap_or_else(|_| "127.0.0.1:8080".into())

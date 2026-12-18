@@ -38,7 +38,7 @@ pub(crate) async fn get_data(State(app): State<App>, user: User) -> Result<Json<
                     }))
                 })
                 .optional()?
-                .ok_or(Error(StatusCode::NOT_FOUND))
+                .ok_or(Error::new(StatusCode::NOT_FOUND))
         })
         .await
 }
@@ -84,7 +84,7 @@ pub(crate) async fn save_data(
     Json(data): Json<Gradebook>,
 ) -> Result<StatusCode> {
     if serde_json::from_str::<JsonObject>(&data.payload).is_err() {
-        return Err(Error(StatusCode::BAD_REQUEST));
+        return Err(Error::new(StatusCode::BAD_REQUEST));
     }
     app.db.run_write(move |db| {
         db.prepare_cached("INSERT INTO user_data (user_id,user_name,payload,updated_at)
@@ -176,7 +176,7 @@ pub(crate) async fn get_mark(
                 .query_row([&id], mark)
                 .optional()?
                 .map(Json)
-                .ok_or(Error(StatusCode::NOT_FOUND))
+                .ok_or(Error::new(StatusCode::NOT_FOUND))
         })
         .await
 }
@@ -208,7 +208,7 @@ pub(crate) async fn save_mark(
     Json(mark): Json<MarkInput>,
 ) -> Result<StatusCode> {
     if mark.total <= 0.0 {
-        return Err(Error(StatusCode::BAD_REQUEST));
+        return Err(Error::new(StatusCode::BAD_REQUEST));
     }
     // If-Match: * is the adapter's update-existing operation. A deleted entry stays deleted.
     let existing_only = headers.get(header::IF_MATCH).is_some_and(|v| v == "*");
@@ -238,7 +238,7 @@ pub(crate) async fn save_mark(
                 })?
                 .execute(fields)?;
             if changed == 0 {
-                return Err(Error(if existing_only {
+                return Err(Error::new(if existing_only {
                     StatusCode::NOT_FOUND
                 } else {
                     StatusCode::FORBIDDEN
@@ -263,7 +263,7 @@ pub(crate) async fn delete_mark(
                 .execute(params![id, user.id])?
                 == 0
             {
-                return Err(Error(StatusCode::NOT_FOUND));
+                return Err(Error::new(StatusCode::NOT_FOUND));
             }
             Ok(())
         })

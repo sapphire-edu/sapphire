@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found — Sapphire</title>
+    <link rel="icon" href="/favicon.png" />
+    <style>
+      /* Self-contained on purpose: an error page must render even if the rest of the site cannot,
+         and it carries no script so the product host's CSP stays strict. Colours are the app's
+         v2 palette (css/v2/tokens.css). */
+      :root {
+        color-scheme: light dark;
+        --bg: #fafafa;
+        --surface: #ffffff;
+        --text: #171717;
+        --muted: #5e5e5e;
+        --line: #e6e6e6;
+        --accent: #0a84ff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0a0a;
+          --surface: #141414;
+          --text: #ededed;
+          --muted: #a1a1a1;
+          --line: #222222;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        place-items: center;
+        padding: 2rem 1.25rem;
+        font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.55;
+        color: var(--text);
+        background: var(--bg);
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        display: grid;
+        gap: 1rem;
+        width: 100%;
+        max-width: 33rem;
+        text-align: center;
+        justify-items: center;
+      }
+      img {
+        display: block;
+      }
+      .code {
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.6rem;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        justify-content: center;
+        margin-top: 0.5rem;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 1.1rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-weight: 500;
+        color: inherit;
+        text-decoration: none;
+        background: var(--surface);
+      }
+      a.primary {
+        border-color: transparent;
+        background: var(--accent);
+        color: #fff;
+      }
+      a:hover {
+        filter: brightness(0.97);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/favicon.png" alt="" width="40" height="40" />
+      <span class="code">Error 404</span>
+      <h1>This page doesn’t exist</h1>
+      <p>The link may be broken or the page may have moved. Everything else still works.</p>
+      <div class="actions">
+        <a class="primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+        <a href="/">Back to the home page</a>
+      </div>
+    </main>
+  </body>
+</html>
