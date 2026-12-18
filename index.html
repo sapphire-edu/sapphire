@@ -4,15 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <link rel="icon" href="favicon.png" />
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"
-    />
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css"
-    />
+    <link rel="stylesheet" href="css/vendor/webfonts.css" />
+    <link rel="stylesheet" href="css/vendor/phosphor-regular.css" />
+    <link rel="stylesheet" href="css/vendor/phosphor-bold.css" />
     <title>Sapphire</title>
     <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/v2/core.css" />
@@ -2514,7 +2510,7 @@
       </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/appwrite@13.0.1/dist/iife/sdk.min.js"></script>
+    <!-- clerk-sdk: replaced with the Clerk script tags by server/package_site.py -->
     <script src="js/constants.js"></script>
     <script src="js/backend-clerk.js"></script>
     <script src="js/backend.js"></script>

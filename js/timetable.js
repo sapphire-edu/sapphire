@@ -1397,7 +1397,7 @@ function renderTimetableMapList(timetable) {
             data-action="open-timetable-class"
             data-timetable-map-key="${escapeHtml(row.key)}"
             data-link-status="${statusKey}"
-            style="--class-color:${displayColor}"
+            style="--class-color:${safeColor(displayColor)}"
             title="${escapeHtml(subject ? `Linked to ${subject.name}` : status)}"
           >
             <span class="tt-class-icon">${subjectIconHtml(displayIcon, '')}</span>

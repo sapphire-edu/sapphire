@@ -1,7 +1,5 @@
 /* Fonts, tokens, popup borders and menu layering. */
 
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap");
-
 /*
  * Sapphire design.
  * Flat, neutral surfaces with one accent colour (from the chosen theme), Space Grotesk type and
@@ -11,8 +9,7 @@
 
 @font-face {
   font-family: "lucide";
-  src: url("https://unpkg.com/lucide-static@0.460.0/font/lucide.woff2") format("woff2"),
-    url("https://unpkg.com/lucide-static@0.460.0/font/lucide.woff") format("woff");
+  src: url("../vendor/fonts/lucide.woff2") format("woff2");
   font-display: block;
 }
 

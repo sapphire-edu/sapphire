@@ -12,7 +12,7 @@ function renderQuickAddMenu() {
     .map(
       (subject) => `
         <button class="quick-add-item" type="button" role="menuitem" data-quick-add-subject="${escapeHtml(subject.id)}">
-          <span class="quick-add-icon" style="background:${subject.color}">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
+          <span class="quick-add-icon" style="background:${safeColor(subject.color)}">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
           <span>${escapeHtml(subject.name)}</span>
         </button>
       `
@@ -252,7 +252,7 @@ function subjectIconHtml(name, className = 'button-icon') {
 // A subject's own icon in its colour, used wherever a plain colour dot used to sit.
 function subjectMarkHtml(icon, subjectName, color, className = '') {
   const classes = `v2-subject-mark${className ? ` ${className}` : ''}`;
-  return `<span class="${classes}" style="--subject-color:${color}" aria-hidden="true">${iconHtml(resolveSubjectIcon(icon, subjectName), '')}</span>`;
+  return `<span class="${classes}" style="--subject-color:${safeColor(color)}" aria-hidden="true">${iconHtml(resolveSubjectIcon(icon, subjectName), '')}</span>`;
 }
 
 function buildIconCarouselItems(selectedIcon, action, otherAction, dataAttrs = '') {

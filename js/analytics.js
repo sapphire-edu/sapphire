@@ -128,13 +128,13 @@ function buildAnalyticsSubjectRowV2(subject) {
   }
 
   return `
-    <button class="v2-an-subject" type="button" data-action="open-subject" data-id="${subject.id}" style="--subject-color:${subject.color}">
+    <button class="v2-an-subject" type="button" data-action="open-subject" data-id="${escapeAttr(subject.id)}" style="--subject-color:${safeColor(subject.color)}">
       <span class="v2-subject-icon">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
       <span class="v2-subject-main">
         <span class="v2-subject-name">${escapeHtml(subject.name)}</span>
         <span class="v2-subject-meta">${metaParts.join(' · ')}</span>
       </span>
-      <span class="v2-an-spark" aria-hidden="true"><canvas data-chart="v2-spark" data-id="${subject.id}"></canvas></span>
+      <span class="v2-an-spark" aria-hidden="true"><canvas data-chart="v2-spark" data-id="${escapeAttr(subject.id)}"></canvas></span>
       <span class="v2-an-target${hasTarget ? '' : ' is-empty'}">
         <span class="v2-subject-progress" aria-hidden="true">
           <span class="v2-subject-fill" style="width:${average}%"></span>
@@ -230,7 +230,7 @@ function renderAnalyticsV2() {
             const percent = assessment.total > 0 ? (assessment.score / assessment.total) * 100 : 0;
             const rel = relativeMarkParts(relative, assessment.subjectId, percent);
             return `
-              <button class="v2-an-recent" type="button" data-action="open-subject" data-id="${assessment.subjectId}" style="--subject-color:${assessment.subjectColor}">
+              <button class="v2-an-recent" type="button" data-action="open-subject" data-id="${escapeAttr(assessment.subjectId)}" style="--subject-color:${safeColor(assessment.subjectColor)}">
                 ${subjectMarkHtml(assessment.subjectIcon, assessment.subjectName, assessment.subjectColor, 'v2-an-recent-mark')}
                 <span class="v2-an-recent-main">
                   <span class="v2-an-recent-title"><span class="v2-an-recent-name">${escapeHtml(assessment.name)}</span>${rel.best}</span>
@@ -669,7 +669,7 @@ function renderAnalyticsOverallSpreadV2() {
         <span class="an-spread-sd" style="${scale.span(spread.mean - spread.sd, spread.mean + spread.sd)}"></span>
         <span class="an-spread-mean" style="left:${scale.at(spread.mean)}"></span>
         ${outlierMarks.map(({ subject, assessment, percent }) => `
-          <span class="an-spread-outlier-label" style="left:${scale.at(percent)};--subject-color:${subject.color}"
+          <span class="an-spread-outlier-label" style="left:${scale.at(percent)};--subject-color:${safeColor(subject.color)}"
             title="${escapeHtml(`${subject.name} · ${assessment.name}: ${f(percent)}%`)}">
             ${iconHtml(resolveSubjectIcon(subject.icon, subject.name), '')}${f(percent)}
           </span>
@@ -748,8 +748,8 @@ function renderAnalyticsSubjectSpreadV2() {
       ? `${subject.name}: 1 mark, ${f(spread.min)}%.`
       : `${subject.name}: ${spread.n} marks. Minimum ${f(spread.min)}, Q1 ${f(spread.q1)}, median ${f(spread.median)}, Q3 ${f(spread.q3)}, maximum ${f(spread.max)}. IQR ${f(spread.iqr)}, mean ${f(spread.mean)}, SD ${f(spread.sd)}.${spread.outliers.length ? ` Outliers: ${spread.outliers.map(f).join(', ')}.` : ''}`;
     return `
-      <button class="an-spread-row" type="button" data-action="open-subject" data-id="${subject.id}"
-        style="--subject-color:${subject.color}" aria-label="${escapeHtml(label)} Open subject.">
+      <button class="an-spread-row" type="button" data-action="open-subject" data-id="${escapeAttr(subject.id)}"
+        style="--subject-color:${safeColor(subject.color)}" aria-label="${escapeHtml(label)} Open subject.">
         <span class="an-spread-name">
           ${subjectMarkHtml(subject.icon, subject.name, subject.color)}
           <span class="an-spread-name-text">${escapeHtml(subject.name)}</span>
@@ -1021,12 +1021,12 @@ function renderSubjectsChart() {
             class="chart-key-item${hiddenSubjectsChartIds.has(subject.id) ? ' is-hidden' : ''}"
             type="button"
             data-action="toggle-subject-line"
-            data-subject-id="${subject.id}"
+            data-subject-id="${escapeAttr(subject.id)}"
             aria-pressed="${hiddenSubjectsChartIds.has(subject.id) ? 'false' : 'true'}"
-            title="Click to ${hiddenSubjectsChartIds.has(subject.id) ? 'show' : 'hide'} ${subject.name}"
+            title="Click to ${hiddenSubjectsChartIds.has(subject.id) ? 'show' : 'hide'} ${escapeAttr(subject.name)}"
           >
-            <span class="chart-key-swatch" style="--swatch:${subject.color}"></span>
-            ${subject.name}${subject.average !== null ? `<span class="chart-key-value v2-only">${subject.average.toFixed(1)}%</span>` : ''}
+            <span class="chart-key-swatch" style="--swatch:${safeColor(subject.color)}"></span>
+            ${escapeHtml(subject.name)}${subject.average !== null ? `<span class="chart-key-value v2-only">${subject.average.toFixed(1)}%</span>` : ''}
           </button>
         `
       )
