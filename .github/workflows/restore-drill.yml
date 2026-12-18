@@ -32,9 +32,9 @@ jobs:
           if [[ -n "$RUN_ID" ]]; then
             run=$RUN_ID
           else
-            found=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-              --jq '[.[].artifacts[] | select(.expired == false and (.name | startswith("sapphire-backup-")))]
-                    | sort_by(.created_at) | last | .workflow_run.id // empty')
+            found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+              | jq -s -r '[.[].artifacts[] | select(.expired == false and (.name | startswith("sapphire-backup-")))]
+                           | sort_by(.created_at) | last | .workflow_run.id // empty')
             if [[ -z "$found" ]]; then
               echo 'No off-site backup artifact exists in the last 90 days: the nightly backup is not running' >&2
               exit 1
