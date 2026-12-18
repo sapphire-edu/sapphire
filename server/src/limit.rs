@@ -51,15 +51,17 @@ pub(crate) const UNAUTHENTICATED_PER_MINUTE: f64 = 60.0;
 ///
 /// Sizing, from the fanout above: one address carries `devices x rows x pages / 25` requests a
 /// second, where `rows` is how many presence rows are heartbeating app-wide and `pages` is
-/// `ceil(rows / 100)` because `listAll` pages at 100 (js/backend-clerk.js). 200/s therefore covers
-/// 30 devices up to ~166 heartbeating users on one page, or ~83 users once paging starts. At the
-/// cutover export's 14 accounts a 30-device classroom is ~17/s, twelve times under. Raise
-/// `SAPPHIRE_AUTHENTICATED_PER_MINUTE` when a real room needs more; the per-account tier below is
-/// what keeps a single client from spending this.
+/// `rows / 100 + 1`, because `listAll` asks for another page whenever one comes back full
+/// (js/backend-clerk.js) — 100 rows is already two requests per refetch. One page (at most 99 rows)
+/// tops out at 118/s for 30 devices, while 100 rows takes that room to 240/s, so this ceiling binds
+/// at 100 heartbeating users. At the cutover export's 14 accounts a 30-device classroom is ~17/s.
+/// Raise `SAPPHIRE_AUTHENTICATED_PER_MINUTE` when a real room needs more; the per-account tier
+/// below is what keeps a single client from spending it.
 pub(crate) const AUTHENTICATED_PER_MINUTE: f64 = 12000.0;
 /// One account, so a single client cannot spend the address ceiling on its own. A client refetches
-/// `rows x pages / 25` times a second, so this binds at ~250 heartbeating users on one page or
-/// ~125 once paging starts. Also `SAPPHIRE_USER_PER_MINUTE`.
+/// `rows x pages / 25` times a second: a single page (at most 99 rows) is at most 3.96/s and cannot
+/// bind, and paging starts to bind at ~125 rows. Also `SAPPHIRE_USER_PER_MINUTE`. Nothing in this
+/// crate prunes presence rows, so `rows` only grows.
 pub(crate) const USER_PER_MINUTE: f64 = 600.0;
 
 pub(crate) const UNVERIFIED_PER_MINUTE: f64 = 600.0;
