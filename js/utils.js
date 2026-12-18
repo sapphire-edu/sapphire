@@ -99,6 +99,16 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+// Attribute values need quotes and backticks neutralised as well as tags.
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/`/g, '&#96;');
+}
+
+// Only a hex colour may reach a style attribute; anything else would be CSS injection.
+function safeColor(value) {
+  return normalizeColorValue(value) || 'var(--accent)';
+}
+
 function dateStringValue(value) {
   if (!value) return 0;
   if (typeof value === 'string') {
@@ -237,21 +247,21 @@ function buildUpcomingList(items, options = {}) {
       const isAssessment = upcomingType === 'assessment';
       const metaParts = [];
       if (options.showSubject && item.subjectName) {
-        metaParts.push(item.subjectName);
+        metaParts.push(escapeHtml(item.subjectName));
       }
-      metaParts.push(formatDate(item.date));
+      metaParts.push(escapeHtml(formatDate(item.date)));
       if (item.notes) {
-        metaParts.push(item.notes);
+        metaParts.push(escapeHtml(item.notes));
       }
       const metaText = metaParts.join(' · ');
       const overdue = !isAssessment && isPastDate(item.date);
       const typeTagHtml = `<span class="upcoming-tag">${isAssessment ? 'Assessment' : 'Homework'}</span>`;
       const overdueTagHtml = overdue ? '<span class="upcoming-tag is-overdue">Overdue</span>' : '';
       const completeHtml = isAssessment
-        ? `<button class="ghost-button ghost-button--small" type="button" data-action="complete-upcoming" data-subject-id="${item.subjectId}" data-upcoming-id="${item.id}">Add marks</button>`
+        ? `<button class="ghost-button ghost-button--small" type="button" data-action="complete-upcoming" data-subject-id="${escapeAttr(item.subjectId)}" data-upcoming-id="${escapeAttr(item.id)}">Add marks</button>`
         : '';
       const removeHtml = options.allowRemove
-        ? `<button class="delete-button upcoming-remove" data-action="delete-upcoming" data-subject-id="${item.subjectId}" data-upcoming-id="${item.id}" aria-label="Remove ${escapeHtml(item.name)}"><i class="ph ph-x v2-only" aria-hidden="true"></i><span class="upcoming-remove-label">Remove</span></button>`
+        ? `<button class="delete-button upcoming-remove" data-action="delete-upcoming" data-subject-id="${escapeAttr(item.subjectId)}" data-upcoming-id="${escapeAttr(item.id)}" aria-label="Remove ${escapeHtml(item.name)}"><i class="ph ph-x v2-only" aria-hidden="true"></i><span class="upcoming-remove-label">Remove</span></button>`
         : '';
       const dotHtml = !item.subjectColor
         ? ''
@@ -260,14 +270,14 @@ function buildUpcomingList(items, options = {}) {
         <div
           class="upcoming-item"
           data-action="edit-upcoming"
-          data-subject-id="${item.subjectId}"
-          data-upcoming-id="${item.id}"
+          data-subject-id="${escapeAttr(item.subjectId)}"
+          data-upcoming-id="${escapeAttr(item.id)}"
           role="button"
           tabindex="0"
-          aria-label="Edit ${item.name}"
+          aria-label="Edit ${escapeHtml(item.name)}"
         >
           <div>
-            <div class="upcoming-name">${dotHtml}${item.name}</div>
+            <div class="upcoming-name">${dotHtml}${escapeHtml(item.name)}</div>
             <div class="upcoming-meta">${metaText}</div>
           </div>
           <div class="upcoming-right">
@@ -367,6 +377,6 @@ function cryptoRandomId() {
 function formatDate(value) {
   if (!value) return '--';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) return '--';
   return date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 }

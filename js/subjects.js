@@ -35,19 +35,19 @@ function renderAssessmentComponents() {
     <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: var(--surface-hover); padding: 12px; border-radius: 8px; margin-bottom: 8px;">
       <label class="field" style="flex: 1 1 120px; margin: 0;">
         <span>Component name</span>
-        <input class="component-input" type="text" placeholder="e.g. Part A" value="${comp.name}" data-index="${i}" data-field="name" required>
+        <input class="component-input" type="text" placeholder="e.g. Part A" value="${escapeAttr(comp.name)}" data-index="${i}" data-field="name" required>
       </label>
       <label class="field" style="flex: 1 1 80px; margin: 0;">
         <span>Score</span>
-        <input class="component-input" type="number" placeholder="10" step="0.1" min="0" value="${comp.score !== null ? comp.score : ''}" data-index="${i}" data-field="score" required>
+        <input class="component-input" type="number" placeholder="10" step="0.1" min="0" value="${comp.score != null ? escapeAttr(comp.score) : ''}" data-index="${i}" data-field="score" required>
       </label>
       <label class="field" style="flex: 1 1 80px; margin: 0;">
         <span>Total</span>
-        <input class="component-input" type="number" placeholder="10" step="0.1" min="0.1" value="${comp.total !== null ? comp.total : ''}" data-index="${i}" data-field="total" required>
+        <input class="component-input" type="number" placeholder="10" step="0.1" min="0.1" value="${comp.total != null ? escapeAttr(comp.total) : ''}" data-index="${i}" data-field="total" required>
       </label>
       <label class="field" style="flex: 1 1 80px; margin: 0;">
         <span>Wt(%)</span>
-        <input class="component-input" type="number" placeholder="20" step="0.1" min="0" value="${comp.weight !== null ? comp.weight : ''}" data-index="${i}" data-field="weight">
+        <input class="component-input" type="number" placeholder="20" step="0.1" min="0" value="${comp.weight != null ? escapeAttr(comp.weight) : ''}" data-index="${i}" data-field="weight">
       </label>
       <button type="button" class="icon-button" style="color: var(--danger); margin-bottom: 6px; flex-shrink: 0;" data-action="remove-component" data-index="${i}">
         <i class="ph ph-trash" aria-hidden="true"></i>
@@ -227,7 +227,7 @@ function openSubjectModal(subjectId) {
 
   const countText = `${subject.assessments.length} assessment${subject.assessments.length === 1 ? '' : 's'}`;
   // The subject's icon leads the title, and the average and grade sit large under it.
-  elements.subjectModalTitle.innerHTML = `<span class="v2-subject-icon subject-modal-icon" style="--subject-color:${subject.color}" aria-hidden="true">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span><span>${escapeHtml(subject.name)}</span>`;
+  elements.subjectModalTitle.innerHTML = `<span class="v2-subject-icon subject-modal-icon" style="--subject-color:${safeColor(subject.color)}" aria-hidden="true">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span><span>${escapeHtml(subject.name)}</span>`;
   if (elements.subjectModalMeta) {
     const scoreHtml = stats.average === null
       ? ''
@@ -248,17 +248,17 @@ function openSubjectModal(subjectId) {
           return `
             <div class="history-item">
               <div>
-                <div class="history-name">${assessment.name}${rel.best}</div>
+                <div class="history-name">${escapeHtml(assessment.name)}${rel.best}</div>
                 <div class="history-meta">${assessment.score} / ${assessment.total} · ${percent.toFixed(1)}% · ${grade}${weight}${rel.z ? ` ${rel.z}` : ''}</div>
               </div>
               <div class="history-right">
                 <div class="history-date">${formatDate(assessment.date)}</div>
                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
-                  <button class="ghost-button ghost-button--small" data-action="edit-assessment" data-subject-id="${subject.id}" data-assessment-id="${assessment.id}">Edit</button>
-                  <button class="ghost-button ghost-button--small${assessment.leaderboardDocId ? ' is-shared' : ''}" data-action="share-assessment" data-subject-id="${subject.id}" data-assessment-id="${assessment.id}" ${canShare ? '' : 'hidden'}>
+                  <button class="ghost-button ghost-button--small" data-action="edit-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}">Edit</button>
+                  <button class="ghost-button ghost-button--small${assessment.leaderboardDocId ? ' is-shared' : ''}" data-action="share-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}" ${canShare ? '' : 'hidden'}>
                     ${assessment.leaderboardDocId ? '<i class="ph ph-cloud-check" style="margin-right:4px;"></i>Shared' : '<i class="ph ph-share-network" style="margin-right:4px;"></i>Share'}
                   </button>
-                  <button class="delete-button" data-action="delete-assessment" data-subject-id="${subject.id}" data-assessment-id="${assessment.id}">Remove</button>
+                  <button class="delete-button" data-action="delete-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}">Remove</button>
                 </div>
               </div>
             </div>
@@ -522,7 +522,7 @@ function buildSubjectSpreadHtml(subject) {
   const f = (value) => value.toFixed(1);
   const stat = (label, value, extra = '') => `<div class="subject-spread-stat${extra}"><dt>${label}</dt><dd>${value}</dd></div>`;
   return `
-    <section class="subject-spread" style="--subject-color:${subject.color}" aria-label="${escapeHtml(`Spread of ${subject.name} marks: ${spreadTooltipText(subject.name, spread).replace(/\n/g, '. ')}`)}">
+    <section class="subject-spread" style="--subject-color:${safeColor(subject.color)}" aria-label="${escapeHtml(`Spread of ${subject.name} marks: ${spreadTooltipText(subject.name, spread).replace(/\n/g, '. ')}`)}">
       <div class="subject-spread-head">
         <h3 class="subject-spread-title">Spread</h3>
         <span class="subject-spread-desc">${spread.n} marks, each counted once</span>
@@ -882,10 +882,10 @@ function renderSubjectsOrderList() {
     .map((subject) => {
       const subjectIcon = subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name));
       return `
-        <div class="order-item" data-order-item="true" data-id="${subject.id}" draggable="true">
+        <div class="order-item" data-order-item="true" data-id="${escapeAttr(subject.id)}" draggable="true">
           <div class="order-left">
-            <span class="order-icon" style="--swatch:${subject.color}">${subjectIcon}</span>
-            <div class="order-name">${subject.name}</div>
+            <span class="order-icon" style="--swatch:${safeColor(subject.color)}">${subjectIcon}</span>
+            <div class="order-name">${escapeHtml(subject.name)}</div>
           </div>
           <div class="order-handle" aria-hidden="true">
             <i class="ph ph-dots-six-vertical"></i>
@@ -1167,7 +1167,7 @@ function buildV2SubjectRow(subject) {
     );
   }
   return `
-    <button class="v2-subject-row" type="button" data-action="open-subject" data-id="${subject.id}" style="--subject-color:${subject.color}">
+    <button class="v2-subject-row" type="button" data-action="open-subject" data-id="${escapeAttr(subject.id)}" style="--subject-color:${safeColor(subject.color)}">
       <span class="v2-subject-icon">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
       <span class="v2-subject-main">
         <span class="v2-subject-name">${escapeHtml(subject.name)}</span>
@@ -1264,14 +1264,14 @@ function renderAssessmentSortState() {
 // Uses the same data-action buttons so the table's click handler works.
 function buildAssessmentRowV2(row) {
   const { assessment, percent, grade } = row;
-  const ids = `data-subject-id="${assessment.subjectId}" data-assessment-id="${assessment.id}"`;
+  const ids = `data-subject-id="${escapeAttr(assessment.subjectId)}" data-assessment-id="${escapeAttr(assessment.id)}"`;
   const shared = Boolean(assessment.leaderboardDocId);
   const name = escapeHtml(assessment.name);
   const rel = relativeMarkParts(row.relative || new Map(), assessment.subjectId, percent);
   return `
     <tr class="v2-an-row">
       <td class="v2-an-cell-subject">
-        <span class="v2-an-subject-cell" style="--subject-color:${assessment.subjectColor}">
+        <span class="v2-an-subject-cell" style="--subject-color:${safeColor(assessment.subjectColor)}">
           ${subjectMarkHtml(assessment.subjectIcon, assessment.subjectName, assessment.subjectColor)}
           <span class="v2-an-subject-name">${escapeHtml(assessment.subjectName)}</span>
         </span>
@@ -1391,7 +1391,7 @@ function renderUpcomingSubjectSelect() {
   elements.upcomingSubjectSelect.disabled = false;
   const currentValue = elements.upcomingSubjectSelect.value;
   elements.upcomingSubjectSelect.innerHTML = state.data.subjects
-    .map((subject) => `<option value="${subject.id}">${subject.name}</option>`)
+    .map((subject) => `<option value="${escapeAttr(subject.id)}">${escapeHtml(subject.name)}</option>`)
     .join('');
   if (currentValue) {
     elements.upcomingSubjectSelect.value = currentValue;

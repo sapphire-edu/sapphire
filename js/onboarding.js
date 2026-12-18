@@ -173,9 +173,9 @@ function addCustomElectiveRow(initial = {}) {
       class="custom-elective-name"
       name="customElectiveName"
       placeholder="Subject name"
-      value="${subjectName}"
+      value="${escapeAttr(subjectName)}"
     />
-    <input type="hidden" name="customElectiveIcon" value="${subjectIcon}" />
+    <input type="hidden" name="customElectiveIcon" value="${escapeAttr(subjectIcon)}" />
     <div class="custom-elective-carousel">
       ${iconCarousel}
     </div>
