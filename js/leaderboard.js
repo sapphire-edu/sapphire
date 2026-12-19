@@ -19,6 +19,13 @@ let leaderboardSyncQueued = false;
 // True while a read is in flight, so an empty list can tell "nothing shared" from "not yet back".
 let leaderboardLoading = false;
 
+// The handle the board on screen belongs to: the live profile, or the cache's record of it while
+// offline. '' means this device cannot say who "you" is.
+let leaderboardViewer = '';
+
+// The row a detail popup was opened from, so closing it puts the keyboard back where it started.
+let leaderboardReturnFocus = null;
+
 // The social layer is open to every signed-in student: what decides who appears on it is the
 // friend graph, not a flag. A student without a username still sees the tab, pointing at the prompt.
 async function syncSocialSurfaces() {
@@ -45,7 +52,7 @@ async function syncSocialSurfaces() {
     // show it, labelled, rather than an empty room.
     const cached = readLeaderboardCache();
     if (cached?.docs.length) {
-      renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt });
+      renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt, cachedUsername: cached.username });
     } else {
       renderLeaderboardView([]);
     }
@@ -634,6 +641,7 @@ function fetchAllLeaderboardDocs() {
 // The cache holds what the student last saw, tied to the account it was read for. It is painted
 // only when a read fails: nothing here satisfies a write or a friend action, and a fresh online
 // read replaces the whole entry rather than merging into it, so a name never outlives a friendship.
+// The handle rides along because offline there is no live profile to say which row is the caller's.
 function saveLeaderboardCache(docs) {
   const owner = cloudState.user?.id;
   if (!owner) return;
@@ -641,6 +649,7 @@ function saveLeaderboardCache(docs) {
     LEADERBOARD_CACHE_KEY,
     JSON.stringify({
       owner,
+      username: profileUsername() || null,
       fetchedAt: Date.now(),
       docs: docs.slice(-LEADERBOARD_CACHE_MAX_DOCS),
     })
@@ -656,7 +665,13 @@ function readLeaderboardCache() {
     // — the session check needs the network — so the device's own session stands in for it; the
     // cache is dropped the moment that session ends.
     if (owner ? value.owner !== owner : !backend.auth?.hasSession) return null;
-    return { fetchedAt: Number(value.fetchedAt) || 0, docs: value.docs };
+    return {
+      fetchedAt: Number(value.fetchedAt) || 0,
+      docs: value.docs,
+      // '' when the board was cached before this device knew the handle: "you" is then unknown,
+      // which the summary says by leaving the rank out rather than by printing a dash.
+      username: typeof value.username === 'string' ? value.username : '',
+    };
   } catch (_) {
     return null;
   }
@@ -704,15 +719,30 @@ async function fetchLeaderboard() {
     // Offline is not an error to report when there is a board to show instead.
     const cached = readLeaderboardCache();
     if (cached?.docs?.length) {
-      renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt });
+      renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt, cachedUsername: cached.username });
       return;
     }
     console.error('Leaderboard fetch error:', err);
     if (leaderboardDocs.length === 0) {
       elements.leaderboardList.removeAttribute('aria-busy');
-      elements.leaderboardList.innerHTML = '<div class="empty-state">Could not load leaderboard.</div>';
+      elements.leaderboardList.innerHTML = leaderboardLoadErrorHtml(err);
     }
   }
+}
+
+// A throttle is a wait, not a fault, and the rest of the app already says so in those words; both
+// reads offer the same way out, because a board that failed can always be asked for again.
+function leaderboardLoadErrorHtml(error) {
+  const throttled = error?.code === 429;
+  return leaderboardStateHtml(
+    throttled ? 'ph-hourglass' : 'ph-warning',
+    throttled ? 'Too many refreshes' : 'Could not load leaderboard.',
+    throttled ? 'Wait a minute and try again.' : 'Something went wrong on the way. Try again.',
+    `<button class="ghost-button with-icon" type="button" data-action="leaderboard-retry">
+      <i class="ph ph-arrows-clockwise button-icon" aria-hidden="true"></i>
+      Try again
+    </button>`,
+  );
 }
 function loadLeaderboardRankBaseline() {
   try {
@@ -878,11 +908,14 @@ function renderLeaderboardView(docs, options = {}) {
   if (!elements.leaderboardList) return;
   const phase = leaderboardPhase();
   const cached = readLeaderboardCache();
+  // Whichever state takes the list, it decides afresh who "you" is; only a board that painted
+  // rows leaves a handle behind.
+  leaderboardViewer = '';
   // A returning student's own board is already on the device: show it, labelled, instead of the
   // spinner while the session is still being decided. It never stands in for a signed-out answer —
   // a session that ended gets the sign-in state and no rows, whoever's cache is on the disk.
   if (phase === 'holding' && cached?.docs?.length) {
-    renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt });
+    renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt, cachedUsername: cached.username });
     return;
   }
   if (phase === 'holding') {
@@ -923,6 +956,11 @@ function renderLeaderboardView(docs, options = {}) {
 function renderLeaderboardBoard(docs, options = {}) {
   // A cached board is read out, never written back: it drives no movement, no rank baseline.
   const cachedAt = options.cachedAt || 0;
+  // Offline the profile read fails, so the caller's own row could not match "you" and the summary
+  // above it read "Your rank —" over the student's own average. The cache records whose board it
+  // is, and that stands in for the profile; with neither, "you" is unknown rather than absent.
+  const viewer = profileUsername() || (cachedAt ? options.cachedUsername || '' : '');
+  leaderboardViewer = viewer;
   elements.leaderboardList.removeAttribute('aria-busy');
   leaderboardDocs = docs;
   const summaryEl = document.getElementById('leaderboard-summary');
@@ -1038,7 +1076,7 @@ function renderLeaderboardBoard(docs, options = {}) {
   // A cached board informs nothing: the baseline and the movement column stay as they were.
   if (!cachedAt) updateLeaderboardRanks(selectedSubject, users);
 
-  const isCurrentUser = (name) => Boolean(profileUsername()) && usernameKey(name) === usernameKey(profileUsername());
+  const isCurrentUser = (name) => Boolean(viewer) && usernameKey(name) === usernameKey(viewer);
   const avatarInitials = (name) => {
     const letters = usernameInitials(name);
     return letters ? escapeHtml(letters) : '?';
@@ -1073,20 +1111,24 @@ function renderLeaderboardBoard(docs, options = {}) {
         <div class="lb-stat-sub">${sub}</div>
       </div>
     `;
-    summaryEl.innerHTML = [
-      cell('Your rank',
+    const cells = [
+      // No known handle, no "you" at all: those two lines are left out rather than printed as
+      // dashes that read like missing data over the student's own row.
+      viewer ? cell('Your rank',
         me ? `${me.tie ? '=' : '#'}${me.rank}<span class="lb-stat-of"> of ${users.length}</span>` : '—',
-        me ? (me.tie ? 'Tied — same score as another student' : meMove) : 'Share a mark to join'),
-      cell('Your average',
+        me ? (me.tie ? 'Tied — same score as another student' : meMove) : 'Share a mark to join') : '',
+      viewer ? cell('Your average',
         me ? `${me.average.toFixed(1)}%${meGrade ? ` <span class="v2-grade" data-grade="${meGrade[0]}">${meGrade}</span>` : ''}` : '—',
-        !me ? 'Not on this board yet' : me.rank === 1 ? 'Top of the board' : `${gap.toFixed(1)}% behind #1`),
+        !me ? 'Not on this board yet' : me.rank === 1 ? 'Top of the board' : `${gap.toFixed(1)}% behind #1`) : '',
       cell('Top average',
         `${top.average.toFixed(1)}%`,
         escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : studentName(top))),
       cell('Sharing',
         `${users.length}<span class="lb-stat-of"> ${users.length === 1 ? 'person' : 'people'}</span>`,
         escapeHtml(filterLabel)),
-    ].join('');
+    ].filter(Boolean);
+    summaryEl.innerHTML = cells.join('');
+    summaryEl.style.setProperty('--lb-stat-count', String(cells.length));
     summaryEl.hidden = false;
   }
 
@@ -1119,8 +1161,12 @@ function renderLeaderboardBoard(docs, options = {}) {
         ? assessmentText
         : `${subjectCount} subject${subjectCount !== 1 ? 's' : ''} · ${assessmentText}`;
 
+    // A row opens a dialog, so it behaves like a button: focusable, announced as one, and opened
+    // with the keys a button answers to.
+    const rowLabel = `${studentName(user)}, ${user.tie ? 'tied ' : ''}rank ${user.rank} of ${users.length}, ${user.average.toFixed(1)}%${isCurrentUser(user.username) ? ', you' : ''}. Open details`;
     return `
-      <div class="leaderboard-entry${highlight}" data-username="${escapeHtml(user.username)}" data-action="open-lb-popup">
+      <div class="leaderboard-entry${highlight}" data-username="${escapeHtml(user.username)}" data-action="open-lb-popup"
+        role="button" tabindex="0" aria-haspopup="dialog" aria-label="${escapeAttr(rowLabel)}">
         <div class="leaderboard-entry-summary" style="cursor: pointer;">
           <div class="lb-rank">${rankIcon}${v2RankHtml(user)}</div>
           <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(studentName(user))}${presenceDotHtml(user.username)}</span>
@@ -1142,6 +1188,22 @@ function renderLeaderboardBoard(docs, options = {}) {
   // Store user data for popup
   elements.leaderboardList._userData = users;
   paintPresence();
+}
+
+// Closing puts the keyboard back on the row the popup was opened from, so a student who tabbed
+// into the board stays where they were instead of at the top of the page.
+function closeLeaderboardPopup() {
+  const popup = document.getElementById('lb-popup-overlay');
+  if (!popup) return;
+  closeModal(popup);
+  const username = leaderboardReturnFocus?.dataset.username || '';
+  const row = leaderboardReturnFocus?.isConnected
+    ? leaderboardReturnFocus
+    : Array.from(elements.leaderboardList?.querySelectorAll('[data-action="open-lb-popup"]') || [])
+      .find((entry) => entry.dataset.username === username);
+  leaderboardReturnFocus = null;
+  // A re-render under the popup may have taken the board away; then there is nowhere to go back to.
+  if (row?.isConnected) row.focus();
 }
 
 function openLeaderboardPopup(userData) {
@@ -1167,15 +1229,22 @@ function openLeaderboardPopup(userData) {
     document.body.appendChild(popup);
     popup.addEventListener('click', (event) => {
       if (event.target.closest('[data-action="close-lb-popup"]')) {
-        closeModal(popup);
+        closeLeaderboardPopup();
       }
+    });
+    popup.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      // The app's own Escape handler closes whatever else is open; this dialog leaves itself.
+      event.stopPropagation();
+      closeLeaderboardPopup();
     });
   }
 
   const header = popup.querySelector('#lb-popup-header');
   const body = popup.querySelector('#lb-popup-body');
 
-  const isYou = Boolean(profileUsername()) && usernameKey(userData.username) === usernameKey(profileUsername());
+  const viewerName = profileUsername() || leaderboardViewer;
+  const isYou = Boolean(viewerName) && usernameKey(userData.username) === usernameKey(viewerName);
   const name = studentName(userData);
   const grade = getLetterGrade(userData.average);
   const rank = userData.rank;
@@ -1249,6 +1318,8 @@ function openLeaderboardPopup(userData) {
 
   paintPresence();
   openModal(popup);
+  // Focus moves into the dialog so Tab and Escape act on it, and closing hands it back.
+  popup.querySelector('.icon-button[data-action="close-lb-popup"]')?.focus();
 }
 
 function normalizeSubjectNameForLeaderboard(name) {
@@ -1368,6 +1439,17 @@ function bindLeaderboardEvents() {
   }
 
   if (elements.leaderboardList) {
+    // One way in for the mouse and the keyboard, so both remember which row to come back to.
+    const openRow = (entry) => {
+      const username = entry?.dataset.username;
+      const users = elements.leaderboardList._userData;
+      if (!username || !users) return;
+      const userData = users.find((u) => usernameKey(u.username) === usernameKey(username));
+      if (!userData) return;
+      leaderboardReturnFocus = entry;
+      openLeaderboardPopup(userData);
+    };
+
     elements.leaderboardList.addEventListener('click', (event) => {
       if (event.target.closest('[data-action="open-profile"]')) {
         openProfileEditor({ required: true });
@@ -1377,18 +1459,24 @@ function bindLeaderboardEvents() {
         handleAuthAction();
         return;
       }
+      if (event.target.closest('[data-action="leaderboard-retry"]')) {
+        fetchLeaderboard();
+        return;
+      }
       if (event.target.closest('[data-action="leaderboard-add-friend"]')) {
         document.getElementById('settings-friends-open')?.click();
         return;
       }
+      openRow(event.target.closest('[data-action="open-lb-popup"]'));
+    });
+
+    elements.leaderboardList.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
       const entry = event.target.closest('[data-action="open-lb-popup"]');
-      if (!entry) return;
-      const username = entry.dataset.username;
-      const users = elements.leaderboardList._userData;
-      if (!users) return;
-      const userData = users.find((u) => usernameKey(u.username) === usernameKey(username));
-      if (!userData) return;
-      openLeaderboardPopup(userData);
+      if (!entry || entry !== event.target) return;
+      // A row acts like a button, so the keys a button answers to must not scroll the page.
+      event.preventDefault();
+      openRow(entry);
     });
   }
 }

@@ -203,7 +203,9 @@ function renderProfileSubmitState() {
   // The name is editable too, so a name-only edit is a change worth saving.
   const typedName = (elements.profileRealName?.value || '').trim();
   const nameChanged = Boolean(typedName) && typedName !== (socialProfile.realName || '');
-  const same = usernameKey(value) === usernameKey(socialProfile.username) && !nameChanged;
+  // Only re-typing the name you already have is "unchanged". A different capitalisation is a
+  // correction worth saving, and the server keeps the spelling without charging a change for it.
+  const same = value.trim() === (socialProfile.username || '') && !nameChanged;
   elements.profileSave.disabled = profileSaving || Boolean(problem) || (same && !profilePromptForced);
   elements.profileSave.dataset.unchanged = same ? 'true' : 'false';
   if (elements.profileUsernameHint) {
@@ -288,11 +290,17 @@ function pushRealNameToProfile(name) {
   const trimmed = String(name || '').trim();
   if (!trimmed || !socialProfile.username || !cloudState.user || !backend.available) return;
   if (trimmed === socialProfile.realName) return;
-  backend.profile
+  return backend.profile
     .save({ username: socialProfile.username, realName: trimmed })
     .then((saved) => applyProfile(saved))
     .catch((error) => {
-      if (error?.code !== 400) console.error('Name sync failed:', error);
+      if (error?.code === 400) {
+        // The gradebook took the name, the profile did not: say so, rather than leave a success
+        // tick over a name every friend will still see in its old spelling.
+        setSettingsMessage('Saved on this device, but your profile kept the old name: that name is not allowed there.');
+        return;
+      }
+      console.error('Name sync failed:', error);
     });
 }
 
