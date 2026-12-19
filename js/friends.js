@@ -22,19 +22,36 @@ function friendCounts() {
 
 // A friend's name arrives only once the friendship is accepted, so it leads there and the username
 // stays the handle. A request has no name to show and does not need one: it is still a stranger.
-function friendRowHtml(name, actions, displayName) {
+function friendRowHtml(name, actions, options = {}) {
   const username = String(name || '');
-  const shown = String(displayName || '').trim();
+  const shown = String(options.name || '').trim();
+  const status = String(options.status || '').trim();
   const letters = usernameInitials(shown || username);
   const identity = shown
     ? `<span class="friend-name">${escapeHtml(shown)}</span><span class="friend-handle">@${escapeHtml(username)}</span>`
     : `<span class="friend-name">@${escapeHtml(username)}</span>`;
   return `
-    <div class="friend-row" data-username="${escapeAttr(username)}">
-      <span class="lb-avatar v2-only" aria-hidden="true">${escapeHtml(letters || '?')}</span>
-      <span class="friend-identity">${identity}</span>
+    <div class="friend-row${options.pending ? ' friend-row--pending' : ''}" data-username="${escapeAttr(username)}">
+      <span class="friend-avatar" aria-hidden="true">${escapeHtml(letters || '?')}</span>
+      <span class="friend-identity">
+        ${identity}
+        ${status ? `<span class="friend-status">${escapeHtml(status)}</span>` : ''}
+      </span>
       <span class="friend-actions">${actions}</span>
     </div>
+  `;
+}
+
+function friendSectionHtml(title, list, rowHtml, options = {}) {
+  if (!list.length) return '';
+  return `
+    <section class="friend-section${options.attention ? ' friend-section--attention' : ''}">
+      <div class="friend-section-head">
+        <h3 class="friend-section-title">${escapeHtml(title)}</h3>
+        <span class="friend-section-count">${list.length}</span>
+      </div>
+      ${rowHtml}
+    </section>
   `;
 }
 
@@ -44,77 +61,71 @@ function renderFriends() {
   const button = (action, label, variant, username) =>
     `<button class="${variant} friend-action" type="button" data-friend-action="${escapeAttr(action)}" data-username="${escapeAttr(username)}">${escapeHtml(label)}</button>`;
 
-  const sections = [];
-  if (friends.incoming.length) {
-    sections.push(`
-      <section class="friend-section">
-        <div class="friend-section-title">Requests</div>
-        ${friends.incoming
-          .map((friend) =>
-            friendRowHtml(
-              friend.username,
-              button('accept', 'Accept', 'primary-button primary-button--small', friend.username) +
-                button('decline', 'Decline', 'ghost-button ghost-button--small', friend.username),
-            ),
-          )
-          .join('')}
-      </section>
-    `);
-  }
-  if (friends.friends.length) {
-    sections.push(`
-      <section class="friend-section">
-        <div class="friend-section-title">Friends</div>
-        ${friends.friends
-          .map((friend) =>
-            friendRowHtml(
-              friend.username,
-              button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username) +
-                button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username),
-              friend.name,
-            ),
-          )
-          .join('')}
-      </section>
-    `);
-  }
-  if (friends.outgoing.length) {
-    sections.push(`
-      <section class="friend-section">
-        <div class="friend-section-title">Sent</div>
-        ${friends.outgoing
-          .map((friend) =>
-            friendRowHtml(
-              friend.username,
-              `<span class="friend-pending">Waiting</span>` +
-                button('cancel', 'Cancel', 'ghost-button ghost-button--small', friend.username),
-            ),
-          )
-          .join('')}
-      </section>
-    `);
-  }
-  if (friends.blocked.length) {
-    sections.push(`
-      <section class="friend-section">
-        <div class="friend-section-title">Blocked</div>
-        ${friends.blocked
-          .map((friend) =>
-            friendRowHtml(
-              friend.username,
-              button('unblock', 'Unblock', 'ghost-button ghost-button--small', friend.username),
-            ),
-          )
-          .join('')}
-      </section>
-    `);
-  }
-  body.innerHTML = sections.length
-    ? sections.join('')
-    : `<div class="empty-state friend-empty">
-        <strong>No friends yet</strong>
-        <span>Add someone by their exact username and they'll appear on your leaderboard once they accept.</span>
-      </div>`;
+  const sections = [
+    friendSectionHtml(
+      'Requests',
+      friends.incoming,
+      friends.incoming
+        .map((friend) =>
+          friendRowHtml(
+            friend.username,
+            button('accept', 'Accept', 'primary-button primary-button--small', friend.username) +
+              button('decline', 'Decline', 'ghost-button ghost-button--small', friend.username),
+            { status: 'Wants to compare marks', pending: true },
+          ),
+        )
+        .join(''),
+      { attention: true },
+    ),
+    friendSectionHtml(
+      'Friends',
+      friends.friends,
+      friends.friends
+        .map((friend) =>
+          friendRowHtml(
+            friend.username,
+            button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username) +
+              button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username),
+            { name: friend.name },
+          ),
+        )
+        .join(''),
+    ),
+    friendSectionHtml(
+      'Sent',
+      friends.outgoing,
+      friends.outgoing
+        .map((friend) =>
+          friendRowHtml(
+            friend.username,
+            button('cancel', 'Cancel', 'ghost-button ghost-button--small', friend.username),
+            { status: 'Waiting for them to accept', pending: true },
+          ),
+        )
+        .join(''),
+    ),
+    friendSectionHtml(
+      'Blocked',
+      friends.blocked,
+      friends.blocked
+        .map((friend) =>
+          friendRowHtml(
+            friend.username,
+            button('unblock', 'Unblock', 'ghost-button ghost-button--small', friend.username),
+            { status: 'Cannot find you or your marks', pending: true },
+          ),
+        )
+        .join(''),
+    ),
+  ].join('');
+
+  body.innerHTML = sections || `
+    <div class="friends-empty">
+      <span class="friends-empty-mark" aria-hidden="true"><i class="ph ph-users-three"></i></span>
+      <p class="friends-empty-title">No friends yet</p>
+      <p class="friends-empty-hint">Add someone by their exact username above. Your averages appear side by side once they accept.</p>
+    </div>
+  `;
   renderFriendSummary();
 }
 
@@ -133,8 +144,23 @@ function renderFriendSummary() {
   }
 }
 
-function setFriendsMessage(message) {
-  setInlineMessage(elements.friendsMessage, message);
+const FRIENDS_NOTE = 'Exact username. They accept before either of you shares anything.';
+
+// One line under the field: the format at rest, the failure in place of it when a lookup fails, so
+// the message is attached to the control it is about rather than floating as prose.
+function setFriendsMessage(message, { error = false } = {}) {
+  const node = elements.friendsMessage;
+  if (!node) return;
+  const text = String(message || '').trim();
+  node.textContent = text || FRIENDS_NOTE;
+  node.classList.toggle('is-error', Boolean(text) && error);
+  const input = elements.friendsAddInput;
+  const field = input?.closest('.friends-add-field');
+  if (field) field.classList.toggle('is-error', Boolean(text) && error);
+  if (input) {
+    if (text && error) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
 }
 
 async function loadFriends({ quiet = false } = {}) {
@@ -190,11 +216,13 @@ async function sendFriendRequest() {
   if (!input || friendsBusy) return;
   const username = input.value.trim().replace(/^@/, '');
   if (!username) {
-    setFriendsMessage('Type a username.');
+    setFriendsMessage('Type a username to add someone.', { error: true });
+    elements.friendsAddInput?.focus();
     return;
   }
   if (usernameKey(username) === usernameKey(profileUsername())) {
-    setFriendsMessage('That is your own username.');
+    setFriendsMessage('That is your own username.', { error: true });
+    elements.friendsAddInput?.focus();
     return;
   }
   friendsBusy = true;
@@ -206,7 +234,8 @@ async function sendFriendRequest() {
     await loadFriends({ quiet: true });
     onFriendsChanged();
   } catch (error) {
-    setFriendsMessage(friendErrorMessage(error));
+    setFriendsMessage(friendErrorMessage(error), { error: true });
+    elements.friendsAddInput?.focus();
   } finally {
     friendsBusy = false;
     if (elements.friendsAddButton) elements.friendsAddButton.disabled = false;
@@ -249,7 +278,7 @@ async function friendAction(action, username) {
           : '',
     );
   } catch (error) {
-    setFriendsMessage(friendErrorMessage(error));
+    setFriendsMessage(friendErrorMessage(error), { error: true });
   } finally {
     friendsBusy = false;
   }
