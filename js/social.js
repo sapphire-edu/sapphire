@@ -203,7 +203,9 @@ function renderProfileSubmitState() {
   // The name is editable too, so a name-only edit is a change worth saving.
   const typedName = (elements.profileRealName?.value || '').trim();
   const nameChanged = Boolean(typedName) && typedName !== (socialProfile.realName || '');
-  const same = usernameKey(value) === usernameKey(socialProfile.username) && !nameChanged;
+  // Only re-typing the name you already have is "unchanged". A different capitalisation is a
+  // correction worth saving, and the server keeps the spelling without charging a change for it.
+  const same = value.trim() === (socialProfile.username || '') && !nameChanged;
   elements.profileSave.disabled = profileSaving || Boolean(problem) || (same && !profilePromptForced);
   elements.profileSave.dataset.unchanged = same ? 'true' : 'false';
   if (elements.profileUsernameHint) {

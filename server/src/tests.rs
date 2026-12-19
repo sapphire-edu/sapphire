@@ -1197,6 +1197,41 @@ async fn usernames_are_unique_case_insensitively_and_checked_against_the_rules()
 }
 
 #[tokio::test]
+async fn a_case_only_username_change_is_stored_without_charging_a_change() {
+    let app = TestApp::new();
+    let student = token(&claims("case_fixer"));
+    assert_eq!(
+        app.send(
+            Request::put("/me/profile"),
+            &student,
+            json!({"username": "quiet_case", "realName": "Case Tester"})
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    // Correcting the capitalisation must not depend on a name riding along: the spelling the
+    // student typed is the one stored.
+    assert_eq!(
+        app.send(
+            Request::put("/me/profile"),
+            &student,
+            json!({"username": "Quiet_Case"})
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let profile = app.get("/me/profile", &student).await;
+    assert_eq!(profile["username"], "Quiet_Case");
+    assert_eq!(profile["realName"], "Case Tester");
+    assert_eq!(
+        profile["changesRemaining"], 3,
+        "a case-only rewrite is not a change and takes nothing off the daily limit"
+    );
+}
+
+#[tokio::test]
 async fn a_username_can_be_changed_but_the_days_limit_stops_churn() {
     let app = TestApp::new();
     let student = token(&claims("renamer"));

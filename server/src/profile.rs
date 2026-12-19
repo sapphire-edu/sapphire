@@ -236,10 +236,12 @@ pub(crate) async fn save_profile(
                             VALUES (?1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
                         )?
                         .execute([&user.id])?;
-                    } else if let Some(real_name) = real_name {
-                        // A case-only rewrite is not a change, and correcting the name is free.
+                    } else {
+                        // A case-only rewrite is not a change, and correcting the name is free, so
+                        // it takes nothing off the daily limit — but the spelling the student
+                        // typed is the one stored, whether or not a name rides along with it.
                         tx.prepare_cached(
-                            "UPDATE profiles SET username=?2,real_name=?3,
+                            "UPDATE profiles SET username=?2,real_name=COALESCE(?3,real_name),
                                 updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?1",
                         )?
                         .execute(params![user.id, username, real_name])?;
