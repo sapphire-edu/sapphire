@@ -836,8 +836,16 @@
               </div>
             </div>
             <div class="lb-summary v2-only" id="leaderboard-summary" aria-label="Your standing" hidden></div>
-            <div class="leaderboard-list" id="leaderboard-list">
-              <div class="empty-state">Loading leaderboard...</div>
+            <div class="leaderboard-list" id="leaderboard-list" aria-busy="true">
+              <div class="lb-head v2-only" aria-hidden="true">
+                <span>Rank</span>
+                <span class="lb-head-student">Student</span>
+                <span class="lb-head-grade">Grade</span>
+                <span class="lb-head-average">Average</span>
+              </div>
+              <div class="lb-hold-row" aria-hidden="true"></div>
+              <div class="lb-hold-row" aria-hidden="true"></div>
+              <div class="lb-hold-row" aria-hidden="true"></div>
             </div>
           </section>
         </section>

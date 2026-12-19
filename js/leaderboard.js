@@ -16,6 +16,9 @@ let leaderboardSyncRunning = false;
 
 let leaderboardSyncQueued = false;
 
+// True while a read is in flight, so an empty list can tell "nothing shared" from "not yet back".
+let leaderboardLoading = false;
+
 // The social layer is open to every signed-in student: what decides who appears on it is the
 // friend graph, not a flag. A student without a username still sees the tab, pointing at the prompt.
 async function syncSocialSurfaces() {
@@ -670,37 +673,39 @@ function staleBoardHtml(fetchedAt) {
 
 async function fetchLeaderboard() {
   if (!elements.leaderboardList) return;
-  if (!canUseLeaderboard()) {
-    const cached = readLeaderboardCache();
-    renderLeaderboardView(cached?.docs || [], cached ? { cachedAt: cached.fetchedAt } : {});
+  // Not signed in, or the session is still being decided: the view picks the one state that fits
+  // and there is nothing to read yet.
+  if (leaderboardPhase() !== 'ready') {
+    renderLeaderboardView([]);
     return;
   }
   const fetchId = ++leaderboardFetchId;
+  leaderboardLoading = true;
+  if (leaderboardDocs.length === 0) renderLeaderboardView([]);
 
   try {
-    if (leaderboardDocs.length === 0) {
-      elements.leaderboardList.innerHTML = '<div class="empty-state">Loading leaderboard...</div>';
-    }
     const docs = await fetchAllLeaderboardDocs();
     // A newer fetch (e.g. from a live update) has already started.
     if (fetchId !== leaderboardFetchId) return;
+    leaderboardLoading = false;
     saveLeaderboardCache(docs);
     renderLeaderboardView(docs);
   } catch (err) {
     if (fetchId !== leaderboardFetchId) return;
+    leaderboardLoading = false;
     // Offline is not an error to report when there is a board to show instead.
     const cached = readLeaderboardCache();
-    if (cached) {
-      renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt });
+    if (cached?.docs?.length) {
+      renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt });
       return;
     }
     console.error('Leaderboard fetch error:', err);
     if (leaderboardDocs.length === 0) {
+      elements.leaderboardList.removeAttribute('aria-busy');
       elements.leaderboardList.innerHTML = '<div class="empty-state">Could not load leaderboard.</div>';
     }
   }
 }
-
 function loadLeaderboardRankBaseline() {
   try {
     leaderboardRankBaseline = JSON.parse(safeGetItem(LEADERBOARD_RANKS_KEY) || '{}') || {};
@@ -811,10 +816,105 @@ function leaderboardAloneHtml() {
   `;
 }
 
+// Every social surface waits on the same two facts — is there a session, and does that session
+// have a profile — before it decides anything. Until both are in there is one holding state, so a
+// returning student never watches a sign-in card or a username prompt go past on the way to their
+// own board, and nothing is decided before the answer is known.
+function leaderboardPhase() {
+  if (!cloudState.decided) return 'holding';
+  if (!cloudState.enabled) return 'signed-out';
+  if (!cloudState.ready) return 'holding';
+  if (!cloudState.user) return 'signed-out';
+  if (!socialProfile.loaded) return 'holding';
+  if (!profileUsername()) return 'no-username';
+  return 'ready';
+}
+
+// Shaped like the board it stands in for — same head, same row height, same card — so nothing
+// moves when the real rows arrive.
+function leaderboardHoldingHtml() {
+  return `
+    ${leaderboardHeadHtml()}
+    ${Array.from({ length: 3 }, () => '<div class="lb-hold-row" aria-hidden="true"></div>').join('')}
+  `;
+}
+
+function leaderboardStateHtml(icon, title, hint, action) {
+  return `
+    <div class="lb-state">
+      <div class="empty-state lb-empty">
+        <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ${icon}"></i></span>
+        <strong class="lb-empty-title v2-only">${title}</strong>
+        <span class="lb-empty-hint v2-only">${hint}</span>
+        ${action}
+      </div>
+    </div>
+  `;
+}
+
+function clearLeaderboardSummary() {
+  const summaryEl = document.getElementById('leaderboard-summary');
+  if (!summaryEl) return;
+  summaryEl.hidden = true;
+  summaryEl.innerHTML = '';
+}
+
+function renderLeaderboardHolding() {
+  const list = elements.leaderboardList;
+  clearLeaderboardSummary();
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = leaderboardHoldingHtml();
+}
+
 function renderLeaderboardView(docs, options = {}) {
   if (!elements.leaderboardList) return;
+  const phase = leaderboardPhase();
+  const cached = readLeaderboardCache();
+  // A returning student's own board is already on the device: show it, labelled, instead of any
+  // gating state or spinner. The next successful read replaces it whole.
+  if (phase !== 'ready' && cached?.docs?.length) {
+    renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt });
+    return;
+  }
+  if (phase === 'holding') {
+    renderLeaderboardHolding();
+    return;
+  }
+  if (phase === 'signed-out') {
+    clearLeaderboardSummary();
+    elements.leaderboardList.removeAttribute('aria-busy');
+    elements.leaderboardList.innerHTML = leaderboardStateHtml(
+      'ph-trophy',
+      'Sign in to use the leaderboard',
+      'Your marks stay on this device until you sign in. Friends compare averages only, and only with friends they accept.',
+      `<button class="primary-button with-icon" type="button" data-action="leaderboard-sign-in">
+        <i class="ph ph-sign-in button-icon" aria-hidden="true"></i>
+        Sign in with Google
+      </button>`,
+    );
+    return;
+  }
+  if (phase === 'no-username') {
+    clearLeaderboardSummary();
+    elements.leaderboardList.removeAttribute('aria-busy');
+    elements.leaderboardList.innerHTML = leaderboardStateHtml(
+      'ph-user-circle',
+      'Choose a username',
+      "Friends see your name and your username. Pick a username and you'll show up here.",
+      `<button class="primary-button with-icon" type="button" data-action="open-profile">
+        <i class="ph ph-pencil-simple button-icon" aria-hidden="true"></i>
+        Choose username
+      </button>`,
+    );
+    return;
+  }
+  renderLeaderboardBoard(docs, options);
+}
+
+function renderLeaderboardBoard(docs, options = {}) {
   // A cached board is read out, never written back: it drives no movement, no rank baseline.
   const cachedAt = options.cachedAt || 0;
+  elements.leaderboardList.removeAttribute('aria-busy');
   leaderboardDocs = docs;
   const summaryEl = document.getElementById('leaderboard-summary');
   const clearSummary = () => {
@@ -830,45 +930,15 @@ function renderLeaderboardView(docs, options = {}) {
     </div>
   `;
 
-  // Signed out with nothing cached, the tab is a door rather than a dead end: one line, one button.
-  const offlineBoard = Boolean(cachedAt) && docs.length > 0;
-  if (!canUseLeaderboard() && !offlineBoard) {
-    clearSummary();
-    elements.leaderboardList.innerHTML = `
-      <div class="empty-state lb-empty">
-        <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ph-trophy"></i></span>
-        <strong class="lb-empty-title v2-only">Sign in to use the leaderboard</strong>
-        <span class="lb-empty-hint v2-only">Your marks stay on this device until you sign in. Friends compare averages only, and only with friends they accept.</span>
-        <button class="primary-button with-icon" type="button" data-action="leaderboard-sign-in">
-          <i class="ph ph-sign-in button-icon" aria-hidden="true"></i>
-          Sign in with Google
-        </button>
-      </div>
-    `;
-    return;
-  }
-
-  // A student without a username is not on the board yet, so the tab asks for one instead of
-  // showing an empty list they cannot fill. Offline, the cached board speaks for itself.
-  if (!profileUsername() && !cachedAt) {
-    clearSummary();
-    elements.leaderboardList.innerHTML = `
-      <div class="empty-state lb-empty">
-        <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ph-user-circle"></i></span>
-        <strong class="lb-empty-title v2-only">Choose a username</strong>
-        <span class="lb-empty-hint v2-only">Friends see your name and your username. Pick a username and you'll show up here.</span>
-        <button class="primary-button with-icon" type="button" data-action="open-profile">
-          <i class="ph ph-pencil-simple button-icon" aria-hidden="true"></i>
-          Choose username
-        </button>
-      </div>
-    `;
-    return;
-  }
-
-  // An empty board is an empty room, not a locked one: the same board, with the way in.
+  // An empty board is an empty room, not a locked one: the same board, with the way in. While the
+  // first read is still in flight the same card holds the space instead.
   if (docs.length === 0) {
     clearSummary();
+    if (!cachedAt && leaderboardLoading) {
+      elements.leaderboardList.setAttribute('aria-busy', 'true');
+      elements.leaderboardList.innerHTML = leaderboardHoldingHtml();
+      return;
+    }
     elements.leaderboardList.innerHTML =
       (cachedAt ? staleBoardHtml(cachedAt) : '') +
       leaderboardHeadHtml() +

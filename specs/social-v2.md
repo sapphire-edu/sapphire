@@ -174,6 +174,13 @@ with nobody added it shows the board with the student's own row (if they have sh
 an outset explanation with an "Add a friend" action, so an empty room reads as empty rather than
 locked. Nothing about this widens what a read returns.
 
+**One decision, one holding state.** The surface waits on two facts — is there a session, and does
+that session have a profile — and decides once. Until both are in, it paints a holding skeleton with
+the board's own geometry (the column head plus three 61px rows), so a signed-in, named student
+enters exactly two states on a cold load: holding, then the board. Nobody sees a sign-in card or a
+username prompt on the way to their own rows. `cloudState.decided` marks the point where the
+sign-in library has answered at all, because "not enabled yet" must never be read as "signed out".
+
 **The last board is kept for offline.** Each successful read is stored locally as
 `{ owner, fetchedAt, docs }` under one key, capped at the most recent 400 rows, owned by the account
 id that read it. A failed read renders that copy with a label naming when it was fetched — "Showing
