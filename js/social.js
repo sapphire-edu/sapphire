@@ -1,5 +1,6 @@
-// Usernames: the one name another student ever sees, and the staff-only real name that goes with
-// it. The prompt appears once after sign-in; the same form is used to rename later.
+// Usernames: the handle another student adds, and the real name that goes with it. Accepted
+// friends read the name with the handle under it, and nobody else sees either. The prompt appears
+// once after sign-in; the same form is used to rename later.
 
 const USERNAME_MIN_LENGTH = 3;
 const USERNAME_MAX_LENGTH = 20;
