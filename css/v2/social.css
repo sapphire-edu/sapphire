@@ -126,3 +126,122 @@
 :root[data-ui="v2"] .profile-card-username[hidden] {
   display: none;
 }
+
+/* ── Friends ──
+   A list of people, one row each: avatar, username, and the actions that apply to them. It lives
+   in the same popup anatomy as everything else, so it needs no new surface. */
+
+:root[data-ui="v2"] .friends-add {
+  display: grid;
+  gap: 8px;
+}
+
+:root[data-ui="v2"] .friends-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+:root[data-ui="v2"] .friends-add-row .profile-username-field {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-ui="v2"] .friends-add .field-hint {
+  margin-top: 2px;
+}
+
+:root[data-ui="v2"] .friends-list {
+  display: grid;
+  gap: 4px;
+}
+
+:root[data-ui="v2"] .friend-section {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+}
+
+:root[data-ui="v2"] .friend-section-title {
+  padding: 4px 0 2px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:root[data-ui="v2"] .friend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+:root[data-ui="v2"] .friend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-ui="v2"] .friend-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+:root[data-ui="v2"] .friend-pending {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+:root[data-ui="v2"] .friends-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root[data-ui="v2"] .friends-badge[hidden] {
+  display: none;
+}
+
+:root[data-ui="v2"] .primary-button--small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+:root[data-ui="v2"] .friend-action.is-danger {
+  color: var(--danger);
+}
+
+:root[data-ui="v2"] .friend-empty {
+  padding: 20px 0 4px;
+  text-align: left;
+}
+
+:root[data-ui="v2"] .friend-empty strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-ui="v2"] .friend-empty span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}

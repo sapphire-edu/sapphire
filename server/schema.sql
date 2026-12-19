@@ -64,4 +64,19 @@ CREATE VIEW profile_identities AS
     SELECT p.user_id, p.username, p.real_name, u.email, u.created_at
     FROM profiles p JOIN users u ON u.id = p.user_id;
 
-PRAGMA user_version = 2;
+CREATE TABLE friendships (
+    id TEXT PRIMARY KEY NOT NULL,
+    requester TEXT NOT NULL REFERENCES users(id),
+    addressee TEXT NOT NULL REFERENCES users(id),
+    state TEXT NOT NULL CHECK (state IN ('pending', 'accepted', 'blocked')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (requester <> addressee)
+);
+CREATE UNIQUE INDEX friendships_pair ON friendships(
+    min(requester, addressee), max(requester, addressee)
+);
+CREATE INDEX friendships_requester ON friendships(requester, state);
+CREATE INDEX friendships_addressee ON friendships(addressee, state);
+
+PRAGMA user_version = 3;

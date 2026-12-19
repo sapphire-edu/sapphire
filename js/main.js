@@ -12,6 +12,7 @@ render();
 updateGraphSmoothnessUI();
 renderOnboardingSmoothingPreview();
 initProfile();
+initFriends();
 initCloud();
 initScheduleImport();
 initNotifications();
