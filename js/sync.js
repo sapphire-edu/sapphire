@@ -177,6 +177,8 @@ function handleAuthAction() {
         setSignInStatus('');
         stopLeaderboardLive();
         stopPresence();
+        // A shared laptop never keeps the board of the account that just left.
+        clearLeaderboardCache();
         updateAuthUI();
       })
       .catch((error) => {

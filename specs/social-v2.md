@@ -159,6 +159,31 @@ a pending request never hands out a name.
 `leaderboard.user_name`, the name the gradebook wrote from Clerk, is still never selected. The name
 is user-controlled input and is escaped at each sink in the client.
 
+**One name, one record.** `profiles.real_name` is the record; the gradebook's `userName` follows
+it in both directions. The profile editor shows the name every time, not only at sign-up, so a
+student renames themselves there; a profile read writes the stored name into the local gradebook,
+and a name typed anywhere else in the app is written through to the profile. A rename therefore
+reaches the student's own board, their friends' boards, presence and the friends list on the next
+read, with no re-accept and no second field to drift.
+
+### The board as a surface
+
+Friendship decides what the API returns, never whether the surface exists. The Leaderboard tab is
+always present: signed out it shows a sign-in state with the one button that unlocks it, signed in
+with nobody added it shows the board with the student's own row (if they have shared anything) and
+an outset explanation with an "Add a friend" action, so an empty room reads as empty rather than
+locked. Nothing about this widens what a read returns.
+
+**The last board is kept for offline.** Each successful read is stored locally as
+`{ owner, fetchedAt, docs }` under one key, capped at the most recent 400 rows, owned by the account
+id that read it. A failed read renders that copy with a label naming when it was fetched — "Showing
+your last update, 12:40 pm · not live" — and the movement column and rank baseline are left alone.
+A successful read replaces the whole entry, so nothing merges and a cached name cannot outlive a
+friendship; a cached board is never used to satisfy a write or a friend action; signing out, or a
+full data reset, deletes it. Offline there is no `/me` to verify the session with, so the device's
+own Clerk session stands in for the owner check — and the entry is dropped the moment that session
+ends.
+
 ## Rate limits
 
 | Bucket | Default | Env |
