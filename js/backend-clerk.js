@@ -207,6 +207,7 @@ function createClerkBackend(apiBase) {
   }
 
   const markPath = (id) => `/leaderboard/${encodeURIComponent(id)}`;
+  const friendPath = (username) => `/friends/${encodeURIComponent(username)}`;
   return {
     get available() { return Boolean(clerk); },
     async init(onSessionChange, onLiveStatusChange) {
@@ -289,6 +290,18 @@ function createClerkBackend(apiBase) {
       get() { return get('/me/data'); },
       save(_userId, fields) { return request('/me/data', { method: 'PUT', body: fields }); },
       remove() { return request('/me/data', { method: 'DELETE' }); },
+    },
+    friends: {
+      list() { return get('/friends'); },
+      async request(username) {
+        const response = await request('/friends', { method: 'POST', body: { username } });
+        return response.json();
+      },
+      accept(username) { return request(friendPath(username) + '/accept', { method: 'POST' }); },
+      decline(username) { return request(friendPath(username) + '/decline', { method: 'POST' }); },
+      remove(username) { return request(friendPath(username), { method: 'DELETE' }); },
+      block(username) { return request(friendPath(username) + '/block', { method: 'PUT' }); },
+      unblock(username) { return request(friendPath(username) + '/block', { method: 'DELETE' }); },
     },
     profile: {
       get() { return get('/me/profile'); },
