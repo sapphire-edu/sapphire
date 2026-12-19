@@ -296,8 +296,8 @@ async function refreshProfile({ prompt = false } = {}) {
 function onProfileChanged() {
   // The leaderboard re-reads the profile's username when it renders, so a rename is enough to
   // make every row, avatar and presence label show the new name.
-  if (typeof checkFriendStatusAndRenderLeaderboard === 'function') {
-    checkFriendStatusAndRenderLeaderboard();
+  if (typeof syncSocialSurfaces === 'function') {
+    syncSocialSurfaces();
   }
   if (typeof queueLeaderboardSync === 'function') queueLeaderboardSync();
 }

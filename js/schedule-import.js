@@ -385,7 +385,8 @@ let selectedScheduleFile = null;
  // id of the picked schedule document
 
 function isScheduleFriend() {
-  return Boolean(cloudState.enabled && cloudState.user?.isFriend && backend.available);
+  // The published school schedule is read-only and not personal, so it is open to any student.
+  return Boolean(cloudState.enabled && cloudState.user && backend.available);
 }
 
 async function loadScheduleSources() {

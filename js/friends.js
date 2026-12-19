@@ -119,9 +119,10 @@ function renderFriendSummary() {
     if (counts.requests) parts.push(`${counts.requests} request${counts.requests === 1 ? '' : 's'}`);
     elements.settingsFriendsSummary.textContent = parts.join(' · ');
   }
-  if (elements.friendsBadge) {
-    elements.friendsBadge.hidden = counts.requests === 0;
-    elements.friendsBadge.textContent = String(counts.requests);
+  for (const badge of [elements.friendsBadge, elements.leaderboardFriendsBadge]) {
+    if (!badge) continue;
+    badge.hidden = counts.requests === 0;
+    badge.textContent = String(counts.requests);
   }
 }
 
@@ -243,8 +244,8 @@ function onFriendsChanged() {
 }
 
 function initFriends() {
-  if (elements.settingsFriendsOpen) {
-    elements.settingsFriendsOpen.addEventListener('click', openFriendsEditor);
+  for (const button of [elements.settingsFriendsOpen, elements.leaderboardFriendsOpen]) {
+    if (button) button.addEventListener('click', openFriendsEditor);
   }
   if (elements.friendsModal) {
     elements.friendsModal.addEventListener('click', (event) => {

@@ -30,7 +30,7 @@ use tower_http::{
     set_header::SetResponseHeaderLayer,
 };
 
-use auth::{Clerk, Friend};
+use auth::{Clerk, User};
 use db::Database;
 use flags::Flags;
 use limit::Limiter;
@@ -89,7 +89,7 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
-async fn events(State(app): State<App>, Friend(user): Friend) -> impl IntoResponse {
+async fn events(State(app): State<App>, user: User) -> impl IntoResponse {
     // Send invalidations, not student records. Reconnect with a fresh bearer token at expiry.
     let changes = app.changes.subscribe();
     let lifetime = user

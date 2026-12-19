@@ -16,19 +16,21 @@ let leaderboardSyncRunning = false;
 
 let leaderboardSyncQueued = false;
 
-async function checkFriendStatusAndRenderLeaderboard() {
-  const isFriend = cloudState.user?.isFriend;
+// The social layer is open to every signed-in student: what decides who appears on it is the
+// friend graph, not a flag. A student without a username still sees the tab, pointing at the prompt.
+async function syncSocialSurfaces() {
+  const signedIn = Boolean(cloudState.enabled && cloudState.user && backend.available);
   if (elements.navLeaderboard) {
-    elements.navLeaderboard.hidden = !isFriend;
+    elements.navLeaderboard.hidden = !signedIn;
   }
   const scheduleImportButton = document.getElementById('calendar-import');
-  if (scheduleImportButton) scheduleImportButton.hidden = !isFriend;
+  if (scheduleImportButton) scheduleImportButton.hidden = !signedIn;
   const shareButtons = document.querySelectorAll('[data-action="share-assessment"]');
   shareButtons.forEach(btn => btn.hidden = !canShareSubjectMarks(btn.dataset.subjectId));
   renderShareAllButton();
   renderLeaderboardControls();
 
-  if (isFriend) {
+  if (signedIn) {
     startLeaderboardLive();
     startPresence();
     await fetchLeaderboard();
@@ -130,9 +132,7 @@ async function shareAssessmentToLeaderboard(subjectId, assessmentId) {
 }
 
 function canUseLeaderboard() {
-  return Boolean(
-    cloudState.enabled && cloudState.user && backend.available && cloudState.user.isFriend
-  );
+  return Boolean(cloudState.enabled && cloudState.user && backend.available);
 }
 
 // Derived from the assessment so two devices sharing the same mark can't create duplicates.
@@ -200,10 +200,8 @@ function isSubjectShareable(subjectId) {
 // Whether the per-assessment Share buttons apply to this subject (they also work in
 // averages-only mode, where a shared mark counts towards the subject's uploaded average).
 function canShareSubjectMarks(subjectId) {
-  return Boolean(
-    cloudState.user?.isFriend &&
-      isSubjectShareable(subjectId)
-  );
+  // Sharing publishes under a username, so an account without one has nothing to share as yet.
+  return Boolean(profileUsername() && isSubjectShareable(subjectId));
 }
 
 // The leaderboard documents this user's settings say should exist right now.
@@ -690,6 +688,34 @@ function leaderboardName(username) {
   return String(username || '').trim() || 'Student';
 }
 
+// Fills the assessment filter for the chosen subject and returns the assessment it settled on.
+// With "All Subjects" or the core set there is no single subject to rank inside, so it hides.
+function renderAssessmentOptions(docs, selectedSubject) {
+  const select = elements.leaderboardAssessmentSelect;
+  if (!select) return 'all';
+  if (selectedSubject === 'all' || selectedSubject === 'core') {
+    select.hidden = true;
+    select.innerHTML = '<option value="all">All assessments</option>';
+    return 'all';
+  }
+  const names = Array.from(
+    new Set(
+      docs
+        .map((doc) => doc.assessmentName)
+        .filter((name) => name && name !== LEADERBOARD_SUMMARY_NAME)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+  const previous = select.value;
+  select.hidden = names.length === 0;
+  select.innerHTML =
+    '<option value="all">All assessments</option>' +
+    names
+      .map((name) => `<option value="${escapeAttr(name)}">${escapeHtml(name)}</option>`)
+      .join('');
+  select.value = names.includes(previous) ? previous : 'all';
+  return select.value;
+}
+
 function renderLeaderboardView(docs) {
   if (!elements.leaderboardList) return;
   leaderboardDocs = docs;
@@ -730,7 +756,9 @@ function renderLeaderboardView(docs) {
     elements.leaderboardList.innerHTML = emptyHtml(
       'ph-trophy',
       'No shared marks yet',
-      'Share a mark from a subject, or turn on “Keep everything shared”, and you’ll show up here for your friends.'
+      friends.friends.length
+        ? 'Share a mark from a subject, or turn on “Keep everything shared”, and you’ll show up here for your friends.'
+        : 'Add a friend by username and their marks — and yours — will show up here.'
     );
     return;
   }
@@ -747,9 +775,16 @@ function renderLeaderboardView(docs) {
     elements.leaderboardSubjectSelect.value = currentValue === 'core' || subjects.has(currentValue) ? currentValue : 'all';
   }
 
-  const filteredDocs = selectedSubject === 'all' ? docs
+  const subjectDocs = selectedSubject === 'all' ? docs
     : selectedSubject === 'core' ? docs.filter(d => CORE_LEADERBOARD_SUBJECTS.has(d.subjectName))
     : docs.filter(d => d.subjectName === selectedSubject);
+
+  // Inside one subject the board can be read per assessment as well as per subject, so a single
+  // task is a ranking in its own right.
+  const selectedAssessment = renderAssessmentOptions(subjectDocs, selectedSubject);
+  const filteredDocs = selectedAssessment === 'all'
+    ? subjectDocs
+    : subjectDocs.filter((doc) => doc.assessmentName === selectedAssessment);
 
   if (filteredDocs.length === 0) {
     clearSummary();
@@ -792,6 +827,12 @@ function renderLeaderboardView(docs) {
     const prev = users[i - 1];
     user.rank = prev && rankScore(prev) === rankScore(user) ? prev.rank : i + 1;
   });
+  // A shared rank is marked as a tie rather than left to look like a numbering bug.
+  const sharing = new Map();
+  users.forEach((user) => sharing.set(user.rank, (sharing.get(user.rank) || 0) + 1));
+  users.forEach((user) => {
+    user.tie = (sharing.get(user.rank) || 1) > 1;
+  });
   updateLeaderboardRanks(selectedSubject, users);
 
   const isCurrentUser = (name) => Boolean(profileUsername()) && usernameKey(name) === usernameKey(profileUsername());
@@ -799,9 +840,15 @@ function renderLeaderboardView(docs) {
     const letters = usernameInitials(leaderboardName(name));
     return letters ? escapeHtml(letters) : '?';
   };
-  const v2RankHtml = (rank) => rank <= 3
-    ? `<span class="lb-medal v2-only" data-place="${rank}" title="${rank === 1 ? '1st' : rank === 2 ? '2nd' : '3rd'}"><i class="ph ${rank === 1 ? 'ph-trophy' : 'ph-medal'}" aria-hidden="true"></i></span>`
-    : `<span class="lb-rank-v2 v2-only">${rank}</span>`;
+  const v2RankHtml = (user) => {
+    if (user.tie) {
+      const others = sharing.get(user.rank) - 1;
+      return `<span class="lb-rank-v2 v2-only lb-rank-tied" title="Tied with ${others} other${others === 1 ? '' : 's'}">=${user.rank}</span>`;
+    }
+    return user.rank <= 3
+      ? `<span class="lb-medal v2-only" data-place="${user.rank}" title="${user.rank === 1 ? '1st' : user.rank === 2 ? '2nd' : '3rd'}"><i class="ph ${user.rank === 1 ? 'ph-trophy' : 'ph-medal'}" aria-hidden="true"></i></span>`
+      : `<span class="lb-rank-v2 v2-only">${user.rank}</span>`;
+  };
 
   if (summaryEl) {
     const me = users.find((u) => isCurrentUser(u.username));
@@ -809,6 +856,7 @@ function renderLeaderboardView(docs) {
     const top = users[0];
     const filterLabel = selectedSubject === 'all' ? 'All subjects'
       : selectedSubject === 'core' ? 'Main 6 subjects'
+      : selectedAssessment !== 'all' ? `${selectedSubject} · ${selectedAssessment}`
       : selectedSubject;
     const meGrade = me ? getLetterGrade(me.average) : null;
     const gap = me && top ? top.average - me.average : 0;
@@ -824,8 +872,8 @@ function renderLeaderboardView(docs) {
     `;
     summaryEl.innerHTML = [
       cell('Your rank',
-        me ? `#${me.rank}<span class="lb-stat-of"> of ${users.length}</span>` : '—',
-        me ? meMove : 'Share a mark to join'),
+        me ? `${me.tie ? '=' : '#'}${me.rank}<span class="lb-stat-of"> of ${users.length}</span>` : '—',
+        me ? (me.tie ? 'Tied — same score as another student' : meMove) : 'Share a mark to join'),
       cell('Your average',
         me ? `${me.average.toFixed(1)}%${meGrade ? ` <span class="v2-grade" data-grade="${meGrade[0]}">${meGrade}</span>` : ''}` : '—',
         !me ? 'Not on this board yet' : me.rank === 1 ? 'Top of the board' : `${gap.toFixed(1)}% behind #1`),
@@ -848,12 +896,15 @@ function renderLeaderboardView(docs) {
     </div>
   `;
 
+  const singleAssessment = selectedAssessment !== 'all';
   elements.leaderboardList.innerHTML = v2HeadHtml + users.map((user) => {
     const rank = user.rank;
-    const rankIcon = rank === 1 ? '<i class="ph ph-fill ph-trophy" style="color: #f6b96e; font-size: 20px;"></i>'
-      : rank === 2 ? '<i class="ph ph-fill ph-medal" style="color: #a8b4c4; font-size: 20px;"></i>'
-      : rank === 3 ? '<i class="ph ph-fill ph-medal" style="color: #cd7f32; font-size: 20px;"></i>'
-      : `<span class="lb-rank-num">${rank}</span>`;
+    const rankIcon = user.tie
+      ? ''
+      : rank === 1 ? '<i class="ph ph-fill ph-trophy" style="color: #f6b96e; font-size: 20px;"></i>'
+        : rank === 2 ? '<i class="ph ph-fill ph-medal" style="color: #a8b4c4; font-size: 20px;"></i>'
+        : rank === 3 ? '<i class="ph ph-fill ph-medal" style="color: #cd7f32; font-size: 20px;"></i>'
+        : `<span class="lb-rank-num">${rank}</span>`;
     const subjectCount = Object.keys(user.subjectGroups).length;
     const assessmentCount = user.assessments.filter((a) => !isLeaderboardSummaryDoc(a)).length;
     const highlight = isCurrentUser(user.username) ? ' leaderboard-entry--you' : '';
@@ -864,14 +915,17 @@ function renderLeaderboardView(docs) {
     const assessmentText = assessmentCount
       ? `${assessmentCount} assessment${assessmentCount !== 1 ? 's' : ''}`
       : 'Average only';
-    const metaText = isFiltered
-      ? assessmentText
-      : `${subjectCount} subject${subjectCount !== 1 ? 's' : ''} · ${assessmentText}`;
+    const scored = user.assessments.find((a) => !isLeaderboardSummaryDoc(a));
+    const metaText = singleAssessment && scored
+      ? `${formatPercentValue(scored.score)} / ${formatPercentValue(scored.total)}${user.tie ? ' · tied' : ''}`
+      : isFiltered
+        ? assessmentText
+        : `${subjectCount} subject${subjectCount !== 1 ? 's' : ''} · ${assessmentText}`;
 
     return `
       <div class="leaderboard-entry${highlight}" data-username="${escapeHtml(user.username)}" data-action="open-lb-popup">
         <div class="leaderboard-entry-summary" style="cursor: pointer;">
-          <div class="lb-rank">${rankIcon}${v2RankHtml(rank)}</div>
+          <div class="lb-rank">${rankIcon}${v2RankHtml(user)}</div>
           <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(user.username)}${presenceDotHtml(user.username)}</span>
           <div class="lb-info">
             <div class="lb-name">${presenceDotHtml(user.username)}${escapeHtml(leaderboardName(user.username))}${isCurrentUser(user.username) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
@@ -1104,6 +1158,14 @@ function bindLeaderboardEvents() {
 
   if (elements.leaderboardSubjectSelect) {
     elements.leaderboardSubjectSelect.addEventListener('change', () => {
+      // A different subject means different assessments, so the second filter starts over.
+      if (elements.leaderboardAssessmentSelect) elements.leaderboardAssessmentSelect.value = 'all';
+      renderLeaderboardView(leaderboardDocs);
+    });
+  }
+
+  if (elements.leaderboardAssessmentSelect) {
+    elements.leaderboardAssessmentSelect.addEventListener('change', () => {
       renderLeaderboardView(leaderboardDocs);
     });
   }
