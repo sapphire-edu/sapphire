@@ -1,25 +1,25 @@
 use std::sync::{
-    OnceLock,
     atomic::{AtomicUsize, Ordering},
+    OnceLock,
 };
 
 use axum::{
-    body::{Body, to_bytes},
-    http::{Request, request::Builder},
+    body::{to_bytes, Body},
+    http::{request::Builder, Request},
 };
 use futures_util::StreamExt;
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode, get_current_timestamp};
+use jsonwebtoken::{encode, get_current_timestamp, Algorithm, EncodingKey, Header};
 use rsa::{
-    RsaPrivateKey,
     pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding},
+    RsaPrivateKey,
 };
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tower::ServiceExt;
 
 use super::*;
 use crate::api::PRESENCE_TTL_SECONDS;
 use crate::limit::{
-    AUTHENTICATED_PER_MINUTE, Class, MAX_TRACKED, UNAUTHENTICATED_PER_MINUTE, USER_PER_MINUTE,
+    Class, AUTHENTICATED_PER_MINUTE, MAX_TRACKED, UNAUTHENTICATED_PER_MINUTE, USER_PER_MINUTE,
 };
 
 const ORIGIN: &str = "https://sapphire.example";
@@ -137,11 +137,7 @@ impl TestApp {
     }
 
     /// Every row of a table, so a test can assert what was (not) stored.
-    async fn rows(
-        &self,
-        sql: &'static str,
-        columns: usize,
-    ) -> Vec<Vec<rusqlite::types::Value>> {
+    async fn rows(&self, sql: &'static str, columns: usize) -> Vec<Vec<rusqlite::types::Value>> {
         self.db
             .run(move |db| {
                 let mut query = db.prepare(sql)?;
@@ -273,15 +269,21 @@ async fn every_route_needs_a_session_and_none_needs_the_old_claim() {
             "{status}"
         );
     }
-    let events = app.send(Request::get("/events"), &member, Value::Null).await;
+    let events = app
+        .send(Request::get("/events"), &member, Value::Null)
+        .await;
     assert_eq!(events.status(), StatusCode::OK);
     assert_eq!(events.headers()[header::CONTENT_TYPE], "text/event-stream");
     // An account with no username still reads its own (empty) board but cannot publish a mark.
     let unnamed = token(&claims("unnamed"));
     assert_eq!(
-        app.send(Request::put("/leaderboard/mine"), &unnamed, mark_input(70.0))
-            .await
-            .status(),
+        app.send(
+            Request::put("/leaderboard/mine"),
+            &unnamed,
+            mark_input(70.0)
+        )
+        .await
+        .status(),
         StatusCode::FORBIDDEN
     );
     assert_eq!(app.get("/leaderboard", &unnamed).await, json!([]));
@@ -356,7 +358,8 @@ async fn shared_marks_keep_their_id_and_owner_across_retries_and_paging() {
     let app = TestApp::new();
     let owner = app.student("one", "student_one").await;
     let other = app.student("two", "student_two").await;
-    app.befriend(&owner, "student_one", &other, "student_two").await;
+    app.befriend(&owner, "student_one", &other, "student_two")
+        .await;
     let fields = json!({"subjectName":"Maths", "assessmentName":"Exam",
         "score":84, "total":100, "percent":84, "weight":null});
     for id in ["saved", "saved", "another"] {
@@ -876,11 +879,9 @@ async fn concurrent_saves_of_one_gradebook_keep_a_single_intact_row() {
         )
     }))
     .await;
-    assert!(
-        responses
-            .iter()
-            .all(|response| response.status() == StatusCode::NO_CONTENT)
-    );
+    assert!(responses
+        .iter()
+        .all(|response| response.status() == StatusCode::NO_CONTENT));
     let stored = app.get("/me/data", &owner).await;
     let payload = stored["payload"].as_str().unwrap();
     assert!(payloads.iter().any(|candidate| candidate == payload));
@@ -1064,9 +1065,13 @@ async fn a_profile_is_optional_until_it_is_set_and_then_read_back() {
         json!({"username": null, "realName": null, "changesRemaining": 3, "canChangeAt": null})
     );
     assert_eq!(
-        app.send(Request::put("/me/profile"), &student, json!({"username": "newcomer"}))
-            .await
-            .status(),
+        app.send(
+            Request::put("/me/profile"),
+            &student,
+            json!({"username": "newcomer"})
+        )
+        .await
+        .status(),
         StatusCode::BAD_REQUEST,
         "sign-up always asks for a real name, so a profile without one is rejected"
     );
@@ -1083,12 +1088,11 @@ async fn a_profile_is_optional_until_it_is_set_and_then_read_back() {
         json!({"username": "newcomer", "realName": "New Comer", "changesRemaining": 3, "canChangeAt": null})
     );
     // Unauthenticated is still a 401, on both verbs.
-    for request in [
-        Request::get("/me/profile"),
-        Request::put("/me/profile"),
-    ] {
+    for request in [Request::get("/me/profile"), Request::put("/me/profile")] {
         assert_eq!(
-            app.send(request, "", json!({"username": "someone"})).await.status(),
+            app.send(request, "", json!({"username": "someone"}))
+                .await
+                .status(),
             StatusCode::UNAUTHORIZED
         );
     }
@@ -1131,9 +1135,15 @@ async fn usernames_are_unique_case_insensitively_and_checked_against_the_rules()
             "{candidate:?}"
         );
     }
-    for (index, candidate) in ["abc", "a_bc", "Alice", "student_2026", "abcdefghijklmnopqrst"]
-        .into_iter()
-        .enumerate()
+    for (index, candidate) in [
+        "abc",
+        "a_bc",
+        "Alice",
+        "student_2026",
+        "abcdefghijklmnopqrst",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let token = token(&claims(&format!("valid{index}")));
         let saved = app
@@ -1249,14 +1259,19 @@ async fn a_real_name_reaches_accepted_friends_and_nobody_else() {
     let owner = app.student("named", "quiet_panda").await;
     let friend = app.student("viewer", "viewer_one").await;
     let stranger = app.student("stranger", "stranger_one").await;
-    app.befriend(&owner, "quiet_panda", &friend, "viewer_one").await;
+    app.befriend(&owner, "quiet_panda", &friend, "viewer_one")
+        .await;
     // The owner's real name is "named Realname", from the sign-up step.
     assert_eq!(
         app.get("/me/profile", &owner).await["realName"],
         "named Realname"
     );
-    app.send(Request::put("/leaderboard/shared"), &owner, mark_input(91.0))
-        .await;
+    app.send(
+        Request::put("/leaderboard/shared"),
+        &owner,
+        mark_input(91.0),
+    )
+    .await;
     app.send(Request::put("/presence"), &owner, Value::Null)
         .await;
 
@@ -1282,37 +1297,38 @@ async fn a_real_name_reaches_accepted_friends_and_nobody_else() {
         assert!(!body.contains("quiet_panda"), "{path} leaked the row");
     }
     assert_eq!(
-        app.send(
-            Request::get("/leaderboard/shared"),
-            &stranger,
-            Value::Null
-        )
-        .await
-        .status(),
+        app.send(Request::get("/leaderboard/shared"), &stranger, Value::Null)
+            .await
+            .status(),
         StatusCode::NOT_FOUND
     );
 
     // The popup's entry point, and the rest of the read, still need a session.
     for path in ["/leaderboard", "/leaderboard/shared", "/presence"] {
         assert_eq!(
-            app.send(Request::get(path), "", Value::Null)
-                .await
-                .status(),
+            app.send(Request::get(path), "", Value::Null).await.status(),
             StatusCode::UNAUTHORIZED,
             "{path} served a signed-out caller"
         );
     }
 
     // The stored copy keeps the name the gradebook wrote: only the read path changed.
-    assert_eq!(app.rows("SELECT user_name FROM leaderboard", 1).await.len(), 1);
+    assert_eq!(
+        app.rows("SELECT user_name FROM leaderboard", 1).await.len(),
+        1
+    );
 }
 
 #[tokio::test]
 async fn a_profile_without_a_real_name_falls_back_to_the_username() {
     let app = TestApp::new();
     let owner = app.student("quiet_panda", "quiet_panda").await;
-    app.send(Request::put("/leaderboard/shared"), &owner, mark_input(88.0))
-        .await;
+    app.send(
+        Request::put("/leaderboard/shared"),
+        &owner,
+        mark_input(88.0),
+    )
+    .await;
     app.send(Request::put("/presence"), &owner, Value::Null)
         .await;
     // A record written without a name on it, as an older account would be.
@@ -1341,9 +1357,13 @@ async fn an_account_without_a_username_is_not_on_the_leaderboard() {
     let viewer = app.student("viewer", "viewer_two").await;
     // Nothing to publish under, so the write is refused and the board is empty.
     assert_eq!(
-        app.send(Request::put("/leaderboard/hidden"), &quiet, mark_input(70.0))
-            .await
-            .status(),
+        app.send(
+            Request::put("/leaderboard/hidden"),
+            &quiet,
+            mark_input(70.0)
+        )
+        .await
+        .status(),
         StatusCode::FORBIDDEN
     );
     assert_eq!(app.get("/leaderboard", &quiet).await, json!([]));
@@ -1358,9 +1378,13 @@ async fn an_account_without_a_username_is_not_on_the_leaderboard() {
     // not a friend — still sees nothing.
     app.student("quiet", "now_visible").await;
     assert_eq!(
-        app.send(Request::put("/leaderboard/hidden"), &quiet, mark_input(70.0))
-            .await
-            .status(),
+        app.send(
+            Request::put("/leaderboard/hidden"),
+            &quiet,
+            mark_input(70.0)
+        )
+        .await
+        .status(),
         StatusCode::NO_CONTENT
     );
     assert_eq!(
@@ -1433,7 +1457,13 @@ async fn a_restored_version_1_database_upgrades_in_place() {
 
 impl TestApp {
     /// Makes the pair accepted friends through the API, so the tests exercise the real writes.
-    async fn befriend(&self, requester: &str, requester_name: &str, addressee: &str, addressee_name: &str) {
+    async fn befriend(
+        &self,
+        requester: &str,
+        requester_name: &str,
+        addressee: &str,
+        addressee_name: &str,
+    ) {
         let asked = self
             .send(
                 Request::post("/friends"),
@@ -1459,7 +1489,11 @@ async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
     let one = app.student("one", "one_student").await;
     let two = app.student("two", "two_student").await;
     let asked = app
-        .send(Request::post("/friends"), &one, json!({"username": "two_student"}))
+        .send(
+            Request::post("/friends"),
+            &one,
+            json!({"username": "two_student"}),
+        )
         .await;
     assert_eq!(asked.status(), StatusCode::CREATED);
     assert_eq!(
@@ -1467,8 +1501,12 @@ async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
         json!({"state": "pending"})
     );
     // Until it is accepted neither side sees the other's marks.
-    app.send(Request::put("/leaderboard/two_mark"), &two, mark_input(93.0))
-        .await;
+    app.send(
+        Request::put("/leaderboard/two_mark"),
+        &two,
+        mark_input(93.0),
+    )
+    .await;
     assert_eq!(app.get("/leaderboard", &one).await, json!([]));
     assert_eq!(
         app.send(Request::get("/leaderboard/two_mark"), &one, Value::Null)
@@ -1481,18 +1519,29 @@ async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
         app.get("/friends", &two).await,
         json!({"friends": [], "incoming": [{"username": "one_student", "at": app.get("/friends", &two).await["incoming"][0]["at"]}], "outgoing": [], "blocked": []})
     );
-    assert_eq!(app.get("/friends", &one).await["outgoing"][0]["username"], "two_student");
     assert_eq!(
-        app.send(Request::post("/friends/two_student/accept"), &one, Value::Null)
-            .await
-            .status(),
+        app.get("/friends", &one).await["outgoing"][0]["username"],
+        "two_student"
+    );
+    assert_eq!(
+        app.send(
+            Request::post("/friends/two_student/accept"),
+            &one,
+            Value::Null
+        )
+        .await
+        .status(),
         StatusCode::CONFLICT,
         "only the student who was asked can accept"
     );
     assert_eq!(
-        app.send(Request::post("/friends/one_student/accept"), &two, Value::Null)
-            .await
-            .status(),
+        app.send(
+            Request::post("/friends/one_student/accept"),
+            &two,
+            Value::Null
+        )
+        .await
+        .status(),
         StatusCode::NO_CONTENT
     );
     // Accepted: the friendship is mutual and both directions see the marks.
@@ -1504,10 +1553,22 @@ async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
             .map(|friend| friend["username"].as_str().unwrap().to_owned())
             .collect()
     };
-    assert_eq!(names(&app.get("/friends", &one).await, "friends"), ["two_student"]);
-    assert_eq!(names(&app.get("/friends", &two).await, "friends"), ["one_student"]);
-    assert_eq!(app.get("/leaderboard", &one).await[0]["username"], "two_student");
-    assert_eq!(app.get("/leaderboard/two_mark", &one).await["percent"], 93.0);
+    assert_eq!(
+        names(&app.get("/friends", &one).await, "friends"),
+        ["two_student"]
+    );
+    assert_eq!(
+        names(&app.get("/friends", &two).await, "friends"),
+        ["one_student"]
+    );
+    assert_eq!(
+        app.get("/leaderboard", &one).await[0]["username"],
+        "two_student"
+    );
+    assert_eq!(
+        app.get("/leaderboard/two_mark", &one).await["percent"],
+        93.0
+    );
     // A second request in either direction is a conflict, not a duplicate row.
     for (token, name) in [(&one, "two_student"), (&two, "one_student")] {
         assert_eq!(
@@ -1519,8 +1580,12 @@ async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
     }
     // Only the caller's own row plus friends are returned, never the whole table.
     let three = app.student("three", "three_student").await;
-    app.send(Request::put("/leaderboard/three_mark"), &three, mark_input(60.0))
-        .await;
+    app.send(
+        Request::put("/leaderboard/three_mark"),
+        &three,
+        mark_input(60.0),
+    )
+    .await;
     assert!(
         app.get("/leaderboard", &one)
             .await
@@ -1538,7 +1603,11 @@ async fn identity_is_earned_by_acceptance() {
     let one = app.student("one", "one_student").await;
     let two = app.student("two", "two_student").await;
     let asked = app
-        .send(Request::post("/friends"), &one, json!({"username": "two_student"}))
+        .send(
+            Request::post("/friends"),
+            &one,
+            json!({"username": "two_student"}),
+        )
         .await;
     assert_eq!(asked.status(), StatusCode::CREATED);
 
@@ -1555,30 +1624,20 @@ async fn identity_is_earned_by_acceptance() {
         theirs["incoming"][0].get("name").is_none(),
         "an incoming request must not carry the name"
     );
-    assert!(!mine.to_string().contains("Realname"), "a request leaked a name");
-    assert!(!theirs.to_string().contains("Realname"), "a request leaked a name");
+    assert!(
+        !mine.to_string().contains("Realname"),
+        "a request leaked a name"
+    );
+    assert!(
+        !theirs.to_string().contains("Realname"),
+        "a request leaked a name"
+    );
 
     // Acceptance earns it, in both directions, on the list and on the board.
     assert_eq!(
-        app.send(Request::post("/friends/one_student/accept"), &two, Value::Null)
-            .await
-            .status(),
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(app.get("/friends", &one).await["friends"][0]["name"], "two Realname");
-    assert_eq!(app.get("/friends", &two).await["friends"][0]["name"], "one Realname");
-    app.send(Request::put("/leaderboard/two_mark"), &two, mark_input(93.0))
-        .await;
-    app.send(Request::put("/leaderboard/one_mark"), &one, mark_input(70.0))
-        .await;
-    assert!(app.get("/leaderboard", &one).await.to_string().contains("two Realname"));
-    assert!(app.get("/leaderboard", &two).await.to_string().contains("one Realname"));
-
-    // Removing the friendship takes the name away on the next read, not just the marks.
-    assert_eq!(
         app.send(
-            Request::delete("/friends/two_student"),
-            &one,
+            Request::post("/friends/one_student/accept"),
+            &two,
             Value::Null
         )
         .await
@@ -1586,21 +1645,79 @@ async fn identity_is_earned_by_acceptance() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(
+        app.get("/friends", &one).await["friends"][0]["name"],
+        "two Realname"
+    );
+    assert_eq!(
+        app.get("/friends", &two).await["friends"][0]["name"],
+        "one Realname"
+    );
+    app.send(
+        Request::put("/leaderboard/two_mark"),
+        &two,
+        mark_input(93.0),
+    )
+    .await;
+    app.send(
+        Request::put("/leaderboard/one_mark"),
+        &one,
+        mark_input(70.0),
+    )
+    .await;
+    assert!(app
+        .get("/leaderboard", &one)
+        .await
+        .to_string()
+        .contains("two Realname"));
+    assert!(app
+        .get("/leaderboard", &two)
+        .await
+        .to_string()
+        .contains("one Realname"));
+
+    // Removing the friendship takes the name away on the next read, not just the marks.
+    assert_eq!(
+        app.send(Request::delete("/friends/two_student"), &one, Value::Null)
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
         app.get("/friends", &one).await,
         json!({"friends": [], "incoming": [], "outgoing": [], "blocked": []})
     );
-    assert!(!app.get("/leaderboard", &one).await.to_string().contains("two Realname"));
-    assert!(!app.get("/leaderboard", &two).await.to_string().contains("one Realname"));
+    assert!(!app
+        .get("/leaderboard", &one)
+        .await
+        .to_string()
+        .contains("two Realname"));
+    assert!(!app
+        .get("/leaderboard", &two)
+        .await
+        .to_string()
+        .contains("one Realname"));
 
     // A block hides the name the same way, and hides itself from the blocked student.
-    app.send(Request::post("/friends"), &one, json!({"username": "two_student"}))
-        .await;
-    app.send(Request::post("/friends/one_student/accept"), &two, Value::Null)
-        .await;
+    app.send(
+        Request::post("/friends"),
+        &one,
+        json!({"username": "two_student"}),
+    )
+    .await;
+    app.send(
+        Request::post("/friends/one_student/accept"),
+        &two,
+        Value::Null,
+    )
+    .await;
     assert_eq!(
-        app.send(Request::put("/friends/two_student/block"), &one, Value::Null)
-            .await
-            .status(),
+        app.send(
+            Request::put("/friends/two_student/block"),
+            &one,
+            Value::Null
+        )
+        .await
+        .status(),
         StatusCode::NO_CONTENT
     );
     let blocked = app.get("/friends", &one).await;
@@ -1610,7 +1727,11 @@ async fn identity_is_earned_by_acceptance() {
         "a blocked student's name must not come back with the block"
     );
     assert_eq!(app.get("/friends", &two).await["blocked"], json!([]));
-    assert!(!app.get("/leaderboard", &one).await.to_string().contains("two Realname"));
+    assert!(!app
+        .get("/leaderboard", &one)
+        .await
+        .to_string()
+        .contains("two Realname"));
 }
 
 #[tokio::test]
@@ -1618,17 +1739,29 @@ async fn two_students_who_ask_at_once_become_friends_without_a_second_step() {
     let app = TestApp::new();
     let one = app.student("one", "one_student").await;
     let two = app.student("two", "two_student").await;
-    app.send(Request::post("/friends"), &one, json!({"username": "two_student"}))
-        .await;
+    app.send(
+        Request::post("/friends"),
+        &one,
+        json!({"username": "two_student"}),
+    )
+    .await;
     let crossed = app
-        .send(Request::post("/friends"), &two, json!({"username": "one_student"}))
+        .send(
+            Request::post("/friends"),
+            &two,
+            json!({"username": "one_student"}),
+        )
         .await;
     assert_eq!(crossed.status(), StatusCode::CREATED);
     assert_eq!(
-        serde_json::from_slice::<Value>(&to_bytes(crossed.into_body(), 1024).await.unwrap()).unwrap(),
+        serde_json::from_slice::<Value>(&to_bytes(crossed.into_body(), 1024).await.unwrap())
+            .unwrap(),
         json!({"state": "accepted"})
     );
-    assert_eq!(app.get("/friends", &one).await["friends"][0]["username"], "two_student");
+    assert_eq!(
+        app.get("/friends", &one).await["friends"][0]["username"],
+        "two_student"
+    );
 }
 
 #[tokio::test]
@@ -1636,24 +1769,47 @@ async fn declining_and_removing_take_visibility_back_both_ways() {
     let app = TestApp::new();
     let one = app.student("one", "one_student").await;
     let two = app.student("two", "two_student").await;
-    app.send(Request::post("/friends"), &one, json!({"username": "two_student"}))
-        .await;
+    app.send(
+        Request::post("/friends"),
+        &one,
+        json!({"username": "two_student"}),
+    )
+    .await;
     assert_eq!(
-        app.send(Request::post("/friends/one_student/decline"), &two, Value::Null)
-            .await
-            .status(),
+        app.send(
+            Request::post("/friends/one_student/decline"),
+            &two,
+            Value::Null
+        )
+        .await
+        .status(),
         StatusCode::NO_CONTENT
     );
     assert_eq!(app.get("/friends", &one).await["outgoing"], json!([]));
     assert_eq!(app.get("/friends", &two).await["incoming"], json!([]));
 
-    app.send(Request::post("/friends"), &one, json!({"username": "two_student"}))
-        .await;
-    app.send(Request::post("/friends/one_student/accept"), &two, Value::Null)
-        .await;
+    app.send(
+        Request::post("/friends"),
+        &one,
+        json!({"username": "two_student"}),
+    )
+    .await;
+    app.send(
+        Request::post("/friends/one_student/accept"),
+        &two,
+        Value::Null,
+    )
+    .await;
     app.send(Request::put("/leaderboard/shared"), &two, mark_input(77.0))
         .await;
-    assert_eq!(app.get("/leaderboard", &one).await.as_array().unwrap().len(), 1);
+    assert_eq!(
+        app.get("/leaderboard", &one)
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(
         app.send(Request::delete("/friends/two_student"), &one, Value::Null)
             .await
@@ -1662,7 +1818,11 @@ async fn declining_and_removing_take_visibility_back_both_ways() {
     );
     assert_eq!(app.get("/leaderboard", &one).await, json!([]));
     let own = app.get("/leaderboard", &two).await;
-    assert_eq!(own.as_array().unwrap().len(), 1, "only their own row is left");
+    assert_eq!(
+        own.as_array().unwrap().len(),
+        1,
+        "only their own row is left"
+    );
     assert_eq!(own[0]["username"], "two_student");
 }
 
@@ -1671,14 +1831,30 @@ async fn a_block_hides_everything_and_cannot_be_worked_around() {
     let app = TestApp::new();
     let blocker = app.student("blocker", "blocker_one").await;
     let other = app.student("other", "other_one").await;
-    app.befriend(&blocker, "blocker_one", &other, "other_one").await;
-    app.send(Request::put("/leaderboard/other_mark"), &other, mark_input(80.0))
+    app.befriend(&blocker, "blocker_one", &other, "other_one")
         .await;
-    assert_eq!(app.get("/leaderboard", &blocker).await.as_array().unwrap().len(), 1);
+    app.send(
+        Request::put("/leaderboard/other_mark"),
+        &other,
+        mark_input(80.0),
+    )
+    .await;
     assert_eq!(
-        app.send(Request::put("/friends/other_one/block"), &blocker, Value::Null)
+        app.get("/leaderboard", &blocker)
             .await
-            .status(),
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        app.send(
+            Request::put("/friends/other_one/block"),
+            &blocker,
+            Value::Null
+        )
+        .await
+        .status(),
         StatusCode::NO_CONTENT
     );
     // The block removed the friendship, so neither side sees the other. Everyone always sees
@@ -1687,7 +1863,10 @@ async fn a_block_hides_everything_and_cannot_be_worked_around() {
     let visible = app.get("/leaderboard", &other).await;
     assert_eq!(visible.as_array().unwrap().len(), 1);
     assert_eq!(visible[0]["username"], "other_one");
-    assert_eq!(app.get("/friends", &blocker).await["blocked"][0]["username"], "other_one");
+    assert_eq!(
+        app.get("/friends", &blocker).await["blocked"][0]["username"],
+        "other_one"
+    );
     assert_eq!(
         app.get("/friends", &other).await["blocked"],
         json!([]),
@@ -1708,22 +1887,137 @@ async fn a_block_hides_everything_and_cannot_be_worked_around() {
     }
     // The blocker cannot quietly re-request either, and unblocking allows a fresh request.
     assert_eq!(
-        app.send(Request::post("/friends"), &blocker, json!({"username": "other_one"}))
-            .await
-            .status(),
+        app.send(
+            Request::post("/friends"),
+            &blocker,
+            json!({"username": "other_one"})
+        )
+        .await
+        .status(),
         StatusCode::CONFLICT
     );
     assert_eq!(
-        app.send(Request::delete("/friends/other_one/block"), &blocker, Value::Null)
+        app.send(
+            Request::delete("/friends/other_one/block"),
+            &blocker,
+            Value::Null
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.send(
+            Request::post("/friends"),
+            &blocker,
+            json!({"username": "other_one"})
+        )
+        .await
+        .status(),
+        StatusCode::CREATED
+    );
+}
+
+#[tokio::test]
+async fn a_block_lands_without_any_friendship_to_act_on() {
+    let app = TestApp::new();
+    let one = app.student("one", "one_student").await;
+    let stranger = app.student("two", "two_student").await;
+    // Nothing was ever asked, so the pair shares no edge at all: a block is the stop-gap against
+    // abuse rather than a step a friendship unlocks, so it still has to land.
+    assert_eq!(
+        app.send(
+            Request::put("/friends/two_student/block"),
+            &one,
+            Value::Null
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.get("/friends", &one).await["blocked"][0]["username"],
+        "two_student"
+    );
+    assert_eq!(
+        app.get("/friends", &stranger).await["blocked"],
+        json!([]),
+        "a block is invisible to the blocked"
+    );
+    // And it does its job: the blocked student cannot ask, and cannot see why.
+    assert_eq!(
+        app.send(
+            Request::post("/friends"),
+            &stranger,
+            json!({"username": "one_student"})
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    // Unblocking leaves nothing behind, and the pair can befriend again.
+    assert_eq!(
+        app.send(
+            Request::delete("/friends/two_student/block"),
+            &one,
+            Value::Null
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(app.get("/friends", &one).await["blocked"], json!([]));
+    assert_eq!(
+        app.send(
+            Request::post("/friends"),
+            &stranger,
+            json!({"username": "one_student"})
+        )
+        .await
+        .status(),
+        StatusCode::CREATED
+    );
+}
+
+#[tokio::test]
+async fn a_block_still_lands_right_after_a_friendship_is_removed() {
+    let app = TestApp::new();
+    let one = app.student("one", "one_student").await;
+    let two = app.student("two", "two_student").await;
+    app.befriend(&one, "one_student", &two, "two_student").await;
+    assert_eq!(
+        app.send(Request::delete("/friends/two_student"), &one, Value::Null)
             .await
             .status(),
         StatusCode::NO_CONTENT
     );
+    // "Remove, then block" is the natural answer to abuse, and the removal has already deleted
+    // the edge, so the block arrives with nothing to update.
     assert_eq!(
-        app.send(Request::post("/friends"), &blocker, json!({"username": "other_one"}))
-            .await
-            .status(),
-        StatusCode::CREATED
+        app.send(
+            Request::put("/friends/two_student/block"),
+            &one,
+            Value::Null
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(app.get("/friends", &one).await["friends"], json!([]));
+    assert_eq!(
+        app.get("/friends", &one).await["blocked"][0]["username"],
+        "two_student"
+    );
+    assert_eq!(app.get("/friends", &two).await["blocked"], json!([]));
+    assert_eq!(
+        app.send(
+            Request::post("/friends"),
+            &two,
+            json!({"username": "one_student"})
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
     );
 }
 
@@ -1754,7 +2048,14 @@ async fn a_rename_keeps_the_friendship_and_the_board_follows_the_new_name() {
         "the row follows the account, not the old name"
     );
     // And a rename does not lose what the friendship grants.
-    assert_eq!(app.get("/leaderboard", &one).await.as_array().unwrap().len(), 1);
+    assert_eq!(
+        app.get("/leaderboard", &one)
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 }
 
 #[tokio::test]
@@ -1782,18 +2083,26 @@ async fn friend_routes_are_signed_in_only_and_lookups_are_throttled() {
         ("nobody_here", StatusCode::NOT_FOUND),
     ] {
         assert_eq!(
-            app.send(Request::post("/friends"), &student, json!({"username": name}))
-                .await
-                .status(),
+            app.send(
+                Request::post("/friends"),
+                &student,
+                json!({"username": name})
+            )
+            .await
+            .status(),
             expected,
             "{name}"
         );
     }
     // The lookup bucket is small and per account, so the username space cannot be walked.
     assert_eq!(
-        app.send(Request::post("/friends"), &student, json!({"username": "member_one"}))
-            .await
-            .status(),
+        app.send(
+            Request::post("/friends"),
+            &student,
+            json!({"username": "member_one"})
+        )
+        .await
+        .status(),
         StatusCode::CREATED
     );
     let mut throttled = None;
@@ -1815,9 +2124,13 @@ async fn friend_routes_are_signed_in_only_and_lookups_are_throttled() {
     // A different account keeps its own allowance, and reading my own list is not a lookup.
     let neighbour = app.student("neighbour", "neighbour_one").await;
     assert_eq!(
-        app.send(Request::post("/friends"), &neighbour, json!({"username": "member_one"}))
-            .await
-            .status(),
+        app.send(
+            Request::post("/friends"),
+            &neighbour,
+            json!({"username": "member_one"})
+        )
+        .await
+        .status(),
         StatusCode::CREATED
     );
     assert_eq!(
@@ -1836,9 +2149,11 @@ async fn the_legacy_friends_seed_carries_the_flagged_circle_over_once() {
     let applied = app
         .db
         .run_write(move |db| {
-            db::seed_legacy_friends(db, Some(list)).map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
+            db::seed_legacy_friends(db, Some(list))
+                .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
             // A second run must do nothing: the step is recorded.
-            db::seed_legacy_friends(db, Some(list)).map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
+            db::seed_legacy_friends(db, Some(list))
+                .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
             Ok(db.query_row("SELECT count(*) FROM friendships", [], |r| {
                 r.get::<_, i64>(0)
             })?)
@@ -1849,14 +2164,20 @@ async fn the_legacy_friends_seed_carries_the_flagged_circle_over_once() {
     // Both sides of the pair see each other, and the outsider sees nothing.
     app.send(Request::put("/leaderboard/legacy"), &two, mark_input(88.0))
         .await;
-    assert_eq!(app.get("/leaderboard", &one).await[0]["username"], "legacy_two");
+    assert_eq!(
+        app.get("/leaderboard", &one).await[0]["username"],
+        "legacy_two"
+    );
     assert_eq!(app.get("/leaderboard", &outsider).await, json!([]));
     // The audit trail names exactly the pair the seed created.
     let seeded = app
-        .rows("SELECT p1.username, p2.username FROM friendship_seed s
+        .rows(
+            "SELECT p1.username, p2.username FROM friendship_seed s
             JOIN profiles p1 ON p1.user_id=s.requester
             JOIN profiles p2 ON p2.user_id=s.addressee
-            WHERE s.run='legacy-friends-v1'", 2)
+            WHERE s.run='legacy-friends-v1'",
+            2,
+        )
         .await;
     assert_eq!(seeded.len(), 1);
     assert_eq!(
@@ -1876,11 +2197,15 @@ async fn an_empty_seed_list_leaves_the_step_pending() {
         .db
         .run_write(|db| {
             // No list yet: the deploy has not supplied one, so the step must stay runnable.
-            db::seed_legacy_friends(db, None).map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
-            db::seed_legacy_friends(db, Some("  ,  ")).map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
-            Ok(db.query_row("SELECT count(*) FROM data_migrations", [], |r| {
-                r.get::<_, i64>(0)
-            })?)
+            db::seed_legacy_friends(db, None)
+                .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
+            db::seed_legacy_friends(db, Some("  ,  "))
+                .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR))?;
+            Ok(
+                db.query_row("SELECT count(*) FROM data_migrations", [], |r| {
+                    r.get::<_, i64>(0)
+                })?,
+            )
         })
         .await
         .unwrap();
