@@ -158,8 +158,6 @@ function leaderboardPayload(subject, assessment) {
   const hideRaw = getLeaderboardPrivacy().hideRawMarks;
   const rounded = Math.round(percent);
   return {
-    userId: cloudState.user.id,
-    userName: cloudState.user.name || 'Anonymous',
     subjectName: normalizeSubjectNameForLeaderboard(subject.name),
     assessmentName: assessment.name,
     score: hideRaw ? rounded : assessment.score,
@@ -181,8 +179,6 @@ function leaderboardSummaryPayload(subject, sharedAssessments = subject.assessme
     0
   );
   return {
-    userId: cloudState.user.id,
-    userName: cloudState.user.name || 'Anonymous',
     subjectName: normalizeSubjectNameForLeaderboard(subject.name),
     assessmentName: LEADERBOARD_SUMMARY_NAME,
     score: average,
@@ -294,9 +290,9 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
   let localChanged = false;
 
   try {
-    const userId = cloudState.user.id;
+    const myName = usernameKey(profileUsername());
     const allDocs = await fetchAllLeaderboardDocs();
-    const remote = new Map(allDocs.filter((d) => d.userId === userId).map((d) => [d.id, d]));
+    const remote = new Map(allDocs.filter((d) => usernameKey(d.username) === myName).map((d) => [d.id, d]));
     const referenced = new Set();
     const autoShare = Boolean(state.data.leaderboardAutoShare);
     const privacy = getLeaderboardPrivacy();
@@ -521,8 +517,8 @@ async function unshareEverythingFromLeaderboard() {
   let removed = 0;
   let failed = 0;
   try {
-    const userId = cloudState.user.id;
-    const mine = (await fetchAllLeaderboardDocs()).filter((doc) => doc.userId === userId);
+    const myName = usernameKey(profileUsername());
+    const mine = (await fetchAllLeaderboardDocs()).filter((doc) => usernameKey(doc.username) === myName);
     for (const doc of mine) {
       try {
         await backend.leaderboard.remove(doc.id);
@@ -653,8 +649,8 @@ function updateLeaderboardRanks(filter, users) {
   const previous = leaderboardRankBaseline[filter] || null;
   const current = {};
   users.forEach((user) => {
-    current[user.userId] = user.rank;
-    const before = previous?.[user.userId];
+    current[user.username] = user.rank;
+    const before = previous?.[user.username];
     user.movement = !previous ? 0 : before ? before - user.rank : 'new';
   });
   // Only remember ranks the user has actually seen.
@@ -668,12 +664,12 @@ function updateLeaderboardRanks(filter, users) {
 }
 
 // Placeholders that paintPresence() fills in without rebuilding the list.
-function presenceDotHtml(userId) {
-  return `<span class="lb-presence-dot" data-presence-for="${escapeHtml(userId)}" hidden></span>`;
+function presenceDotHtml(username) {
+  return `<span class="lb-presence-dot" data-presence-for="${escapeHtml(username)}" hidden></span>`;
 }
 
-function presenceTextHtml(userId) {
-  return `<span class="lb-presence" data-presence-for="${escapeHtml(userId)}"></span>`;
+function presenceTextHtml(username) {
+  return `<span class="lb-presence" data-presence-for="${escapeHtml(username)}"></span>`;
 }
 
 function leaderboardMovementHtml(movement) {
@@ -689,12 +685,9 @@ function leaderboardAverage(docs) {
   return weightedAverage(docs.map((d) => ({ score: d.score, total: d.total, weight: d.weight ?? null }))) ?? 0;
 }
 
-// Entries carry the account's full name, so the board labels everyone by their first name:
-// classmates recognise each other by it, and a surname never shows up or gets clipped by
-// the name column on a narrow screen.
-function leaderboardFirstName(name) {
-  const first = String(name || '').trim().split(/\s+/)[0];
-  return first || 'Anonymous';
+// A username is the whole name here: there is no first name or surname to shorten or clip.
+function leaderboardName(username) {
+  return String(username || '').trim() || 'Student';
 }
 
 function renderLeaderboardView(docs) {
@@ -713,6 +706,24 @@ function renderLeaderboardView(docs) {
       <span class="lb-empty-hint v2-only">${hint}</span>
     </div>
   `;
+
+  // A student without a username is not on the board yet, so the tab asks for one instead of
+  // showing an empty list they cannot fill.
+  if (!profileUsername()) {
+    clearSummary();
+    elements.leaderboardList.innerHTML = `
+      <div class="empty-state lb-empty">
+        <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ph-user-circle"></i></span>
+        <strong class="lb-empty-title v2-only">Choose a username</strong>
+        <span class="lb-empty-hint v2-only">Friends see your username instead of your name. Pick one and you'll show up here.</span>
+        <button class="primary-button with-icon" type="button" data-action="open-profile">
+          <i class="ph ph-pencil-simple button-icon" aria-hidden="true"></i>
+          Choose username
+        </button>
+      </div>
+    `;
+    return;
+  }
 
   if (docs.length === 0) {
     clearSummary();
@@ -750,12 +761,12 @@ function renderLeaderboardView(docs) {
     return;
   }
 
-  // Group by userId
+  // Group by username: it is the only identity the API returns for another student.
   const userMap = new Map();
   for (const doc of filteredDocs) {
-    const key = doc.userId;
+    const key = doc.username;
     if (!userMap.has(key)) {
-      userMap.set(key, { userId: doc.userId, userName: doc.userName, assessments: [] });
+      userMap.set(key, { username: doc.username, assessments: [] });
     }
     userMap.get(key).assessments.push(doc);
   }
@@ -776,24 +787,24 @@ function renderLeaderboardView(docs) {
   // Compare at the precision shown so people who look tied are tied, then give tied
   // users the same rank (1, 1, 1, 4). Name order keeps ties from shuffling between fetches.
   const rankScore = (user) => Math.round(user.average * 10);
-  users.sort((a, b) => rankScore(b) - rankScore(a) || String(a.userName).localeCompare(String(b.userName)));
+  users.sort((a, b) => rankScore(b) - rankScore(a) || String(a.username).localeCompare(String(b.username)));
   users.forEach((user, i) => {
     const prev = users[i - 1];
     user.rank = prev && rankScore(prev) === rankScore(user) ? prev.rank : i + 1;
   });
   updateLeaderboardRanks(selectedSubject, users);
 
-  const isCurrentUser = (uid) => cloudState.user?.id === uid;
+  const isCurrentUser = (name) => Boolean(profileUsername()) && usernameKey(name) === usernameKey(profileUsername());
   const avatarInitials = (name) => {
-    const base = leaderboardFirstName(name);
-    return base ? escapeHtml(initials(base)) : '?';
+    const letters = usernameInitials(leaderboardName(name));
+    return letters ? escapeHtml(letters) : '?';
   };
   const v2RankHtml = (rank) => rank <= 3
     ? `<span class="lb-medal v2-only" data-place="${rank}" title="${rank === 1 ? '1st' : rank === 2 ? '2nd' : '3rd'}"><i class="ph ${rank === 1 ? 'ph-trophy' : 'ph-medal'}" aria-hidden="true"></i></span>`
     : `<span class="lb-rank-v2 v2-only">${rank}</span>`;
 
   if (summaryEl) {
-    const me = users.find((u) => isCurrentUser(u.userId));
+    const me = users.find((u) => isCurrentUser(u.username));
     const leaders = users.filter((u) => u.rank === 1);
     const top = users[0];
     const filterLabel = selectedSubject === 'all' ? 'All subjects'
@@ -820,7 +831,7 @@ function renderLeaderboardView(docs) {
         !me ? 'Not on this board yet' : me.rank === 1 ? 'Top of the board' : `${gap.toFixed(1)}% behind #1`),
       cell('Top average',
         `${top.average.toFixed(1)}%`,
-        escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : leaderboardFirstName(top.userName))),
+        escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : leaderboardName(top.username))),
       cell('Sharing',
         `${users.length}<span class="lb-stat-of"> ${users.length === 1 ? 'person' : 'people'}</span>`,
         escapeHtml(filterLabel)),
@@ -845,7 +856,7 @@ function renderLeaderboardView(docs) {
       : `<span class="lb-rank-num">${rank}</span>`;
     const subjectCount = Object.keys(user.subjectGroups).length;
     const assessmentCount = user.assessments.filter((a) => !isLeaderboardSummaryDoc(a)).length;
-    const highlight = isCurrentUser(user.userId) ? ' leaderboard-entry--you' : '';
+    const highlight = isCurrentUser(user.username) ? ' leaderboard-entry--you' : '';
     const grade = getLetterGrade(user.average);
 
     // Build meta text based on filter
@@ -858,13 +869,13 @@ function renderLeaderboardView(docs) {
       : `${subjectCount} subject${subjectCount !== 1 ? 's' : ''} · ${assessmentText}`;
 
     return `
-      <div class="leaderboard-entry${highlight}" data-user-id="${escapeHtml(user.userId)}" data-action="open-lb-popup">
+      <div class="leaderboard-entry${highlight}" data-username="${escapeHtml(user.username)}" data-action="open-lb-popup">
         <div class="leaderboard-entry-summary" style="cursor: pointer;">
           <div class="lb-rank">${rankIcon}${v2RankHtml(rank)}</div>
-          <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(user.userName)}${presenceDotHtml(user.userId)}</span>
+          <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(user.username)}${presenceDotHtml(user.username)}</span>
           <div class="lb-info">
-            <div class="lb-name">${presenceDotHtml(user.userId)}${escapeHtml(leaderboardFirstName(user.userName))}${isCurrentUser(user.userId) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
-            <div class="lb-meta muted">${presenceTextHtml(user.userId)}${metaText}</div>
+            <div class="lb-name">${presenceDotHtml(user.username)}${escapeHtml(leaderboardName(user.username))}${isCurrentUser(user.username) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
+            <div class="lb-meta muted">${presenceTextHtml(user.username)}${metaText}</div>
           </div>
           <span class="lb-grade v2-only">${grade ? `<span class="v2-grade" data-grade="${grade[0]}">${grade}</span>` : '—'}</span>
           <div class="lb-score">
@@ -913,8 +924,8 @@ function openLeaderboardPopup(userData) {
   const header = popup.querySelector('#lb-popup-header');
   const body = popup.querySelector('#lb-popup-body');
 
-  const isYou = cloudState.user?.id === userData.userId;
-  const name = leaderboardFirstName(userData.userName);
+  const isYou = Boolean(profileUsername()) && usernameKey(userData.username) === usernameKey(profileUsername());
+  const name = leaderboardName(userData.username);
   const grade = getLetterGrade(userData.average);
   const rank = userData.rank;
   const rankIcon = rank === 1 ? 'ph-trophy' : rank <= 3 ? 'ph-medal' : '';
@@ -956,10 +967,10 @@ function openLeaderboardPopup(userData) {
 
   header.innerHTML = `
     <div class="lb-pop-id">
-      <span class="lb-avatar lb-avatar--lg${isYou ? ' is-you' : ''}" aria-hidden="true">${name ? escapeHtml(initials(name)) : '?'}${presenceDotHtml(userData.userId)}</span>
+      <span class="lb-avatar lb-avatar--lg${isYou ? ' is-you' : ''}" aria-hidden="true">${name ? escapeHtml(usernameInitials(name)) : '?'}${presenceDotHtml(userData.username)}</span>
       <div>
         <h2 class="section-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
-        <div class="modal-meta">${presenceTextHtml(userData.userId)}${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
+        <div class="modal-meta">${presenceTextHtml(userData.username)}${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
       </div>
     </div>
     <button class="icon-button" type="button" data-action="close-lb-popup" aria-label="Close">
@@ -1099,12 +1110,16 @@ function bindLeaderboardEvents() {
 
   if (elements.leaderboardList) {
     elements.leaderboardList.addEventListener('click', (event) => {
+      if (event.target.closest('[data-action="open-profile"]')) {
+        openProfileEditor({ required: true });
+        return;
+      }
       const entry = event.target.closest('[data-action="open-lb-popup"]');
       if (!entry) return;
-      const userId = entry.dataset.userId;
+      const username = entry.dataset.username;
       const users = elements.leaderboardList._userData;
       if (!users) return;
-      const userData = users.find(u => u.userId === userId);
+      const userData = users.find((u) => usernameKey(u.username) === usernameKey(username));
       if (!userData) return;
       openLeaderboardPopup(userData);
     });

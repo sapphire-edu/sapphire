@@ -44,4 +44,24 @@ CREATE TABLE schedules (
     created_at TEXT NOT NULL
 );
 
-PRAGMA user_version = 1;
+CREATE TABLE profiles (
+    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id),
+    username TEXT NOT NULL,
+    username_key TEXT NOT NULL UNIQUE,
+    real_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX profiles_real_name ON profiles(real_name COLLATE NOCASE);
+
+CREATE TABLE username_changes (
+    user_id TEXT NOT NULL REFERENCES users(id),
+    changed_at TEXT NOT NULL
+);
+CREATE INDEX username_changes_user ON username_changes(user_id, changed_at);
+
+CREATE VIEW profile_identities AS
+    SELECT p.user_id, p.username, p.real_name, u.email, u.created_at
+    FROM profiles p JOIN users u ON u.id = p.user_id;
+
+PRAGMA user_version = 2;

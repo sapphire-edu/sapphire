@@ -290,6 +290,13 @@ function createClerkBackend(apiBase) {
       save(_userId, fields) { return request('/me/data', { method: 'PUT', body: fields }); },
       remove() { return request('/me/data', { method: 'DELETE' }); },
     },
+    profile: {
+      get() { return get('/me/profile'); },
+      async save(fields) {
+        const response = await request('/me/profile', { method: 'PUT', body: fields });
+        return response.json();
+      },
+    },
     leaderboard: {
       listAll() { return listAll('/leaderboard'); },
       get(id) { return get(markPath(id)); },
@@ -300,7 +307,8 @@ function createClerkBackend(apiBase) {
     },
     presence: {
       beat() { return request('/presence', { method: 'PUT' }); },
-      listAll() { return listAll('/presence'); },
+      // One row per student who is online, so the whole list arrives in a single response.
+      listAll() { return get('/presence'); },
       subscribe(callback) { return subscribe('presence', callback); },
     },
     schedules: {
