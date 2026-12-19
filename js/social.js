@@ -276,6 +276,9 @@ function applyProfile(value) {
     }
   }
   renderProfileSurfaces();
+  // The share column and "Share all" are gated on the username, so a profile landing after the
+  // first paint leaves them stale until something re-renders; refresh them here instead.
+  if (typeof refreshShareGates === 'function') refreshShareGates();
 }
 
 // A name typed anywhere else in the app is written through to the profile, so the two fields
@@ -300,6 +303,8 @@ function clearProfile() {
   socialProfile.canChangeAt = null;
   if (typeof clearFriends === 'function') clearFriends();
   renderProfileSurfaces();
+  // Sign-out takes the username away, so the share gates have to follow it back down too.
+  if (typeof refreshShareGates === 'function') refreshShareGates();
 }
 
 // Called once per signed-in session, and after a save. `prompt` opens the picker when the account
