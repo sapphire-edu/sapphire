@@ -21,6 +21,7 @@ function createUnavailableBackend() {
       clearSignInReturn() {},
     },
     data: { get: unavailable, save: unavailable, remove: unavailable },
+    profile: { get: unavailable, save: unavailable },
     leaderboard: {
       listAll: unavailable,
       get: unavailable,

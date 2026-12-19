@@ -113,6 +113,8 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     if (cloudState.user !== user || signingOut || sessionChanged === false) return;
     // A failed initial read must not replace a restored gradebook or unshare its marks.
     cloudState.cloudReady = true;
+    // The username prompt is the one-time step for accounts that signed up before usernames.
+    await refreshProfile({ prompt: true });
     if (returning) {
       backend.auth.clearSignInReturn();
       setSignInStatus(`Signed in as ${user.name || user.email || 'you'}.`, 'success');
@@ -207,6 +209,7 @@ function updateAuthUI() {
     elements.authButton.setAttribute('aria-label', 'Sign in');
     setProfileAvatar(null);
     updateProfileCard(null);
+    clearProfile();
     updateAuthMenu();
     if (elements.onboardingAuth) {
       elements.onboardingAuth.disabled = true;
@@ -222,6 +225,7 @@ function updateAuthUI() {
     elements.authButton.setAttribute('aria-label', 'Sign in');
     setProfileAvatar(null);
     updateProfileCard(null);
+    clearProfile();
     updateAuthMenu();
     if (cloudState.ready) checkFriendStatusAndRenderLeaderboard();
     if (elements.onboardingAuth) {

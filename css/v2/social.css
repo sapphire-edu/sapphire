@@ -1,0 +1,128 @@
+/*
+ * Sapphire: usernames and the profile you set once. Loaded last so it can lean on the leaderboard
+ * row, the settings block and the shared tokens; every rule is scoped to :root[data-ui="v2"].
+ */
+
+/* ── The @ field ──
+   The prefix sits inside the control's border so the student reads the name as an account
+   handle, not a display name. */
+
+:root[data-ui="v2"] .profile-username-field {
+  display: flex;
+  align-items: center;
+  height: var(--control-height);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+}
+
+:root[data-ui="v2"] .profile-username-field:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--input-focus);
+}
+
+:root[data-ui="v2"] .profile-username-prefix {
+  padding: 0 2px 0 12px;
+  color: var(--text-tertiary);
+  font-size: 14px;
+}
+
+:root[data-ui="v2"] .profile-username-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px 0 0;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+
+:root[data-ui="v2"] .profile-username-field input:focus {
+  outline: none;
+}
+
+:root[data-ui="v2"] .field-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+:root[data-ui="v2"] .field-hint.is-error {
+  color: var(--danger);
+}
+
+/* ── Preview ──
+   The same row the leaderboard draws, at rest: it shows the avatar initials, the username and a
+   grade, so "what friends see" is literally the thing they will see. */
+
+:root[data-ui="v2"] .profile-preview {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+}
+
+:root[data-ui="v2"] .profile-preview-row .leaderboard-entry {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+:root[data-ui="v2"] .profile-preview-row .leaderboard-entry-summary {
+  cursor: default;
+  padding: 8px 0;
+}
+
+:root[data-ui="v2"] .profile-preview-row .leaderboard-entry-summary:hover {
+  background: none;
+}
+
+:root[data-ui="v2"] .profile-preview-row .lb-chevron,
+:root[data-ui="v2"] .profile-preview-row .lb-move {
+  display: none;
+}
+
+:root[data-ui="v2"] .profile-preview-row .lb-name.is-placeholder {
+  color: var(--text-tertiary);
+}
+
+:root[data-ui="v2"] .profile-preview-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* ── Settings: the username row ── */
+
+:root[data-ui="v2"] .settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--control-height);
+}
+
+:root[data-ui="v2"] .settings-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Profile menu ── */
+
+:root[data-ui="v2"] .profile-card-username {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+:root[data-ui="v2"] .profile-card-username[hidden] {
+  display: none;
+}

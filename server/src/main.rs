@@ -1,7 +1,9 @@
 mod api;
 mod auth;
 mod db;
+mod flags;
 mod limit;
+mod profile;
 
 use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc, time::Duration};
 
@@ -29,6 +31,7 @@ use tower_http::{
 
 use auth::{Clerk, Friend};
 use db::Database;
+use flags::Flags;
 use limit::Limiter;
 
 #[derive(Clone)]
@@ -37,6 +40,7 @@ struct App {
     clerk: Arc<Clerk>,
     changes: broadcast::Sender<&'static str>,
     limiter: Limiter,
+    flags: Flags,
 }
 
 #[derive(Debug)]
@@ -132,6 +136,10 @@ fn router(app: App, origin: HeaderValue) -> Router {
                 .put(api::save_data)
                 .delete(api::delete_data),
         )
+        .route(
+            "/me/profile",
+            get(profile::get_profile).put(profile::save_profile),
+        )
         .route("/leaderboard", get(api::list_marks))
         .route(
             "/leaderboard/{id}",
@@ -205,6 +213,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         clerk: Arc::new(clerk),
         changes: broadcast::channel(64).0,
         limiter: Limiter::from_env()?,
+        flags: Flags::from_env()?,
     };
     let address: SocketAddr = env::var("SAPPHIRE_LISTEN")
         .unwrap_or_else(|_| "127.0.0.1:8080".into())

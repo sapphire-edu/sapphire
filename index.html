@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="css/v2/timetable.css" />
     <link rel="stylesheet" href="css/v2/leaderboard.css" />
     <link rel="stylesheet" href="css/v2/wrapped.css" />
+    <link rel="stylesheet" href="css/v2/social.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -139,6 +140,7 @@
                 </div>
                 <div class="profile-card-details">
                   <div id="profile-card-name" class="profile-card-name">Not signed in</div>
+                  <div id="profile-card-username" class="profile-card-username" hidden></div>
                   <div id="sync-status" class="profile-sync-status">Private • Stored on this device</div>
                 </div>
               </div>
@@ -1595,6 +1597,26 @@
                   </div>
                 </form>
               </section>
+              <section class="settings-block" id="settings-profile-block" hidden>
+                <div>
+                  <div class="section-eyebrow">Username</div>
+                  <div class="settings-title">Your name on the leaderboard</div>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-value" id="settings-username">Not set</span>
+                  <button
+                    id="settings-username-edit"
+                    class="ghost-button with-icon"
+                    type="button"
+                  >
+                    <i class="ph ph-pencil-simple button-icon" aria-hidden="true"></i>
+                    <span id="settings-username-edit-label">Choose</span>
+                  </button>
+                </div>
+                <div class="theme-control-meta" id="settings-username-meta">
+                  Friends see this instead of your name.
+                </div>
+              </section>
               <section class="settings-block">
                 <div>
                   <div class="section-eyebrow">Theme</div>
@@ -1791,6 +1813,87 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="modal" id="profile-modal" aria-hidden="true">
+      <div class="modal-backdrop" data-action="close-profile"></div>
+      <div
+        class="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-modal-title"
+      >
+        <div class="modal-header">
+          <div>
+            <div class="section-eyebrow" id="profile-modal-eyebrow">Your profile</div>
+            <h2 class="section-title" id="profile-modal-title">Choose your username</h2>
+            <div class="modal-meta" id="profile-modal-meta">
+              This is the name friends see on the leaderboard.
+            </div>
+          </div>
+          <button
+            class="icon-button"
+            type="button"
+            data-action="close-profile"
+            aria-label="Close"
+            id="profile-modal-close"
+          >
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <form id="profile-form" class="modal-body" autocomplete="off" novalidate>
+          <label class="field">
+            <span>Username</span>
+            <div class="profile-username-field">
+              <span class="profile-username-prefix" aria-hidden="true">@</span>
+              <input
+                id="profile-username"
+                name="username"
+                maxlength="20"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="quiet_panda"
+                aria-describedby="profile-username-hint"
+                required
+              />
+            </div>
+            <span class="field-hint" id="profile-username-hint">
+              3–20 characters: letters, numbers and underscores, starting with a letter.
+            </span>
+          </label>
+          <label class="field" id="profile-real-name-field">
+            <span>Your full name</span>
+            <input
+              id="profile-real-name"
+              name="realName"
+              maxlength="80"
+              autocomplete="name"
+              aria-describedby="profile-real-name-hint"
+            />
+            <span class="field-hint" id="profile-real-name-hint">
+              For staff only. No other student ever sees this.
+            </span>
+          </label>
+          <section class="profile-preview" aria-labelledby="profile-preview-title">
+            <div class="settings-title" id="profile-preview-title">What friends see</div>
+            <div class="profile-preview-row" id="profile-preview-row"></div>
+            <p class="profile-preview-note">
+              Your marks appear only to you and the friends you accept.
+            </p>
+          </section>
+          <div class="form-actions">
+            <span class="form-message" id="profile-message" aria-live="polite"></span>
+            <button class="ghost-button" type="button" data-action="close-profile" id="profile-cancel">
+              Not now
+            </button>
+            <button class="primary-button with-icon" type="submit" id="profile-save">
+              <i class="ph ph-check-circle button-icon" aria-hidden="true"></i>
+              Save username
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -2532,6 +2635,7 @@
     <script src="js/sync.js"></script>
     <script src="js/leaderboard.js"></script>
     <script src="js/presence.js"></script>
+    <script src="js/social.js"></script>
     <script src="js/onboarding.js"></script>
     <script src="js/share.js"></script>
     <script src="js/state.js"></script>
