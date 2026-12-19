@@ -1,0 +1,417 @@
+#!/usr/bin/env node
+// Regression test: a forged share string must not run script in the app's origin.
+//
+// Share strings are unsigned, so anyone can hand-build one. This drives the real import path
+// (paste into Settings -> Import, confirm) in a headless Chromium against the checkout, with a
+// subject name carrying an `<img onerror>` payload, and fails if the payload lands in the DOM
+// as markup, runs, or is silently dropped.
+//
+//     node server/test_share_import.mjs [--keep] [--debug]
+//
+// The app is served from this checkout on an ephemeral loopback port. No packages are needed:
+// the browser is driven over the DevTools protocol with Node's own HTTP and WebSocket clients,
+// in real time, waiting on explicit page conditions instead of a clock.
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const STORAGE_KEY = 'nsw-grade-tracker-v1';
+const PAYLOAD = '<img src=x onerror="window.__xss=1">';
+const BENIGN = 'Physics Extension';
+const STEP_TIMEOUT_MS = 30000;
+
+const MIME = {
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+function shareString() {
+  const payload = {
+    schema: 1,
+    profile: { name: 'QA' },
+    subjects: [
+      { id: 'xss-subject', name: PAYLOAD, color: '#123456', icon: '', assessments: [], upcoming: [] },
+      { id: 'benign-subject', name: BENIGN, color: '#abcdef', icon: '', assessments: [], upcoming: [] },
+    ],
+  };
+  return `SAPPHIRE::${Buffer.from(JSON.stringify(payload), 'utf8').toString('base64')}`;
+}
+
+function startServer() {
+  const server = createServer(async (request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+    if (pathname === '/__blank') {
+      response.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+      response.end('<!doctype html><html><head><meta charset="utf-8"><title>seed</title></head><body></body></html>');
+      return;
+    }
+    const target = resolve(ROOT, `.${pathname}`);
+    if (target !== ROOT && !target.startsWith(ROOT + sep)) {
+      response.writeHead(403, { 'Content-Type': MIME['.txt'] });
+      response.end('forbidden');
+      return;
+    }
+    try {
+      const info = await stat(target);
+      const file = info.isDirectory() ? join(target, 'index.html') : target;
+      const body = await readFile(file);
+      response.writeHead(200, {
+        'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
+        'Cache-Control': 'no-store',
+      });
+      response.end(body);
+    } catch {
+      response.writeHead(404, { 'Content-Type': MIME['.txt'] });
+      response.end('not found');
+    }
+  });
+  return new Promise((ready, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ready(server));
+  });
+}
+
+async function findChromium() {
+  if (process.env.CHROME) return process.env.CHROME;
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/snap/bin/chromium',
+  ];
+  for (const cache of ['Library/Caches/ms-playwright', '.cache/ms-playwright']) {
+    const base = join(homedir(), cache);
+    const entries = await readdir(base).catch(() => []);
+    for (const entry of entries.filter((name) => name.startsWith('chromium-')).sort().reverse()) {
+      for (const layout of ['chrome-mac-arm64', 'chrome-mac', 'chrome-linux']) {
+        candidates.push(
+          join(base, entry, layout, 'Chromium.app/Contents/MacOS/Chromium'),
+          join(base, entry, layout, 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
+          join(base, entry, layout, 'chrome'),
+          join(base, entry, layout, 'headless_shell'),
+        );
+      }
+    }
+  }
+  return candidates.find((candidate) => existsSync(candidate)) || null;
+}
+
+class Devtools {
+  constructor(socket, debug) {
+    this.socket = socket;
+    this.debug = debug;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.events = new Map();
+    socket.addEventListener('message', (event) => this.receive(JSON.parse(event.data)));
+    socket.addEventListener('close', () => this.abandon(new Error('the browser closed the DevTools socket')));
+  }
+
+  static async connect(url, debug) {
+    const socket = new WebSocket(url);
+    const client = new Devtools(socket, debug);
+    await new Promise((ready, fail) => {
+      socket.addEventListener('open', ready, { once: true });
+      socket.addEventListener('error', () => fail(new Error(`could not open ${url}`)), { once: true });
+    });
+    return client;
+  }
+
+  receive(message) {
+    if (message.id) {
+      const waiting = this.pending.get(message.id);
+      if (!waiting) return;
+      this.pending.delete(message.id);
+      if (message.error) waiting.fail(new Error(`${waiting.method}: ${message.error.message}`));
+      else waiting.ready(message.result ?? {});
+      return;
+    }
+    if (this.debug) {
+      const text = message.params?.args?.map((arg) => arg.value ?? arg.description).join(' ');
+      if (text) process.stderr.write(`  browser ${message.method}: ${text}\n`);
+    }
+    for (const listener of this.events.get(message.method) || []) listener(message.params ?? {});
+  }
+
+  abandon(error) {
+    for (const waiting of this.pending.values()) waiting.fail(error);
+    this.pending.clear();
+  }
+
+  send(method, params = {}, sessionId) {
+    const id = this.nextId++;
+    const message = { id, method, params };
+    if (sessionId) message.sessionId = sessionId;
+    return new Promise((ready, fail) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        fail(new Error(`${method} did not answer within ${STEP_TIMEOUT_MS}ms`));
+      }, STEP_TIMEOUT_MS);
+      this.pending.set(id, {
+        method,
+        ready: (result) => {
+          clearTimeout(timer);
+          ready(result);
+        },
+        fail: (error) => {
+          clearTimeout(timer);
+          fail(error);
+        },
+      });
+      this.socket.send(JSON.stringify(message));
+    });
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch {}
+    this.abandon(new Error('the harness closed the DevTools socket'));
+  }
+}
+
+async function launchBrowser(chromium, profile, debug) {
+  const child = spawn(
+    chromium,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      '--disable-background-networking',
+      '--mute-audio',
+      '--window-size=1200,900',
+      // No virtual time: the flow runs in real time and the harness waits on page state.
+      '--remote-debugging-port=0',
+      '--remote-allow-origins=*',
+      // Only this checkout is reachable, so font and icon CDNs fail fast instead of hanging.
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      `--user-data-dir=${profile}`,
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', debug ? 'inherit' : 'pipe'] },
+  );
+  let spawnError = null;
+  child.once('error', (error) => {
+    spawnError = error;
+  });
+
+  const portFile = join(profile, 'DevToolsActivePort');
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (spawnError) throw new Error(`could not start ${chromium}: ${spawnError.message}`);
+    const contents = await readFile(portFile, 'utf8').catch(() => null);
+    if (contents && contents.includes('\n')) {
+      const [port, path] = contents.trim().split('\n');
+      const socket = await Devtools.connect(`ws://127.0.0.1:${port}${path}`, debug);
+      return { child, socket };
+    }
+    await new Promise((tick) => setTimeout(tick, 50));
+  }
+  child.kill('SIGKILL');
+  throw new Error('the browser did not open a DevTools port');
+}
+
+class Page {
+  constructor(client, session) {
+    this.client = client;
+    this.session = session;
+    this.console = [];
+  }
+
+  static async open(client) {
+    const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true });
+    const page = new Page(client, sessionId);
+    await client.send('Page.enable', {}, sessionId);
+    await client.send('Runtime.enable', {}, sessionId);
+    client.events.set('Runtime.consoleAPICalled', [
+      ...(client.events.get('Runtime.consoleAPICalled') || []),
+      (params) => page.console.push(`${params.type}: ${params.args.map((arg) => arg.value ?? arg.description).join(' ')}`),
+    ]);
+    client.events.set('Runtime.exceptionThrown', [
+      ...(client.events.get('Runtime.exceptionThrown') || []),
+      (params) => page.console.push(`exception: ${params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text}`),
+    ]);
+    return page;
+  }
+
+  async evaluate(expression) {
+    const answer = await this.client.send(
+      'Runtime.evaluate',
+      { expression, returnByValue: true, awaitPromise: true },
+      this.session,
+    );
+    if (answer.exceptionDetails) {
+      throw new Error(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text);
+    }
+    return answer.result?.value;
+  }
+
+  async navigate(url) {
+    await this.client.send('Page.navigate', { url }, this.session);
+  }
+
+  // Waits on a fact about the page, in real time. A navigation in flight makes evaluation
+  // throw, which only means "not yet" here.
+  async waitFor(step, expression) {
+    const deadline = Date.now() + STEP_TIMEOUT_MS;
+    let last = 'never evaluated';
+    while (Date.now() < deadline) {
+      try {
+        if (await this.evaluate(expression)) return;
+        last = 'condition is still false';
+      } catch (error) {
+        last = error.message;
+      }
+      await new Promise((tick) => setTimeout(tick, 50));
+    }
+    throw new Error(`timed out at ${step} after ${STEP_TIMEOUT_MS}ms (${last})`);
+  }
+}
+
+async function run({ chromium, debug, keep }) {
+  const server = await startServer();
+  const { port } = server.address();
+  const origin = `http://127.0.0.1:${port}`;
+  const profile = await mkdtemp(join(tmpdir(), 'sapphire-share-test-'));
+  let browser = null;
+  let page = null;
+  try {
+    browser = await launchBrowser(chromium, profile, debug);
+    page = await Page.open(browser.socket);
+
+    // A stored gradebook means the app boots straight into the dashboard, no onboarding.
+    await page.navigate(`${origin}/__blank`);
+    await page.waitFor('seed page', 'document.readyState === "complete" && typeof localStorage !== "undefined"');
+    await page.evaluate(
+      `localStorage.setItem(${JSON.stringify(STORAGE_KEY)}, ${JSON.stringify(
+        JSON.stringify({ subjects: [], userName: 'QA' }),
+      )})`,
+    );
+
+    await page.navigate(`${origin}/index.html`);
+    await page.waitFor(
+      'app boot',
+      'document.readyState === "complete" && typeof window.bindShareEvents === "function"'
+        + ' && !!document.getElementById("import-input") && !!document.getElementById("import-restore")',
+    );
+    await page.evaluate(
+      `(() => { const input = document.getElementById("import-input");
+        input.value = ${JSON.stringify(shareString())};
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return input.value.length; })()`,
+    );
+    await page.evaluate('document.getElementById("import-restore").click(), true');
+    await page.waitFor('confirm dialog', '!!document.querySelector("#confirm-modal.is-open #confirm-accept")');
+    await page.evaluate('document.querySelector("#confirm-modal.is-open #confirm-accept").click(), true');
+    await page.waitFor(
+      'imported subject',
+      `Array.from(document.querySelectorAll("#subjects-grid .v2-subject-name"))
+        .some((node) => node.textContent.trim() === ${JSON.stringify(BENIGN)})`,
+    );
+
+    // If the payload did land as markup, its element has to finish loading before "did it run?"
+    // means anything, so wait for every injected image to settle rather than on a clock.
+    await page.evaluate(`new Promise((settle) => {
+      const injected = Array.from(document.querySelectorAll('img[src="x"], [onerror], [onload]'));
+      if (!injected.length) return settle(false);
+      const images = injected.filter((node) => node.tagName === "IMG");
+      if (!images.length) return settle(true);
+      let pending = images.length;
+      const done = () => { if (--pending === 0) settle(true); };
+      for (const image of images) {
+        if (image.complete) done();
+        else {
+          image.addEventListener("load", done, { once: true });
+          image.addEventListener("error", done, { once: true });
+        }
+      }
+    })`);
+
+    const state = await page.evaluate(`(() => {
+      const grid = document.getElementById("subjects-grid");
+      const message = document.getElementById("import-message");
+      return {
+        ran: Boolean(window.__xss),
+        injected: grid ? grid.querySelectorAll("img, script").length : -1,
+        elsewhere: document.querySelectorAll('img[src="x"], [onerror], [onload]').length,
+        names: Array.from(document.querySelectorAll("#subjects-grid .v2-subject-name")).map((node) => node.textContent.trim()),
+        stored: localStorage.getItem(${JSON.stringify(STORAGE_KEY)}) || "",
+        importMessage: message ? message.textContent : null,
+      };
+    })()`);
+
+    const storedSubjects = (JSON.parse(state.stored || '{}').subjects || []).map((subject) => subject.name);
+    const problems = [];
+    if (state.ran) problems.push('payload ran');
+    if (state.injected !== 0) problems.push(`payload became ${state.injected} element(s) in the subject list`);
+    if (state.elsewhere !== 0) problems.push(`payload became ${state.elsewhere} element(s) elsewhere in the page`);
+    if (!state.names.includes(PAYLOAD)) problems.push('payload name did not render as literal text');
+    if (!state.names.includes(BENIGN)) problems.push('benign subject missing');
+    if (!storedSubjects.includes(PAYLOAD)) problems.push('payload was not the imported name');
+    if (state.names.length !== 2 || storedSubjects.length !== 2) {
+      problems.push(`expected 2 imported subjects, rendered ${state.names.length} and stored ${storedSubjects.length}`);
+    }
+
+    if (problems.length) {
+      process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);
+      process.stderr.write(`  stored:   ${JSON.stringify(storedSubjects)}\n`);
+      process.stderr.write(`  import message: ${JSON.stringify(state.importMessage)}\n`);
+      for (const line of page.console.slice(-10)) process.stderr.write(`  console ${line}\n`);
+      return { code: 1, detail: problems.join('; ') };
+    }
+    return { code: 0, detail: `imported ${state.names.length} subjects, payload stayed text` };
+  } catch (error) {
+    for (const line of page?.console.slice(-10) ?? []) process.stderr.write(`  console ${line}\n`);
+    return { code: 1, detail: `harness error: ${error.message}` };
+  } finally {
+    browser?.socket.close();
+    browser?.child.kill('SIGKILL');
+    await new Promise((closed) => server.close(closed));
+    if (keep) process.stderr.write(`  kept browser profile at ${profile}\n`);
+    else await rm(profile, { recursive: true, force: true });
+  }
+}
+
+const args = process.argv.slice(2);
+const debug = args.includes('--debug');
+const keep = args.includes('--keep');
+const chromium = await findChromium();
+if (!chromium) {
+  process.stderr.write('Could not find Chromium or Chrome. Set CHROME to a browser binary.\n');
+  process.exit(2);
+}
+
+const { code, detail } = await run({ chromium, debug, keep }).catch((error) => ({
+  code: 1,
+  detail: `harness error: ${error.message}`,
+}));
+if (code === 0) {
+  process.stdout.write(`Share-import XSS regression: PASS (${detail})\n`);
+} else {
+  process.stderr.write(`Share-import XSS regression: FAIL (${detail})\n`);
+}
+process.exit(code);
