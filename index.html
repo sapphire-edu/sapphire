@@ -1929,21 +1929,20 @@
     <div class="modal" id="friends-modal" aria-hidden="true">
       <div class="modal-backdrop" data-action="close-friends"></div>
       <div
-        class="modal-panel"
+        class="modal-panel friends-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="friends-modal-title"
       >
-        <div class="modal-header">
+        <div class="modal-header friends-header">
           <div>
-            <div class="section-eyebrow">Friends</div>
-            <h2 class="section-title" id="friends-modal-title">Your friends</h2>
+            <h2 class="section-title" id="friends-modal-title">Friends</h2>
             <div class="modal-meta">
-              You and your friends are on each other's leaderboard. Nobody else sees your marks.
+              You and the friends you accept see each other's averages. Nobody else does.
             </div>
           </div>
           <button
-            class="icon-button"
+            class="icon-button friends-close"
             type="button"
             data-action="close-friends"
             aria-label="Close"
@@ -1952,31 +1951,31 @@
           </button>
         </div>
         <div class="modal-body">
-          <form id="friends-add-form" class="friends-add" autocomplete="off">
-            <label class="field">
-              <span>Add by username</span>
-              <div class="friends-add-row">
-                <div class="profile-username-field">
-                  <span class="profile-username-prefix" aria-hidden="true">@</span>
-                  <input
-                    id="friends-add-input"
-                    name="username"
-                    maxlength="20"
-                    autocomplete="off"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    placeholder="their username"
-                    aria-label="Username to add"
-                  />
-                </div>
-                <button class="primary-button with-icon" type="submit" id="friends-add-button">
-                  <i class="ph ph-user-plus button-icon" aria-hidden="true"></i>
-                  Send request
-                </button>
+          <form id="friends-add-form" class="friends-add" autocomplete="off" novalidate>
+            <label class="friends-add-label" for="friends-add-input">Add a friend</label>
+            <div class="friends-add-row">
+              <div class="profile-username-field friends-add-field">
+                <span class="profile-username-prefix" aria-hidden="true">@</span>
+                <input
+                  id="friends-add-input"
+                  name="username"
+                  maxlength="20"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="their username"
+                  aria-label="Username to add"
+                  aria-describedby="friends-message"
+                />
               </div>
-              <span class="field-hint">Exact username only. They have to accept before either of you sees the other's marks.</span>
-            </label>
-            <div class="form-message" id="friends-message" aria-live="polite"></div>
+              <button class="primary-button with-icon" type="submit" id="friends-add-button">
+                <i class="ph ph-user-plus button-icon" aria-hidden="true"></i>
+                Send request
+              </button>
+            </div>
+            <p class="friends-note" id="friends-message" role="status" aria-live="polite">
+              Exact username. They accept before either of you shares anything.
+            </p>
           </form>
           <div id="friends-list" class="friends-list" aria-live="polite"></div>
         </div>
