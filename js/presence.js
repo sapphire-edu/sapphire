@@ -66,13 +66,8 @@ function bindPresenceEvents() {
 
 async function sendPresenceHeartbeat() {
   if (!presenceRunning || !canUsePresence()) return;
-  const userId = cloudState.user.id;
-  const doc = {
-    userName: cloudState.user.name || 'Anonymous',
-    lastSeen: new Date().toISOString(),
-  };
   try {
-    await backend.presence.beat(userId, doc);
+    await backend.presence.beat();
   } catch (error) {
     console.error('Presence heartbeat failed:', error);
   }
@@ -94,9 +89,11 @@ async function fetchPresence() {
 }
 
 function recordPresence(target, doc) {
+  // Keyed by username: the one identity another student is allowed to see.
   const time = Date.parse(doc?.lastSeen);
-  if (!doc?.userId || Number.isNaN(time)) return;
-  target[doc.userId] = time;
+  const key = usernameKey(doc?.username);
+  if (!key || Number.isNaN(time)) return;
+  target[key] = time;
 }
 
 function startPresenceLive() {
@@ -109,7 +106,7 @@ function startPresenceLive() {
         return;
       }
       if (deleted) {
-        delete presenceByUser[doc?.userId];
+        delete presenceByUser[usernameKey(doc?.username)];
       } else {
         recordPresence(presenceByUser, doc);
       }
@@ -120,13 +117,19 @@ function startPresenceLive() {
   }
 }
 
-// { online, label } for a user, or null when they've never sent a heartbeat.
-function presenceFor(userId, now = Date.now()) {
+// { online, label } for a student, or null when they've never sent a heartbeat.
+function presenceFor(username, now = Date.now()) {
+  const key = usernameKey(username);
   // You're online the moment you're looking, even before your first heartbeat lands.
-  if (userId === cloudState.user?.id && presenceRunning && document.visibilityState === 'visible') {
+  if (
+    key &&
+    key === usernameKey(profileUsername()) &&
+    presenceRunning &&
+    document.visibilityState === 'visible'
+  ) {
     return { online: true, label: 'Online' };
   }
-  const lastSeen = presenceByUser[userId];
+  const lastSeen = presenceByUser[key];
   if (!lastSeen) return null;
   if (now - lastSeen < PRESENCE_ONLINE_MS) return { online: true, label: 'Online' };
   return { online: false, label: `Seen ${formatLastSeen(lastSeen, now)}` };

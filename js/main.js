@@ -11,6 +11,7 @@ maybeStartOnboarding();
 render();
 updateGraphSmoothnessUI();
 renderOnboardingSmoothingPreview();
+initProfile();
 initCloud();
 initScheduleImport();
 initNotifications();

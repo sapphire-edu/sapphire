@@ -5,10 +5,19 @@ use std::{
 };
 
 use axum::http::StatusCode;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 use tokio::sync::Semaphore;
 
 use crate::{Error, Result};
+
+/// Restored databases carry an older schema; each entry upgrades it in place, inside its own
+/// transaction, and raises `user_version` to its number. Additions only: no migration may drop
+/// or rewrite a column a restored row depends on.
+const MIGRATIONS: &[(u32, &str)] = &[(2, include_str!("../migrations/002-profiles.sql"))];
+
+/// The version this binary writes and expects. A database at any lower version is upgraded at
+/// startup; a higher one means the file was written by a newer API and is left untouched.
+pub(crate) const SCHEMA_VERSION: u32 = 2;
 
 /// Connections held open for concurrent requests (`SAPPHIRE_DB_POOL` overrides it). Reads run in
 /// parallel in WAL mode; writes take one turn each through `run_write`.
@@ -48,15 +57,38 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(PRAGMAS)
 }
 
+/// Brings a restored database up to `SCHEMA_VERSION`. An empty file (version 0) is refused
+/// rather than migrated: that is a wrong `SAPPHIRE_DB`, not a database to upgrade.
+fn migrate(conn: &mut Connection) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let mut version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version == 0 || version > SCHEMA_VERSION {
+        return Err(format!(
+            "expected a restored Sapphire schema (version 1 to {SCHEMA_VERSION}), found {version}"
+        )
+        .into());
+    }
+    for &(target, sql) in MIGRATIONS {
+        if target <= version {
+            continue;
+        }
+        // IMMEDIATE takes the write lock up front, so the busy timeout applies and a second
+        // instance starting at the same moment sees the committed version, not a half-migration.
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", target)?;
+        tx.commit()?;
+        eprintln!("Migrated the Sapphire schema to version {target}");
+        version = target;
+    }
+    Ok(())
+}
+
 impl Database {
     pub(crate) fn open(path: &Path) -> std::result::Result<Self, Box<dyn std::error::Error>> {
         // A typo in the service configuration must not start serving a new, empty gradebook.
-        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version != 1 {
-            return Err("expected a restored Sapphire schema (version 1)".into());
-        }
+        let mut conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         configure(&conn)?;
+        migrate(&mut conn)?;
         conn.execute_batch(INDEXES)?;
         let capacity = std::env::var("SAPPHIRE_DB_POOL")
             .ok()
