@@ -288,11 +288,17 @@ function pushRealNameToProfile(name) {
   const trimmed = String(name || '').trim();
   if (!trimmed || !socialProfile.username || !cloudState.user || !backend.available) return;
   if (trimmed === socialProfile.realName) return;
-  backend.profile
+  return backend.profile
     .save({ username: socialProfile.username, realName: trimmed })
     .then((saved) => applyProfile(saved))
     .catch((error) => {
-      if (error?.code !== 400) console.error('Name sync failed:', error);
+      if (error?.code === 400) {
+        // The gradebook took the name, the profile did not: say so, rather than leave a success
+        // tick over a name every friend will still see in its old spelling.
+        setSettingsMessage('Saved on this device, but your profile kept the old name: that name is not allowed there.');
+        return;
+      }
+      console.error('Name sync failed:', error);
     });
 }
 
