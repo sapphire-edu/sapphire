@@ -1244,10 +1244,11 @@ async fn a_username_can_be_changed_but_the_days_limit_stops_churn() {
 }
 
 #[tokio::test]
-async fn a_real_name_never_reaches_another_student() {
+async fn a_real_name_reaches_accepted_friends_and_nobody_else() {
     let app = TestApp::new();
     let owner = app.student("named", "quiet_panda").await;
     let friend = app.student("viewer", "viewer_one").await;
+    let stranger = app.student("stranger", "stranger_one").await;
     app.befriend(&owner, "quiet_panda", &friend, "viewer_one").await;
     // The owner's real name is "named Realname", from the sign-up step.
     assert_eq!(
@@ -1258,21 +1259,81 @@ async fn a_real_name_never_reaches_another_student() {
         .await;
     app.send(Request::put("/presence"), &owner, Value::Null)
         .await;
+
+    // The name is what a friend reads, with the username beside it on the same row.
     for path in ["/leaderboard", "/leaderboard/shared", "/presence"] {
         let body = app.get(path, &friend).await.to_string();
-        assert!(!body.contains("Realname"), "{path} leaked a real name");
+        assert!(body.contains("named Realname"), "{path} hid the name");
+        assert!(body.contains("quiet_panda"), "{path} hid the username");
         assert!(!body.contains("named@example.test"), "{path} leaked email");
     }
     let mark = app.get("/leaderboard/shared", &friend).await;
+    assert_eq!(mark["name"], "named Realname");
     assert_eq!(mark["username"], "quiet_panda");
     assert!(
         mark.get("userId").is_none(),
         "no account id on a social read"
     );
-    // The stored copy keeps the name the gradebook wrote: only the read path is redacted.
+
+    // A non-friend gets neither the row nor the name, on either surface.
+    for path in ["/leaderboard", "/presence"] {
+        let body = app.get(path, &stranger).await.to_string();
+        assert!(!body.contains("Realname"), "{path} leaked a real name");
+        assert!(!body.contains("quiet_panda"), "{path} leaked the row");
+    }
+    assert_eq!(
+        app.send(
+            Request::get("/leaderboard/shared"),
+            &stranger,
+            Value::Null
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    // The popup's entry point, and the rest of the read, still need a session.
+    for path in ["/leaderboard", "/leaderboard/shared", "/presence"] {
+        assert_eq!(
+            app.send(Request::get(path), "", Value::Null)
+                .await
+                .status(),
+            StatusCode::UNAUTHORIZED,
+            "{path} served a signed-out caller"
+        );
+    }
+
+    // The stored copy keeps the name the gradebook wrote: only the read path changed.
     assert_eq!(app.rows("SELECT user_name FROM leaderboard", 1).await.len(), 1);
 }
 
+#[tokio::test]
+async fn a_profile_without_a_real_name_falls_back_to_the_username() {
+    let app = TestApp::new();
+    let owner = app.student("quiet_panda", "quiet_panda").await;
+    app.send(Request::put("/leaderboard/shared"), &owner, mark_input(88.0))
+        .await;
+    app.send(Request::put("/presence"), &owner, Value::Null)
+        .await;
+    // A record written without a name on it, as an older account would be.
+    app.db
+        .run(|db| {
+            db.execute(
+                "UPDATE profiles SET real_name='' WHERE user_id='quiet_panda'",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+
+    let mark = app.get("/leaderboard/shared", &owner).await;
+    assert_eq!(mark["name"], "quiet_panda");
+    assert_eq!(mark["username"], "quiet_panda");
+    let presence = app.get("/presence", &owner).await;
+    assert_eq!(presence[0]["name"], "quiet_panda");
+    assert_eq!(presence[0]["username"], "quiet_panda");
+}
 #[tokio::test]
 async fn an_account_without_a_username_is_not_on_the_leaderboard() {
     let app = TestApp::new();
@@ -1469,6 +1530,87 @@ async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
             .all(|mark| mark["username"] != "three_student"),
         "a stranger's marks must not leak"
     );
+}
+
+#[tokio::test]
+async fn identity_is_earned_by_acceptance() {
+    let app = TestApp::new();
+    let one = app.student("one", "one_student").await;
+    let two = app.student("two", "two_student").await;
+    let asked = app
+        .send(Request::post("/friends"), &one, json!({"username": "two_student"}))
+        .await;
+    assert_eq!(asked.status(), StatusCode::CREATED);
+
+    // Pending either way, the username is all either side gets: no name key at all.
+    let mine = app.get("/friends", &one).await;
+    assert_eq!(mine["outgoing"][0]["username"], "two_student");
+    assert!(
+        mine["outgoing"][0].get("name").is_none(),
+        "an outgoing request must not carry the name"
+    );
+    let theirs = app.get("/friends", &two).await;
+    assert_eq!(theirs["incoming"][0]["username"], "one_student");
+    assert!(
+        theirs["incoming"][0].get("name").is_none(),
+        "an incoming request must not carry the name"
+    );
+    assert!(!mine.to_string().contains("Realname"), "a request leaked a name");
+    assert!(!theirs.to_string().contains("Realname"), "a request leaked a name");
+
+    // Acceptance earns it, in both directions, on the list and on the board.
+    assert_eq!(
+        app.send(Request::post("/friends/one_student/accept"), &two, Value::Null)
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(app.get("/friends", &one).await["friends"][0]["name"], "two Realname");
+    assert_eq!(app.get("/friends", &two).await["friends"][0]["name"], "one Realname");
+    app.send(Request::put("/leaderboard/two_mark"), &two, mark_input(93.0))
+        .await;
+    app.send(Request::put("/leaderboard/one_mark"), &one, mark_input(70.0))
+        .await;
+    assert!(app.get("/leaderboard", &one).await.to_string().contains("two Realname"));
+    assert!(app.get("/leaderboard", &two).await.to_string().contains("one Realname"));
+
+    // Removing the friendship takes the name away on the next read, not just the marks.
+    assert_eq!(
+        app.send(
+            Request::delete("/friends/two_student"),
+            &one,
+            Value::Null
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.get("/friends", &one).await,
+        json!({"friends": [], "incoming": [], "outgoing": [], "blocked": []})
+    );
+    assert!(!app.get("/leaderboard", &one).await.to_string().contains("two Realname"));
+    assert!(!app.get("/leaderboard", &two).await.to_string().contains("one Realname"));
+
+    // A block hides the name the same way, and hides itself from the blocked student.
+    app.send(Request::post("/friends"), &one, json!({"username": "two_student"}))
+        .await;
+    app.send(Request::post("/friends/one_student/accept"), &two, Value::Null)
+        .await;
+    assert_eq!(
+        app.send(Request::put("/friends/two_student/block"), &one, Value::Null)
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    let blocked = app.get("/friends", &one).await;
+    assert_eq!(blocked["blocked"][0]["username"], "two_student");
+    assert!(
+        blocked["blocked"][0].get("name").is_none(),
+        "a blocked student's name must not come back with the block"
+    );
+    assert_eq!(app.get("/friends", &two).await["blocked"], json!([]));
+    assert!(!app.get("/leaderboard", &one).await.to_string().contains("two Realname"));
 }
 
 #[tokio::test]
