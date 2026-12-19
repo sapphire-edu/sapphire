@@ -112,18 +112,22 @@ pub(crate) struct Page {
     limit: Option<u32>,
 }
 
-const LIST_MARKS: &str = "SELECT id,user_id,user_name,subject_name,assessment_name,score,total,percent,weight FROM leaderboard WHERE id>?1 ORDER BY id LIMIT ?2";
-const GET_MARK: &str = "SELECT id,user_id,user_name,subject_name,assessment_name,score,total,percent,weight FROM leaderboard WHERE id=?1";
-const LIST_PRESENCE: &str =
-    "SELECT user_id,user_name,last_seen FROM presence WHERE user_id>?1 ORDER BY user_id LIMIT ?2";
+// A shared mark is read as its owner's username, never the name on the row: `leaderboard.user_name`
+// comes from Clerk and must not reach another student. Rows are joined to `profiles`, so an
+// account that has not chosen a username yet is not on the board at all.
+const LIST_MARKS: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
+    FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id WHERE m.id>?1 ORDER BY m.id LIMIT ?2";
+const GET_MARK: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
+    FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id WHERE m.id=?1";
+const LIST_PRESENCE: &str = "SELECT p.username,s.last_seen FROM presence s
+    JOIN profiles p ON p.user_id=s.user_id ORDER BY p.username_key";
 const LIST_SCHEDULES: &str = "SELECT id,title,description,data FROM schedules ORDER BY julianday(created_at) DESC,id DESC LIMIT ?1";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Mark {
     id: String,
-    user_id: String,
-    user_name: String,
+    username: String,
     subject_name: String,
     assessment_name: String,
     score: f64,
@@ -135,14 +139,13 @@ pub(crate) struct Mark {
 fn mark(row: &Row<'_>) -> rusqlite::Result<Mark> {
     Ok(Mark {
         id: row.get(0)?,
-        user_id: row.get(1)?,
-        user_name: row.get(2)?,
-        subject_name: row.get(3)?,
-        assessment_name: row.get(4)?,
-        score: row.get(5)?,
-        total: row.get(6)?,
-        percent: row.get(7)?,
-        weight: row.get(8)?,
+        username: row.get(1)?,
+        subject_name: row.get(2)?,
+        assessment_name: row.get(3)?,
+        score: row.get(4)?,
+        total: row.get(5)?,
+        percent: row.get(6)?,
+        weight: row.get(7)?,
     })
 }
 
@@ -309,39 +312,26 @@ pub(crate) async fn prune_presence(db: &Database) -> Result<usize> {
         .await
 }
 
+/// Two fields, and the first is a username: who is online is a social surface, so it is read the
+/// same way the leaderboard is. The list is one row per account that has a profile and heartbeats,
+/// which the presence sweep keeps to the last few minutes, so it is returned whole.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Presence {
-    id: String,
-    user_id: String,
-    user_name: String,
+    username: String,
     last_seen: String,
 }
 
-pub(crate) async fn list_presence(
-    State(app): State<App>,
-    _: Friend,
-    Query(page): Query<Page>,
-) -> Result<Json<Vec<Presence>>> {
+pub(crate) async fn list_presence(State(app): State<App>, _: Friend) -> Result<Json<Vec<Presence>>> {
     app.db
         .run(move |db| {
             let mut query = db.prepare_cached(LIST_PRESENCE)?;
-            let rows = query.query_map(
-                params![
-                    page.cursor.unwrap_or_default(),
-                    page.limit.unwrap_or(100).clamp(1, 100)
-                ],
-                |r| {
-                    // The app reads the same value under both names, exactly as the JSON object did.
-                    let id: String = r.get(0)?;
-                    Ok(Presence {
-                        user_id: id.clone(),
-                        id,
-                        user_name: r.get(1)?,
-                        last_seen: r.get(2)?,
-                    })
-                },
-            )?;
+            let rows = query.query_map([], |r| {
+                Ok(Presence {
+                    username: r.get(0)?,
+                    last_seen: r.get(1)?,
+                })
+            })?;
             Ok(Json(rows.collect::<rusqlite::Result<_>>()?))
         })
         .await

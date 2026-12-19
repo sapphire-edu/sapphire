@@ -366,6 +366,15 @@ function initials(name) {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
+// A username's initials, split on its separators: quiet_panda → QP. Avatar letters on the
+// leaderboard and in the username preview come from here, so they always agree.
+function usernameInitials(value) {
+  const parts = String(value || '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 function cryptoRandomId() {
   if (window.crypto && crypto.getRandomValues) {
     const bytes = new Uint32Array(2);

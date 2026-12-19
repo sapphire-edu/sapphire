@@ -95,6 +95,7 @@ impl TestApp {
                 AUTHENTICATED_PER_MINUTE,
                 USER_PER_MINUTE,
             ),
+            flags: Flags::default(),
         };
         Self {
             router: router(app, ORIGIN.parse().unwrap()),
@@ -117,6 +118,40 @@ impl TestApp {
         self.router
             .clone()
             .oneshot(request.body(body).unwrap())
+            .await
+            .unwrap()
+    }
+
+    /// Signs in and sets the profile every social surface needs. Returns the bearer token.
+    async fn student(&self, id: &str, username: &str) -> String {
+        let token = token(&claims(id, true));
+        let saved = self
+            .send(
+                Request::put("/me/profile"),
+                &token,
+                json!({"username": username, "realName": format!("{id} Realname")}),
+            )
+            .await;
+        assert_eq!(saved.status(), StatusCode::OK, "{username}");
+        token
+    }
+
+    /// Every row of a table, so a test can assert what was (not) stored.
+    async fn rows(
+        &self,
+        sql: &'static str,
+        columns: usize,
+    ) -> Vec<Vec<rusqlite::types::Value>> {
+        self.db
+            .run(move |db| {
+                let mut query = db.prepare(sql)?;
+                let rows = query.query_map([], |r| {
+                    (0..columns)
+                        .map(|index| r.get::<_, rusqlite::types::Value>(index))
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                })?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            })
             .await
             .unwrap()
     }
@@ -300,9 +335,9 @@ async fn restored_gradebook_binds_once_to_the_imported_external_id() {
 #[tokio::test]
 async fn shared_marks_keep_their_id_and_owner_across_retries_and_paging() {
     let app = TestApp::new();
-    let owner = token(&claims("one", true));
-    let other = token(&claims("two", true));
-    let fields = json!({"userId":"two", "userName":"Other", "subjectName":"Maths", "assessmentName":"Exam",
+    let owner = app.student("one", "student_one").await;
+    let other = app.student("two", "student_two").await;
+    let fields = json!({"subjectName":"Maths", "assessmentName":"Exam",
         "score":84, "total":100, "percent":84, "weight":null});
     for id in ["saved", "saved", "another"] {
         assert_eq!(
@@ -318,8 +353,8 @@ async fn shared_marks_keep_their_id_and_owner_across_retries_and_paging() {
     }
     let mark = app.get("/leaderboard/saved", &other).await;
     assert_eq!(
-        (&mark["id"], &mark["userId"], &mark["userName"]),
-        (&json!("saved"), &json!("one"), &json!("Student"))
+        (&mark["id"], &mark["username"]),
+        (&json!("saved"), &json!("student_one"))
     );
     assert_eq!(
         app.get("/leaderboard?limit=1", &owner).await[0]["id"],
@@ -387,7 +422,7 @@ async fn leaderboard_and_presence_notify_streams() {
         events.next().await.unwrap().unwrap().as_ref(),
         b"data: refresh\n\n"
     );
-    let writer = token(&claims("other-friend", true));
+    let writer = app.student("other-friend", "other_friend").await;
     let mark = json!({"subjectName":"Math","assessmentName":"Average","score":85,"total":100,"percent":85});
     for (request, payload, expected) in [
         (Request::put("/presence"), Value::Null, "data: presence\n\n"),
@@ -414,14 +449,14 @@ async fn leaderboard_and_presence_notify_streams() {
         assert_eq!(message.as_ref(), expected.as_bytes());
     }
     let list = app.get("/presence", &member).await;
-    assert_eq!(list[0]["userId"], "other-friend");
+    assert_eq!(list[0]["username"], "other_friend");
     assert!(list[0]["lastSeen"].as_str().unwrap().ends_with('Z'));
 }
 
 #[tokio::test]
 async fn a_reconnecting_client_keeps_the_fresh_row_it_just_wrote() {
     let app = TestApp::new();
-    let student = token(&claims("reconnect", true));
+    let student = app.student("reconnect", "reconnector").await;
     app.send(Request::put("/presence"), &student, Value::Null)
         .await;
     // The tab sleeps past the window, then beats again on waking: the upsert rewrites last_seen,
@@ -445,8 +480,8 @@ async fn a_reconnecting_client_keeps_the_fresh_row_it_just_wrote() {
 #[tokio::test]
 async fn a_row_past_the_window_is_removed_and_a_fresh_one_stays() {
     let app = TestApp::pooled(1);
-    let stale = token(&claims("stale", true));
-    let fresh = token(&claims("fresh", true));
+    let stale = app.student("stale", "stale_one").await;
+    let fresh = app.student("fresh", "fresh_one").await;
     for user in [&stale, &fresh] {
         app.send(Request::put("/presence"), user, Value::Null).await;
     }
@@ -457,7 +492,7 @@ async fn a_row_past_the_window_is_removed_and_a_fresh_one_stays() {
     assert_eq!(api::prune_presence(&app.db).await.unwrap(), 1);
     let list = app.get("/presence", &fresh).await;
     assert_eq!(list.as_array().unwrap().len(), 1);
-    assert_eq!(list[0]["userId"], "fresh");
+    assert_eq!(list[0]["username"], "fresh_one");
     // The sweep's cutoff is compared against the indexed column, so its cost stays flat.
     let indexed: i64 = app
         .db
@@ -483,12 +518,12 @@ async fn the_clients_60s_offline_threshold_still_holds() {
         "the sweep window must leave the offline threshold far behind"
     );
     let app = TestApp::new();
-    let student = token(&claims("lapsed", true));
+    let student = app.student("lapsed", "lapsed_one").await;
     app.send(Request::put("/presence"), &student, Value::Null)
         .await;
     app.age_presence(61).await;
     let list = app.get("/presence", &student).await;
-    assert_eq!(list[0]["userId"], "lapsed");
+    assert_eq!(list[0]["username"], "lapsed_one");
     let age = app.presence_age_ms("lapsed").await;
     assert!(age >= CLIENT_OFFLINE_MS, "the row must read offline: {age}");
     // Offline in the UI, and still there: the leaderboard keeps saying when they were last seen
@@ -750,7 +785,7 @@ fn large_payload(assessments: usize) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pooled_connections_take_concurrent_writes_without_losing_upserts() {
     let app = TestApp::pooled(4);
-    let owner = token(&claims("writer", true));
+    let owner = app.student("writer", "the_writer").await;
     let responses = futures_util::future::join_all((0..64).map(|index| {
         app.send(
             Request::put(format!("/leaderboard/mark{index:02}")),
@@ -799,8 +834,8 @@ async fn pooled_connections_take_concurrent_writes_without_losing_upserts() {
     assert_eq!(counts, (64, 40));
     let mark = app.get("/leaderboard/mark63", &owner).await;
     assert_eq!(
-        (&mark["percent"], &mark["userId"]),
-        (&json!(63.0), &json!("writer"))
+        (&mark["percent"], &mark["username"]),
+        (&json!(63.0), &json!("the_writer"))
     );
     assert_eq!(
         app.get("/leaderboard/mark07?limit=1", &owner).await["percent"],
@@ -844,6 +879,8 @@ async fn pooled_reads_answer_identically_under_contention() {
     app.db.run(|db| {
         db.execute("INSERT INTO users (id,clerk_id,email,name,email_verified,enabled,created_at)
             VALUES ('reader','reader','reader@example.test','Student',1,1,'2026-01-01')", [])?;
+        db.execute("INSERT INTO profiles (user_id,username,username_key,real_name,created_at,updated_at)
+            VALUES ('reader','reader_one','reader_one','Student','2026-01-01','2026-01-01')", [])?;
         for index in 0..8 {
             db.execute(
                 "INSERT INTO leaderboard (id,user_id,user_name,subject_name,assessment_name,score,total,percent,weight,updated_at)
@@ -995,4 +1032,309 @@ async fn the_storage_contract_the_admin_snapshot_reads_is_unchanged() {
     assert_eq!(report.1, "object");
     assert!(report.2.contains(&"leaderboard_user".to_string()));
     assert_eq!(report.3, 1);
+}
+
+#[tokio::test]
+async fn a_profile_is_optional_until_it_is_set_and_then_read_back() {
+    let app = TestApp::new();
+    let student = token(&claims("newcomer", true));
+    // Every signed-in student can reach their profile; it is not a friends feature.
+    assert_eq!(
+        app.get("/me/profile", &student).await,
+        json!({"username": null, "realName": null, "changesRemaining": 3, "canChangeAt": null})
+    );
+    assert_eq!(
+        app.send(Request::put("/me/profile"), &student, json!({"username": "newcomer"}))
+            .await
+            .status(),
+        StatusCode::BAD_REQUEST,
+        "sign-up always asks for a real name, so a profile without one is rejected"
+    );
+    let saved = app
+        .send(
+            Request::put("/me/profile"),
+            &student,
+            json!({"username": "newcomer", "realName": "  New   Comer "}),
+        )
+        .await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    assert_eq!(
+        app.get("/me/profile", &student).await,
+        json!({"username": "newcomer", "realName": "New Comer", "changesRemaining": 3, "canChangeAt": null})
+    );
+    // Unauthenticated is still a 401, on both verbs.
+    for request in [
+        Request::get("/me/profile"),
+        Request::put("/me/profile"),
+    ] {
+        assert_eq!(
+            app.send(request, "", json!({"username": "someone"})).await.status(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        app.get("/me", &student).await["isFriend"],
+        true,
+        "setting a profile does not touch the Clerk claim"
+    );
+}
+
+#[tokio::test]
+async fn usernames_are_unique_case_insensitively_and_checked_against_the_rules() {
+    let app = TestApp::new();
+    for (index, candidate) in [
+        "",
+        "ab",
+        "abcdefghijklmnopqrstu",
+        "1abc",
+        "ab-c",
+        "ab c",
+        "ab.c",
+        "admin",
+        "staff_sam",
+        "sam_staff",
+        "sapphire_ed",
+        "neonxsl",
+        "big_fuck",
+        "Jöhn",
+        "_alice",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let token = token(&claims(&format!("rules{index}"), true));
+        assert_eq!(
+            app.send(
+                Request::put("/me/profile"),
+                &token,
+                json!({"username": candidate, "realName": "Rule Tester"})
+            )
+            .await
+            .status(),
+            StatusCode::BAD_REQUEST,
+            "{candidate:?}"
+        );
+    }
+    for (index, candidate) in ["abc", "a_bc", "Alice", "student_2026", "abcdefghijklmnopqrst"]
+        .into_iter()
+        .enumerate()
+    {
+        let token = token(&claims(&format!("valid{index}"), true));
+        let saved = app
+            .send(
+                Request::put("/me/profile"),
+                &token,
+                json!({"username": candidate, "realName": "Valid Tester"}),
+            )
+            .await;
+        assert_eq!(saved.status(), StatusCode::OK, "{candidate:?}");
+        assert_eq!(
+            app.get("/me/profile", &token).await["username"],
+            candidate,
+            "the case the student typed is kept"
+        );
+    }
+    // Case-insensitive uniqueness: a different account cannot take "ALICE".
+    let rival = token(&claims("rival", true));
+    assert_eq!(
+        app.send(
+            Request::put("/me/profile"),
+            &rival,
+            json!({"username": "ALICE", "realName": "Rival"})
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        app.send(
+            Request::put("/me/profile"),
+            &rival,
+            json!({"username": "alice_2", "realName": "Rival"})
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    // Rewriting your own username in another case is not a collision with yourself.
+    let owner = token(&claims("valid2", true));
+    assert_eq!(
+        app.send(
+            Request::put("/me/profile"),
+            &owner,
+            json!({"username": "ALICE", "realName": "Valid Tester"})
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn a_username_can_be_changed_but_the_days_limit_stops_churn() {
+    let app = TestApp::new();
+    let student = token(&claims("renamer", true));
+    let set = |username: &'static str| {
+        app.send(
+            Request::put("/me/profile"),
+            &student,
+            json!({"username": username, "realName": "Renamer"}),
+        )
+    };
+    assert_eq!(set("first_name").await.status(), StatusCode::OK);
+    assert_eq!(set("second_name").await.status(), StatusCode::OK);
+    assert_eq!(set("third_name").await.status(), StatusCode::OK);
+    assert_eq!(set("fourth_name").await.status(), StatusCode::OK);
+    assert_eq!(
+        app.get("/me/profile", &student).await["changesRemaining"],
+        0
+    );
+    let blocked = set("fifth_name").await;
+    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        blocked.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+    let retry: u64 = blocked.headers()[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(
+        (86_000..=86_400).contains(&retry),
+        "a change waits out the rolling day: {retry}"
+    );
+    let profile = app.get("/me/profile", &student).await;
+    assert_eq!(profile["username"], "fourth_name");
+    assert!(profile["canChangeAt"].as_str().unwrap().ends_with('Z'));
+    // A case-only rewrite is the same name, so it is free and does not spend the window.
+    assert_eq!(set("FOURTH_NAME").await.status(), StatusCode::OK);
+    assert_eq!(
+        app.get("/me/profile", &student).await["changesRemaining"],
+        0
+    );
+    // The limit is per account: a classmate can still choose one.
+    let other = token(&claims("other_renamer", true));
+    assert_eq!(
+        app.send(
+            Request::put("/me/profile"),
+            &other,
+            json!({"username": "fifth_name", "realName": "Other"})
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn a_real_name_never_reaches_another_student() {
+    let app = TestApp::new();
+    let owner = app.student("named", "quiet_panda").await;
+    let friend = app.student("viewer", "viewer_one").await;
+    // The owner's real name is "named Realname", from the sign-up step.
+    assert_eq!(
+        app.get("/me/profile", &owner).await["realName"],
+        "named Realname"
+    );
+    app.send(Request::put("/leaderboard/shared"), &owner, mark_input(91.0))
+        .await;
+    app.send(Request::put("/presence"), &owner, Value::Null)
+        .await;
+    for path in ["/leaderboard", "/leaderboard/shared", "/presence"] {
+        let body = app.get(path, &friend).await.to_string();
+        assert!(!body.contains("Realname"), "{path} leaked a real name");
+        assert!(!body.contains("named@example.test"), "{path} leaked email");
+    }
+    let mark = app.get("/leaderboard/shared", &friend).await;
+    assert_eq!(mark["username"], "quiet_panda");
+    assert!(
+        mark.get("userId").is_none(),
+        "no account id on a social read"
+    );
+    // The stored copy keeps the name the gradebook wrote: only the read path is redacted.
+    assert_eq!(app.rows("SELECT user_name FROM leaderboard", 1).await.len(), 1);
+}
+
+#[tokio::test]
+async fn an_account_without_a_username_is_not_on_the_leaderboard() {
+    let app = TestApp::new();
+    let quiet = token(&claims("quiet", true));
+    let viewer = app.student("viewer", "viewer_two").await;
+    app.send(Request::put("/leaderboard/hidden"), &quiet, mark_input(70.0))
+        .await;
+    assert_eq!(app.get("/leaderboard", &viewer).await, json!([]));
+    assert_eq!(
+        app.send(Request::get("/leaderboard/hidden"), &viewer, Value::Null)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    // Once they pick one, their existing rows appear.
+    app.student("quiet", "now_visible").await;
+    assert_eq!(
+        app.get("/leaderboard", &viewer).await[0]["username"],
+        "now_visible"
+    );
+}
+
+#[tokio::test]
+async fn a_restored_version_1_database_upgrades_in_place() {
+    let path = scratch("upgrade");
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(include_str!("../migrations/schema-v1.sql"))
+            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO users (id,clerk_id,email,name,email_verified,enabled,created_at)
+                VALUES ('legacy','legacy','legacy@example.test','Legacy Learner',1,1,'2026-01-01');
+            INSERT INTO user_data VALUES ('legacy','Legacy','{\"subjects\":[]}','2026-01-02');
+            INSERT INTO leaderboard VALUES ('row','legacy','Legacy Learner','Maths','Exam',88,100,88,10,'2026-01-03');
+            INSERT INTO presence VALUES ('legacy','Legacy Learner','2026-01-03');",
+        )
+        .unwrap();
+    }
+    let app = TestApp::with(Database::open(&path).unwrap(), Some(path.clone()));
+    let version: u32 = app
+        .db
+        .run(|db| Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?))
+        .await
+        .unwrap();
+    assert_eq!(version, db::SCHEMA_VERSION);
+    let student = token(&claims("legacy", true));
+    // Existing rows survive, and the account is prompted for a username.
+    assert_eq!(
+        app.get("/me/profile", &student).await["username"],
+        Value::Null
+    );
+    assert_eq!(
+        app.get("/me/data", &student).await["payload"],
+        "{\"subjects\":[]}"
+    );
+    app.student("legacy", "legacy_learner").await;
+    assert_eq!(app.get("/leaderboard/row", &student).await["percent"], 88.0);
+    assert_eq!(
+        app.get("/presence", &student).await[0]["username"],
+        "legacy_learner"
+    );
+    // Reopening a migrated database changes nothing.
+    let reopened = Database::open(&path).unwrap();
+    let version: u32 = reopened
+        .run(|db| Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?))
+        .await
+        .unwrap();
+    assert_eq!(version, db::SCHEMA_VERSION);
+    // The staff view still maps the username back to the real name.
+    let identities = app
+        .rows("SELECT username,real_name,email FROM profile_identities", 3)
+        .await;
+    assert_eq!(identities.len(), 1);
+    assert_eq!(
+        identities[0][0],
+        rusqlite::types::Value::Text("legacy_learner".into())
+    );
+    // An empty file is a configuration error, not a database to migrate.
+    let empty = scratch("empty");
+    std::fs::File::create(&empty).unwrap();
+    assert!(Database::open(&empty).is_err());
 }
