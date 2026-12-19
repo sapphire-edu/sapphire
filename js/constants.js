@@ -16,6 +16,12 @@ const LAST_SYNC_KEY = 'sapphire-last-sync';
 
 const LEADERBOARD_RANKS_KEY = 'sapphire-leaderboard-ranks';
 
+// The last board a student actually saw, kept so the tab still opens offline. One account's board
+// only: a fresh read replaces it whole, and signing out drops it.
+const LEADERBOARD_CACHE_KEY = 'sapphire-leaderboard-cache';
+
+const LEADERBOARD_CACHE_MAX_DOCS = 400;
+
 const UI_VERSION_KEY = 'sapphire-ui-version';
 
 const palette = [

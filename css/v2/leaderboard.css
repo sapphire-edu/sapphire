@@ -474,6 +474,39 @@
   color: var(--text-secondary);
 }
 
+/* A cached board says so, above the rows it labels. */
+:root[data-ui="v2"] .lb-stale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* The student is on the board and nobody else is: one line and the way to change it. */
+:root[data-ui="v2"] .lb-alone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--card-border);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+}
+
+:root[data-ui="v2"] .lb-alone-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 /* ── Friend detail popup ── */
 
 :root[data-ui="v2"] #lb-popup-overlay {
