@@ -15,7 +15,7 @@ let presenceUnsubscribe = null;
 let presenceEventsBound = false;
 
 function canUsePresence() {
-  return Boolean(cloudState.enabled && cloudState.user?.isFriend && backend.available);
+  return Boolean(cloudState.enabled && cloudState.user && backend.available);
 }
 
 function startPresence() {
