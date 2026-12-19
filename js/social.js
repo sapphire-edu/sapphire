@@ -42,6 +42,10 @@ let profileSaving = false;
 let profileLoadId = 0;
 let profilePromptForced = false;
 
+// Set while a profile read is writing its name into the local gradebook, so the write-through
+// does not echo straight back at the API.
+let applyingProfileName = false;
+
 function profileUsername() {
   return socialProfile.username || '';
 }
@@ -157,17 +161,20 @@ function openProfileEditor({ required = false } = {}) {
   }
   if (elements.profileModalMeta) {
     elements.profileModalMeta.textContent = firstTime
-      ? 'This is the handle friends see under your name on the leaderboard. You can change it later.'
-      : 'The new handle appears for your friends straight away. Your friendships stay as they are.';
+      ? 'This is the name and handle your friends see on the leaderboard. You can change either later.'
+      : 'Your new details appear for your friends straight away. Your friendships stay as they are.';
   }
   elements.profileUsername.value = profileUsername();
   if (elements.profileRealName) {
-    elements.profileRealName.value = '';
+    // The name is editable here for good, not just at sign-up: this is the field a student renames
+    // themselves in, and it seeds from the gradebook name on the first pass so nothing is lost.
+    elements.profileRealName.value = firstTime
+      ? (loadUserName() || cloudState.user?.name || '')
+      : (socialProfile.realName || '');
     elements.profileRealName.placeholder = socialProfile.realName || cloudState.user.name || 'Full name';
   }
-  // The real name is asked for once, at sign-up; after that it stays as stored.
   if (elements.profileRealNameField) {
-    elements.profileRealNameField.hidden = !firstTime;
+    elements.profileRealNameField.hidden = false;
   }
   if (elements.profileCancel) {
     elements.profileCancel.hidden = profilePromptForced;
@@ -192,7 +199,10 @@ function renderProfileSubmitState() {
   if (!elements.profileSave) return;
   const value = elements.profileUsername?.value || '';
   const problem = usernameProblem(value);
-  const same = usernameKey(value) === usernameKey(socialProfile.username);
+  // The name is editable too, so a name-only edit is a change worth saving.
+  const typedName = (elements.profileRealName?.value || '').trim();
+  const nameChanged = Boolean(typedName) && typedName !== (socialProfile.realName || '');
+  const same = usernameKey(value) === usernameKey(socialProfile.username) && !nameChanged;
   elements.profileSave.disabled = profileSaving || Boolean(problem) || (same && !profilePromptForced);
   elements.profileSave.dataset.unchanged = same ? 'true' : 'false';
   if (elements.profileUsernameHint) {
@@ -221,7 +231,7 @@ async function saveProfile() {
   try {
     const saved = await backend.profile.save(body);
     applyProfile(saved);
-    setProfileMessage(firstTime ? 'Username saved.' : 'Username updated.');
+    setProfileMessage(firstTime ? 'Profile saved.' : 'Profile updated.');
     closeProfileEditor();
     onProfileChanged();
   } catch (error) {
@@ -255,7 +265,31 @@ function applyProfile(value) {
   socialProfile.realName = value?.realName || null;
   socialProfile.changesRemaining = Number.isFinite(value?.changesRemaining) ? value.changesRemaining : 0;
   socialProfile.canChangeAt = value?.canChangeAt || null;
+  // One name: the profile holds it, and the gradebook's greeting follows. A student who renames
+  // themselves in the app sees the same spelling on their own board and their friends' boards.
+  if (value?.realName && value.realName !== state.data.userName) {
+    applyingProfileName = true;
+    try {
+      setUserName(value.realName);
+    } finally {
+      applyingProfileName = false;
+    }
+  }
   renderProfileSurfaces();
+}
+
+// A name typed anywhere else in the app is written through to the profile, so the two fields
+// cannot drift apart: the profile is the record, and a rename reaches friends on their next read.
+function pushRealNameToProfile(name) {
+  const trimmed = String(name || '').trim();
+  if (!trimmed || !socialProfile.username || !cloudState.user || !backend.available) return;
+  if (trimmed === socialProfile.realName) return;
+  backend.profile
+    .save({ username: socialProfile.username, realName: trimmed })
+    .then((saved) => applyProfile(saved))
+    .catch((error) => {
+      if (error?.code !== 400) console.error('Name sync failed:', error);
+    });
 }
 
 function clearProfile() {

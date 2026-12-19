@@ -20,8 +20,9 @@ let leaderboardSyncQueued = false;
 // friend graph, not a flag. A student without a username still sees the tab, pointing at the prompt.
 async function syncSocialSurfaces() {
   const signedIn = Boolean(cloudState.enabled && cloudState.user && backend.available);
+  // The tab is always there: signed out it explains how to sign in, signed in it is the board.
   if (elements.navLeaderboard) {
-    elements.navLeaderboard.hidden = !signedIn;
+    elements.navLeaderboard.hidden = false;
   }
   const scheduleImportButton = document.getElementById('calendar-import');
   if (scheduleImportButton) scheduleImportButton.hidden = !signedIn;
@@ -38,8 +39,15 @@ async function syncSocialSurfaces() {
     stopLeaderboardLive();
     stopPresence();
     leaderboardFetchId++;
-    if (leaderboardDocs.length) renderLeaderboardView([]);
-    if (document.querySelector('[data-view="leaderboard"].is-active')) setActiveTab('dashboard');
+    leaderboardDocs = [];
+    // No session to read through, but the last board on this device is still the student's own:
+    // show it, labelled, rather than an empty room.
+    const cached = readLeaderboardCache();
+    if (cached?.docs.length) {
+      renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt });
+    } else {
+      renderLeaderboardView([]);
+    }
   }
 }
 
@@ -612,9 +620,61 @@ function fetchAllLeaderboardDocs() {
   return backend.leaderboard.listAll();
 }
 
+// The cache holds what the student last saw, tied to the account it was read for. It is painted
+// only when a read fails: nothing here satisfies a write or a friend action, and a fresh online
+// read replaces the whole entry rather than merging into it, so a name never outlives a friendship.
+function saveLeaderboardCache(docs) {
+  const owner = cloudState.user?.id;
+  if (!owner) return;
+  safeSetItem(
+    LEADERBOARD_CACHE_KEY,
+    JSON.stringify({
+      owner,
+      fetchedAt: Date.now(),
+      docs: docs.slice(-LEADERBOARD_CACHE_MAX_DOCS),
+    })
+  );
+}
+
+function readLeaderboardCache() {
+  try {
+    const value = JSON.parse(safeGetItem(LEADERBOARD_CACHE_KEY) || 'null');
+    if (!value || !value.owner || !Array.isArray(value.docs)) return null;
+    const owner = cloudState.user?.id;
+    // The owner must match the account we can verify. Offline there is no verification to be had
+    // — the session check needs the network — so the device's own session stands in for it; the
+    // cache is dropped the moment that session ends.
+    if (owner ? value.owner !== owner : !backend.auth?.hasSession) return null;
+    return { fetchedAt: Number(value.fetchedAt) || 0, docs: value.docs };
+  } catch (_) {
+    return null;
+  }
+}
+
+function clearLeaderboardCache() {
+  safeRemoveItem(LEADERBOARD_CACHE_KEY);
+}
+
+// Says plainly that this is not live, and since when.
+function staleBoardHtml(fetchedAt) {
+  const when = fetchedAt
+    ? new Date(fetchedAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })
+    : '';
+  return `
+    <div class="lb-stale" role="status">
+      <i class="ph ph-cloud-slash" aria-hidden="true"></i>
+      Showing your last update${when ? `, ${escapeHtml(when)}` : ''} · not live
+    </div>
+  `;
+}
+
 async function fetchLeaderboard() {
-  if (!canUseLeaderboard()) return;
   if (!elements.leaderboardList) return;
+  if (!canUseLeaderboard()) {
+    const cached = readLeaderboardCache();
+    renderLeaderboardView(cached?.docs || [], cached ? { cachedAt: cached.fetchedAt } : {});
+    return;
+  }
   const fetchId = ++leaderboardFetchId;
 
   try {
@@ -624,10 +684,18 @@ async function fetchLeaderboard() {
     const docs = await fetchAllLeaderboardDocs();
     // A newer fetch (e.g. from a live update) has already started.
     if (fetchId !== leaderboardFetchId) return;
+    saveLeaderboardCache(docs);
     renderLeaderboardView(docs);
   } catch (err) {
+    if (fetchId !== leaderboardFetchId) return;
+    // Offline is not an error to report when there is a board to show instead.
+    const cached = readLeaderboardCache();
+    if (cached) {
+      renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt });
+      return;
+    }
     console.error('Leaderboard fetch error:', err);
-    if (fetchId === leaderboardFetchId && leaderboardDocs.length === 0) {
+    if (leaderboardDocs.length === 0) {
       elements.leaderboardList.innerHTML = '<div class="empty-state">Could not load leaderboard.</div>';
     }
   }
@@ -718,8 +786,35 @@ function renderAssessmentOptions(docs, selectedSubject) {
   return select.value;
 }
 
-function renderLeaderboardView(docs) {
+function leaderboardHeadHtml() {
+  return `
+    <div class="lb-head v2-only" aria-hidden="true">
+      <span>Rank</span>
+      <span class="lb-head-student">Student</span>
+      <span class="lb-head-grade">Grade</span>
+      <span class="lb-head-average">Average</span>
+    </div>
+  `;
+}
+
+// The room a student is sharing: their own row and nobody else yet, so the board says so and
+// points at the one thing that changes it.
+function leaderboardAloneHtml() {
+  return `
+    <div class="lb-alone">
+      <span class="lb-alone-text">You're the only one here so far. Add a friend by username to compare averages.</span>
+      <button class="ghost-button with-icon" type="button" data-action="leaderboard-add-friend">
+        <i class="ph ph-user-plus button-icon" aria-hidden="true"></i>
+        Add a friend
+      </button>
+    </div>
+  `;
+}
+
+function renderLeaderboardView(docs, options = {}) {
   if (!elements.leaderboardList) return;
+  // A cached board is read out, never written back: it drives no movement, no rank baseline.
+  const cachedAt = options.cachedAt || 0;
   leaderboardDocs = docs;
   const summaryEl = document.getElementById('leaderboard-summary');
   const clearSummary = () => {
@@ -735,9 +830,27 @@ function renderLeaderboardView(docs) {
     </div>
   `;
 
+  // Signed out with nothing cached, the tab is a door rather than a dead end: one line, one button.
+  const offlineBoard = Boolean(cachedAt) && docs.length > 0;
+  if (!canUseLeaderboard() && !offlineBoard) {
+    clearSummary();
+    elements.leaderboardList.innerHTML = `
+      <div class="empty-state lb-empty">
+        <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ph-trophy"></i></span>
+        <strong class="lb-empty-title v2-only">Sign in to use the leaderboard</strong>
+        <span class="lb-empty-hint v2-only">Your marks stay on this device until you sign in. Friends compare averages only, and only with friends they accept.</span>
+        <button class="primary-button with-icon" type="button" data-action="leaderboard-sign-in">
+          <i class="ph ph-sign-in button-icon" aria-hidden="true"></i>
+          Sign in with Google
+        </button>
+      </div>
+    `;
+    return;
+  }
+
   // A student without a username is not on the board yet, so the tab asks for one instead of
-  // showing an empty list they cannot fill.
-  if (!profileUsername()) {
+  // showing an empty list they cannot fill. Offline, the cached board speaks for itself.
+  if (!profileUsername() && !cachedAt) {
     clearSummary();
     elements.leaderboardList.innerHTML = `
       <div class="empty-state lb-empty">
@@ -753,15 +866,23 @@ function renderLeaderboardView(docs) {
     return;
   }
 
+  // An empty board is an empty room, not a locked one: the same board, with the way in.
   if (docs.length === 0) {
     clearSummary();
-    elements.leaderboardList.innerHTML = emptyHtml(
-      'ph-trophy',
-      'No shared marks yet',
-      friends.friends.length
-        ? 'Share a mark from a subject, or turn on “Keep everything shared”, and you’ll show up here for your friends.'
-        : 'Add a friend by username and their marks — and yours — will show up here.'
-    );
+    elements.leaderboardList.innerHTML =
+      (cachedAt ? staleBoardHtml(cachedAt) : '') +
+      leaderboardHeadHtml() +
+      `
+      <div class="empty-state lb-empty">
+        <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ph-trophy"></i></span>
+        <strong class="lb-empty-title v2-only">Nothing shared yet</strong>
+        <span class="lb-empty-hint v2-only">Share a mark from any subject and it appears here — yours alone until you add a friend by username.</span>
+        <button class="primary-button with-icon" type="button" data-action="leaderboard-add-friend">
+          <i class="ph ph-user-plus button-icon" aria-hidden="true"></i>
+          Add a friend
+        </button>
+      </div>
+    `;
     return;
   }
 
@@ -835,7 +956,8 @@ function renderLeaderboardView(docs) {
   users.forEach((user) => {
     user.tie = (sharing.get(user.rank) || 1) > 1;
   });
-  updateLeaderboardRanks(selectedSubject, users);
+  // A cached board informs nothing: the baseline and the movement column stay as they were.
+  if (!cachedAt) updateLeaderboardRanks(selectedSubject, users);
 
   const isCurrentUser = (name) => Boolean(profileUsername()) && usernameKey(name) === usernameKey(profileUsername());
   const avatarInitials = (name) => {
@@ -889,16 +1011,10 @@ function renderLeaderboardView(docs) {
     summaryEl.hidden = false;
   }
 
-  const v2HeadHtml = `
-    <div class="lb-head v2-only" aria-hidden="true">
-      <span>Rank</span>
-      <span class="lb-head-student">Student</span>
-      <span class="lb-head-grade">Grade</span>
-      <span class="lb-head-average">Average</span>
-    </div>
-  `;
+  const v2HeadHtml = (cachedAt ? staleBoardHtml(cachedAt) : '') + leaderboardHeadHtml();
 
   const singleAssessment = selectedAssessment !== 'all';
+  const aloneHtml = !friends.friends.length && users.length <= 1 ? leaderboardAloneHtml() : '';
   elements.leaderboardList.innerHTML = v2HeadHtml + users.map((user) => {
     const rank = user.rank;
     const rankIcon = user.tie
@@ -942,7 +1058,7 @@ function renderLeaderboardView(docs) {
         </div>
       </div>
     `;
-  }).join('');
+  }).join('') + aloneHtml;
 
   // Store user data for popup
   elements.leaderboardList._userData = users;
@@ -1176,6 +1292,14 @@ function bindLeaderboardEvents() {
     elements.leaderboardList.addEventListener('click', (event) => {
       if (event.target.closest('[data-action="open-profile"]')) {
         openProfileEditor({ required: true });
+        return;
+      }
+      if (event.target.closest('[data-action="leaderboard-sign-in"]')) {
+        handleAuthAction();
+        return;
+      }
+      if (event.target.closest('[data-action="leaderboard-add-friend"]')) {
+        document.getElementById('settings-friends-open')?.click();
         return;
       }
       const entry = event.target.closest('[data-action="open-lb-popup"]');
