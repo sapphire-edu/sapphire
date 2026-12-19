@@ -29,9 +29,7 @@ async function syncSocialSurfaces() {
   }
   const scheduleImportButton = document.getElementById('calendar-import');
   if (scheduleImportButton) scheduleImportButton.hidden = !signedIn;
-  const shareButtons = document.querySelectorAll('[data-action="share-assessment"]');
-  shareButtons.forEach(btn => btn.hidden = !canShareSubjectMarks(btn.dataset.subjectId));
-  renderShareAllButton();
+  refreshShareGates();
   renderLeaderboardControls();
 
   if (signedIn) {
@@ -213,6 +211,16 @@ function isSubjectShareable(subjectId) {
 function canShareSubjectMarks(subjectId) {
   // Sharing publishes under a username, so an account without one has nothing to share as yet.
   return Boolean(profileUsername() && isSubjectShareable(subjectId));
+}
+
+// The gates above read the username, which arrives after the first paint, so anything already on
+// screen has to be asked again when it lands (and when sign-out takes it away) rather than only on
+// the next full render.
+function refreshShareGates() {
+  document.querySelectorAll('[data-action="share-assessment"]').forEach((button) => {
+    button.hidden = !canShareSubjectMarks(button.dataset.subjectId);
+  });
+  renderShareAllButton();
 }
 
 // The leaderboard documents this user's settings say should exist right now.
