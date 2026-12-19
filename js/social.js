@@ -118,6 +118,9 @@ function renderProfileSurfaces() {
   if (elements.settingsProfileBlock) {
     elements.settingsProfileBlock.hidden = !signedIn;
   }
+  if (elements.settingsFriendsBlock) {
+    elements.settingsFriendsBlock.hidden = !signedIn;
+  }
   if (elements.settingsUsername) {
     elements.settingsUsername.textContent = username ? `@${username}` : 'Not set';
   }

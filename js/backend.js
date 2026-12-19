@@ -22,6 +22,15 @@ function createUnavailableBackend() {
     },
     data: { get: unavailable, save: unavailable, remove: unavailable },
     profile: { get: unavailable, save: unavailable },
+    friends: {
+      list: unavailable,
+      request: unavailable,
+      accept: unavailable,
+      decline: unavailable,
+      remove: unavailable,
+      block: unavailable,
+      unblock: unavailable,
+    },
     leaderboard: {
       listAll: unavailable,
       get: unavailable,
