@@ -112,22 +112,27 @@ pub(crate) struct Page {
     limit: Option<u32>,
 }
 
-// A shared mark is read as its owner's username, never the name on the row: `leaderboard.user_name`
-// comes from Clerk and must not reach another student. Rows are joined to `profiles`, so an
-// account that has not chosen a username yet is not on the board at all. The subquery is the
-// friend graph: the caller, plus the students they have an accepted friendship with.
-const LIST_MARKS: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
+// A shared mark is read as its owner's display name — the real name they confirmed at sign-up —
+// with their username beside it. Both travel only inside the friend graph below: the caller, plus
+// the students they have an accepted friendship with. `leaderboard.user_name` (the name the
+// gradebook wrote from Clerk) is still never selected. Rows are joined to `profiles`, so an
+// account that has not chosen a username yet is not on the board at all, and an account whose
+// name is somehow blank falls back to the username rather than to an empty row.
+const LIST_MARKS: &str = "SELECT m.id,p.username,COALESCE(NULLIF(trim(p.real_name), ''), p.username),
+        m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
     FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id
     WHERE m.id>?1 AND m.user_id IN (SELECT ?3 UNION
         SELECT CASE WHEN f.requester=?3 THEN f.addressee ELSE f.requester END
         FROM friendships f WHERE f.state='accepted' AND (f.requester=?3 OR f.addressee=?3))
     ORDER BY m.id LIMIT ?2";
-const GET_MARK: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
+const GET_MARK: &str = "SELECT m.id,p.username,COALESCE(NULLIF(trim(p.real_name), ''), p.username),
+        m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
     FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id
     WHERE m.id=?1 AND m.user_id IN (SELECT ?2 UNION
         SELECT CASE WHEN f.requester=?2 THEN f.addressee ELSE f.requester END
         FROM friendships f WHERE f.state='accepted' AND (f.requester=?2 OR f.addressee=?2))";
-const LIST_PRESENCE: &str = "SELECT p.username,s.last_seen FROM presence s
+const LIST_PRESENCE: &str = "SELECT p.username,COALESCE(NULLIF(trim(p.real_name), ''), p.username),s.last_seen
+    FROM presence s
     JOIN profiles p ON p.user_id=s.user_id
     WHERE s.user_id IN (SELECT ?1 UNION
         SELECT CASE WHEN f.requester=?1 THEN f.addressee ELSE f.requester END
@@ -139,6 +144,8 @@ const LIST_SCHEDULES: &str = "SELECT id,title,description,data FROM schedules OR
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Mark {
     id: String,
+    /// What the board shows: the real name, or the username when there is no name.
+    name: String,
     username: String,
     subject_name: String,
     assessment_name: String,
@@ -152,12 +159,13 @@ fn mark(row: &Row<'_>) -> rusqlite::Result<Mark> {
     Ok(Mark {
         id: row.get(0)?,
         username: row.get(1)?,
-        subject_name: row.get(2)?,
-        assessment_name: row.get(3)?,
-        score: row.get(4)?,
-        total: row.get(5)?,
-        percent: row.get(6)?,
-        weight: row.get(7)?,
+        name: row.get(2)?,
+        subject_name: row.get(3)?,
+        assessment_name: row.get(4)?,
+        score: row.get(5)?,
+        total: row.get(6)?,
+        percent: row.get(7)?,
+        weight: row.get(8)?,
     })
 }
 
@@ -349,6 +357,8 @@ pub(crate) async fn prune_presence(db: &Database) -> Result<usize> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Presence {
+    /// The same display name the leaderboard uses: the real name, else the username.
+    name: String,
     username: String,
     last_seen: String,
 }
@@ -363,7 +373,8 @@ pub(crate) async fn list_presence(
             let rows = query.query_map([&user.id], |r| {
                 Ok(Presence {
                     username: r.get(0)?,
-                    last_seen: r.get(1)?,
+                    name: r.get(1)?,
+                    last_seen: r.get(2)?,
                 })
             })?;
             Ok(Json(rows.collect::<rusqlite::Result<_>>()?))
