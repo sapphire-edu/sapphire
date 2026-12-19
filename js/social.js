@@ -261,6 +261,7 @@ function clearProfile() {
   socialProfile.realName = null;
   socialProfile.changesRemaining = 0;
   socialProfile.canChangeAt = null;
+  if (typeof clearFriends === 'function') clearFriends();
   renderProfileSurfaces();
 }
 
@@ -276,6 +277,9 @@ async function refreshProfile({ prompt = false } = {}) {
     const value = await backend.profile.get();
     if (loadId !== profileLoadId || !cloudState.user) return null;
     applyProfile(value);
+    // The friend count and the request badge live outside the panel, so the graph is read once
+    // per session rather than only when the panel is opened.
+    if (typeof loadFriends === 'function') loadFriends({ quiet: true });
     if (!socialProfile.username) {
       // Never stack the prompt on another popup (first-run onboarding, for instance): the
       // leaderboard and Settings both offer it, and the next visit asks again.
