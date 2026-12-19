@@ -11,7 +11,7 @@ use serde::{
 
 use crate::{
     App, Error, Result,
-    auth::{Friend, User},
+    auth::User,
     db::Database,
 };
 
@@ -114,7 +114,8 @@ pub(crate) struct Page {
 
 // A shared mark is read as its owner's username, never the name on the row: `leaderboard.user_name`
 // comes from Clerk and must not reach another student. Rows are joined to `profiles`, so an
-// account that has not chosen a username yet is not on the board at all.
+// account that has not chosen a username yet is not on the board at all. The subquery is the
+// friend graph: the caller, plus the students they have an accepted friendship with.
 const LIST_MARKS: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
     FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id
     WHERE m.id>?1 AND m.user_id IN (SELECT ?3 UNION
@@ -162,7 +163,7 @@ fn mark(row: &Row<'_>) -> rusqlite::Result<Mark> {
 
 pub(crate) async fn list_marks(
     State(app): State<App>,
-    Friend(user): Friend,
+    user: User,
     Query(page): Query<Page>,
 ) -> Result<Json<Vec<Mark>>> {
     app.db
@@ -183,7 +184,7 @@ pub(crate) async fn list_marks(
 
 pub(crate) async fn get_mark(
     State(app): State<App>,
-    Friend(user): Friend,
+    user: User,
     Path(id): Path<String>,
 ) -> Result<Json<Mark>> {
     app.db
@@ -218,13 +219,31 @@ const UPSERT_MARK: &str = "INSERT INTO leaderboard (id,user_id,user_name,subject
 
 pub(crate) async fn save_mark(
     State(app): State<App>,
-    Friend(user): Friend,
+    user: User,
     Path(id): Path<String>,
     headers: HeaderMap,
     Json(mark): Json<MarkInput>,
 ) -> Result<StatusCode> {
     if mark.total <= 0.0 {
         return Err(Error::new(StatusCode::BAD_REQUEST));
+    }
+    // A shared mark is published under a username, so an account that has not chosen one has
+    // nothing to publish it as.
+    let has_profile = app
+        .db
+        .run({
+            let id = user.id.clone();
+            move |db| {
+                Ok(db
+                    .prepare_cached("SELECT 1 FROM profiles WHERE user_id=?1")?
+                    .query_row([&id], |_| Ok(()))
+                    .optional()?
+                    .is_some())
+            }
+        })
+        .await?;
+    if !has_profile {
+        return Err(Error::new(StatusCode::FORBIDDEN));
     }
     // If-Match: * is the adapter's update-existing operation. A deleted entry stays deleted.
     let existing_only = headers.get(header::IF_MATCH).is_some_and(|v| v == "*");
@@ -269,7 +288,7 @@ pub(crate) async fn save_mark(
 
 pub(crate) async fn delete_mark(
     State(app): State<App>,
-    Friend(user): Friend,
+    user: User,
     Path(id): Path<String>,
 ) -> Result<StatusCode> {
     app.db
@@ -288,7 +307,7 @@ pub(crate) async fn delete_mark(
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub(crate) async fn heartbeat(State(app): State<App>, Friend(user): Friend) -> Result<StatusCode> {
+pub(crate) async fn heartbeat(State(app): State<App>, user: User) -> Result<StatusCode> {
     app.db.run_write(move |db| {
         db.prepare_cached("INSERT INTO presence (user_id,user_name,last_seen) VALUES (?1,?2,strftime('%Y-%m-%dT%H:%M:%fZ','now'))
             ON CONFLICT(user_id) DO UPDATE SET user_name=excluded.user_name,last_seen=excluded.last_seen")?
@@ -336,7 +355,7 @@ pub(crate) struct Presence {
 
 pub(crate) async fn list_presence(
     State(app): State<App>,
-    Friend(user): Friend,
+    user: User,
 ) -> Result<Json<Vec<Presence>>> {
     app.db
         .run(move |db| {
@@ -367,7 +386,7 @@ pub(crate) struct Schedule {
 
 pub(crate) async fn schedules(
     State(app): State<App>,
-    _: Friend,
+    _: User,
     Query(page): Query<ScheduleLimit>,
 ) -> Result<Json<Vec<Schedule>>> {
     app.db

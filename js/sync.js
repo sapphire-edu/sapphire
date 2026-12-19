@@ -227,7 +227,7 @@ function updateAuthUI() {
     updateProfileCard(null);
     clearProfile();
     updateAuthMenu();
-    if (cloudState.ready) checkFriendStatusAndRenderLeaderboard();
+    if (cloudState.ready) syncSocialSurfaces();
     if (elements.onboardingAuth) {
       elements.onboardingAuth.disabled = false;
       elements.onboardingAuth.innerHTML = `${iconHtml('sign-in')}${backend.auth.hasSession ? 'Retry connection' : 'Sign in with Google'}`;
@@ -246,7 +246,7 @@ function updateAuthUI() {
     elements.onboardingAuth.innerHTML = `${iconHtml('check-circle')}Signed in`;
   }
   updateSyncStatus();
-  checkFriendStatusAndRenderLeaderboard();
+  syncSocialSurfaces();
 }
 
 function setProfileAvatar(user) {

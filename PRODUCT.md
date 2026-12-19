@@ -19,7 +19,7 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 
 - Weighted averages and trends update live as marks are entered, which no school system gives students.
 - Far less effort than a spreadsheet: onboarding adds the core NSW subjects, and you pick your electives.
-- For the friend group there is a social layer: an opt-in leaderboard with online/last-seen presence, mark sharing, and one-click import of the school's published assessment schedule.
+- The social layer is a leaderboard among the friends a student accepts: each account picks a username, adds friends by that username, and then compares shared marks, with online/last-seen presence and one-click import of the school's published assessment schedule.
 
 ## Operating Context
 
@@ -30,10 +30,12 @@ Sapphire is a lightweight gradebook for NSW high school students. Students enter
 
 ## Capabilities and Constraints
 
-- Tabs: Dashboard (subjects, Upcoming), Analytics (weighted trend, per-subject lines on canvas charts), Calendar, Timetable (grid plus Daily view), Leaderboard (friends only).
+- Tabs: Dashboard (subjects, Upcoming), Analytics (weighted trend, per-subject lines on canvas charts), Calendar, Timetable (grid plus Daily view), Leaderboard (the caller and their accepted friends).
 - Settings: name, theme and variant, graph smoothing, and reset (local + cloud). Share/export strings, either subjects only or everything.
 - Wrapped: a full-screen year in review opened from the header (`?wrapped=1` also works). Sixteen slides computed only from the student's own marks and timetable, in the student's own light or dark theme and accent, with the final report card saved as a PNG or copied as text. Slides that have no data to show skip themselves.
-- Friend-only features are gated by `isFriend` (`js/leaderboard.js`): leaderboard, schedule import, and mark sharing. Do not expose them to the open audience.
+- Every signed-in student has the leaderboard; what they see is themselves plus the friends they accept. Nothing compares a student against anyone outside that circle, and schedule import is open to any signed-in student because the published schedule is not personal.
+- Social reads and writes carry a username, never the name on the account: `users.name` and `user_data.user_name` must not reach another student. The real name a student confirms at sign-up is staff-only (`profiles.real_name`).
+- Cross-student access lives in the API (`server/src/api.rs` scope subqueries over `friendships`), not in the client. The client only decides what to show.
 - **No build step.** The site is plain static HTML/CSS/JS served as files: `js/` per feature, `css/tokens.css` for shared tokens and `css/v2/` for the interface stylesheets. No framework or bundler.
 - **One UI.** The 2025 redesign is the only interface. The pre-redesign UI was retired: its stylesheets, its Settings toggle, its tour and its upgrade banner are gone, and a stored choice from the old toggle is rewritten on first load.
 - The Rust API stores synced data in SQLite. Keep synced state compact.
