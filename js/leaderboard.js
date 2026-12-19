@@ -870,9 +870,10 @@ function renderLeaderboardView(docs, options = {}) {
   if (!elements.leaderboardList) return;
   const phase = leaderboardPhase();
   const cached = readLeaderboardCache();
-  // A returning student's own board is already on the device: show it, labelled, instead of any
-  // gating state or spinner. The next successful read replaces it whole.
-  if (phase !== 'ready' && cached?.docs?.length) {
+  // A returning student's own board is already on the device: show it, labelled, instead of the
+  // spinner while the session is still being decided. It never stands in for a signed-out answer —
+  // a session that ended gets the sign-in state and no rows, whoever's cache is on the disk.
+  if (phase === 'holding' && cached?.docs?.length) {
     renderLeaderboardBoard(cached.docs, { cachedAt: cached.fetchedAt });
     return;
   }
