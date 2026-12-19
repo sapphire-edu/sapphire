@@ -4,14 +4,14 @@
 // account does not exist or has blocked the caller.
 
 use axum::{
-    Json,
     extract::{Path, State},
     http::StatusCode,
+    Json,
 };
-use rusqlite::{OptionalExtension, TransactionBehavior, params};
+use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
-use crate::{App, Error, Result, auth::User, profile};
+use crate::{auth::User, profile, App, Error, Result};
 
 #[derive(Deserialize)]
 pub(crate) struct FriendInput {
@@ -53,7 +53,10 @@ const EDGE: &str = "SELECT state, requester FROM friendships
 /// Resolves one username and charges the lookup bucket. The 404 is the same for "no such student"
 /// and "that student blocked you", so a block never confirms its own existence.
 async fn resolve(app: &App, user: &User, username: &str) -> Result<(String, String)> {
-    if let Some(retry) = app.limiter.check_lookup(&user.id, std::time::Instant::now()) {
+    if let Some(retry) = app
+        .limiter
+        .check_lookup(&user.id, std::time::Instant::now())
+    {
         return Err(Error::limited(retry));
     }
     let wanted = profile::key(username);
@@ -130,6 +133,21 @@ pub(crate) async fn request(
     Ok((StatusCode::CREATED, Json(Requested { state })))
 }
 
+/// Writes the blocked row, creating it when the pair shares no edge yet. Blocking is the abuse
+/// stop-gap, so it must land from nothing — the "remove, then block" a student reaches for has no
+/// friendship left to act on by the time the block arrives.
+fn block_row(tx: &Transaction<'_>, user: &str, other: &str) -> rusqlite::Result<usize> {
+    tx.prepare_cached(
+        "INSERT INTO friendships (id,requester,addressee,state,created_at,updated_at)
+        VALUES (lower(hex(randomblob(12))),?1,?2,'blocked',
+            strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+            strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        ON CONFLICT DO UPDATE SET state='blocked', requester=excluded.requester,
+            addressee=excluded.addressee, updated_at=excluded.updated_at",
+    )?
+    .execute(params![user, other])
+}
+
 /// Accepts, declines, or unblocks are the same shape: act on the edge this pair already has.
 pub(crate) async fn answer(
     State(app): State<App>,
@@ -149,63 +167,64 @@ pub(crate) async fn answer(
                 .prepare_cached(EDGE)?
                 .query_row(params![user.id, "", other], |r| Ok((r.get(0)?, r.get(1)?)))
                 .optional()?;
-            let Some((state, requester)) = edge else {
-                return Err(Error::new(StatusCode::NOT_FOUND));
-            };
-            // A block is invisible to the student it blocks: every action reads as "no such
-            // student", and the blocked account cannot overwrite the block from their side.
-            if state == "blocked" && requester != user.id {
-                return Err(Error::new(StatusCode::NOT_FOUND));
-            }
-            let changed = match (action, state.as_str()) {
-                // Only the student who was asked can accept, and only a pending request exists.
-                (Answer::Accept, "pending") if requester == other => tx
-                    .prepare_cached(
-                        "UPDATE friendships SET state='accepted',
+            let changed = match (action, edge) {
+                // A block is the stop-gap against abuse rather than a friendship action, so it
+                // works with nothing to act on: blocking a stranger, or someone just removed,
+                // creates the blocked row instead of the 404 every other action needs.
+                (Answer::Block, None) => block_row(&tx, &user.id, &other)?,
+                (_, None) => return Err(Error::new(StatusCode::NOT_FOUND)),
+                (action, Some((state, requester))) => {
+                    // A block is invisible to the student it blocks: every action reads as "no
+                    // such student", and the blocked account cannot overwrite the block from
+                    // their side.
+                    if state == "blocked" && requester != user.id {
+                        return Err(Error::new(StatusCode::NOT_FOUND));
+                    }
+                    match (action, state.as_str()) {
+                        // Only the student who was asked can accept, and only a pending request exists.
+                        (Answer::Accept, "pending") if requester == other => tx
+                            .prepare_cached(
+                                "UPDATE friendships SET state='accepted',
                             updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
                         WHERE min(requester, addressee)=min(?1, ?2)
                             AND max(requester, addressee)=max(?1, ?2)",
-                    )?
-                    .execute(params![user.id, other])?,
-                (Answer::Accept, _) => return Err(Error::new(StatusCode::CONFLICT)),
-                // Declining deletes the row: the asker is not told, and nothing says why.
-                (Answer::Decline, "pending") if requester == other => tx
-                    .prepare_cached(
-                        "DELETE FROM friendships
+                            )?
+                            .execute(params![user.id, other])?,
+                        (Answer::Accept, _) => return Err(Error::new(StatusCode::CONFLICT)),
+                        // Declining deletes the row: the asker is not told, and nothing says why.
+                        (Answer::Decline, "pending") if requester == other => tx
+                            .prepare_cached(
+                                "DELETE FROM friendships
                         WHERE min(requester, addressee)=min(?1, ?2)
                             AND max(requester, addressee)=max(?1, ?2)",
-                    )?
-                    .execute(params![user.id, other])?,
-                (Answer::Decline, "blocked") => return Err(Error::new(StatusCode::NOT_FOUND)),
-                // Removing ends a friendship, and withdrawing cancels my own pending request.
-                (Answer::Remove, "accepted" | "pending") => tx
-                    .prepare_cached(
-                        "DELETE FROM friendships
+                            )?
+                            .execute(params![user.id, other])?,
+                        (Answer::Decline, "blocked") => {
+                            return Err(Error::new(StatusCode::NOT_FOUND))
+                        }
+                        // Removing ends a friendship, and withdrawing cancels my own pending request.
+                        (Answer::Remove, "accepted" | "pending") => tx
+                            .prepare_cached(
+                                "DELETE FROM friendships
                         WHERE min(requester, addressee)=min(?1, ?2)
                             AND max(requester, addressee)=max(?1, ?2)
                             AND (state='accepted' OR requester=?1)",
-                    )?
-                    .execute(params![user.id, other])?,
-                (Answer::Remove, "blocked") if requester == user.id => tx
-                    .prepare_cached(
-                        "DELETE FROM friendships
+                            )?
+                            .execute(params![user.id, other])?,
+                        (Answer::Remove, "blocked") if requester == user.id => tx
+                            .prepare_cached(
+                                "DELETE FROM friendships
                         WHERE min(requester, addressee)=min(?1, ?2)
                             AND max(requester, addressee)=max(?1, ?2)",
-                    )?
-                    .execute(params![user.id, other])?,
-                (Answer::Remove, "blocked") => return Err(Error::new(StatusCode::NOT_FOUND)),
-                (Answer::Block, _) => {
-                    tx.prepare_cached(
-                        "INSERT INTO friendships (id,requester,addressee,state,created_at,updated_at)
-                        VALUES (lower(hex(randomblob(12))),?1,?2,'blocked',
-                            strftime('%Y-%m-%dT%H:%M:%fZ','now'),
-                            strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-                        ON CONFLICT DO UPDATE SET state='blocked', requester=excluded.requester,
-                            addressee=excluded.addressee, updated_at=excluded.updated_at",
-                    )?
-                    .execute(params![user.id, other])?
+                            )?
+                            .execute(params![user.id, other])?,
+                        (Answer::Remove, "blocked") => {
+                            return Err(Error::new(StatusCode::NOT_FOUND))
+                        }
+                        (Answer::Block, _) => block_row(&tx, &user.id, &other)?,
+                        _ => return Err(Error::new(StatusCode::CONFLICT)),
+                    }
                 }
-                _ => return Err(Error::new(StatusCode::CONFLICT)),
             };
             if changed == 0 {
                 return Err(Error::new(StatusCode::NOT_FOUND));
@@ -268,7 +287,6 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Frie
         })
         .await
 }
-
 
 pub(crate) async fn accept(
     State(app): State<App>,
