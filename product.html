@@ -18,10 +18,17 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="docs/screenshots/dashboard-dark.webp" />
     <link rel="icon" href="favicon.png" />
-    <link rel="stylesheet" href="css/vendor/webfonts.css?v=20261216j" />
-    <link rel="stylesheet" href="css/tokens.css?v=20261216j" />
-    <link rel="stylesheet" href="css/v2/tokens.css?v=20261216j" />
-    <link rel="stylesheet" href="css/product.css?v=20261216j" />
+    <link rel="stylesheet" href="css/vendor/webfonts.css?v=20261219a" />
+    <link rel="stylesheet" href="css/tokens.css?v=20261219a" />
+    <link rel="stylesheet" href="css/v2/tokens.css?v=20261219a" />
+    <!-- The app's own component styles for the leaderboard demo, so the row, the summary strip and
+         the add-friend form are the same rules the app runs rather than a lookalike. -->
+    <link rel="stylesheet" href="css/v2/pills.css?v=20261219a" />
+    <link rel="stylesheet" href="css/v2/buttons.css?v=20261219a" />
+    <link rel="stylesheet" href="css/v2/social.css?v=20261219a" />
+    <link rel="stylesheet" href="css/v2/inputs.css?v=20261219a" />
+    <link rel="stylesheet" href="css/v2/leaderboard.css?v=20261219a" />
+    <link rel="stylesheet" href="css/product.css?v=20261219a" />
     <script src="js/product-theme.js"></script>
   </head>
   <body>
@@ -35,6 +42,7 @@
         </a>
         <nav class="bar__nav" aria-label="Sections">
           <a href="#screens">Screens</a>
+          <a href="#board">Leaderboard</a>
           <a href="#wrapped">Wrapped</a>
           <a href="#privacy">Privacy</a>
         </nav>
@@ -160,7 +168,7 @@
             </div>
             <p class="chart__value"><span data-chart-value>83.0%</span><span class="chart__delta" data-chart-delta></span></p>
             <div class="chart__plot" data-chart role="img" aria-label="Weighted average over time, 83.0 per cent across eighteen assessments">
-              <svg class="chart__svg" viewBox="0 0 640 240" aria-hidden="true"><line class="chart__grid" x1="40" x2="626" y1="212.0" y2="212.0"/><text class="chart__tick" x="32" y="216" text-anchor="end">80%</text><line class="chart__grid" x1="40" x2="626" y1="146.7" y2="146.7"/><text class="chart__tick" x="32" y="150.7" text-anchor="end">83%</text><line class="chart__grid" x1="40" x2="626" y1="81.3" y2="81.3"/><text class="chart__tick" x="32" y="85.3" text-anchor="end">86%</text><line class="chart__grid" x1="40" x2="626" y1="16.0" y2="16.0"/><text class="chart__tick" x="32" y="20" text-anchor="end">89%</text><text class="chart__tick" x="40.0" y="232" text-anchor="middle">Feb</text><text class="chart__tick" x="59.3" y="232" text-anchor="middle">Mar</text><text class="chart__tick" x="134.4" y="232" text-anchor="middle">Apr</text><text class="chart__tick" x="194.5" y="232" text-anchor="middle">May</text><text class="chart__tick" x="250.4" y="232" text-anchor="middle">Jun</text><text class="chart__tick" x="370.6" y="232" text-anchor="middle">Jul</text><text class="chart__tick" x="389.9" y="232" text-anchor="middle">Aug</text><text class="chart__tick" x="450.0" y="232" text-anchor="middle">Sept</text><text class="chart__tick" x="538.0" y="232" text-anchor="middle">Oct</text><text class="chart__tick" x="613.1" y="232" text-anchor="middle">Nov</text><path class="chart__area" d="M40.0 103.1 L59.3 133.6 L89.4 74.8 L134.4 87.9 L194.5 161.9 L218.2 161.9 L250.4 133.6 L370.6 138.0 L389.9 127.1 L400.6 127.1 L430.7 118.4 L450.0 120.5 L538.0 114.0 L542.3 118.4 L555.2 114.0 L613.1 142.3 L617.4 148.8 L626.0 146.7 L626.0 212 L40.0 212 Z"/><path class="chart__line" d="M40.0 103.1 L59.3 133.6 L89.4 74.8 L134.4 87.9 L194.5 161.9 L218.2 161.9 L250.4 133.6 L370.6 138.0 L389.9 127.1 L400.6 127.1 L430.7 118.4 L450.0 120.5 L538.0 114.0 L542.3 118.4 L555.2 114.0 L613.1 142.3 L617.4 148.8 L626.0 146.7"/></svg>
+              <svg class="chart__svg" viewBox="0 0 640 320" aria-hidden="true"><line class="chart__grid" x1="40" x2="626" y1="292.0" y2="292.0"></line><text class="chart__tick" x="32" y="296" text-anchor="end">80%</text><line class="chart__grid" x1="40" x2="626" y1="200.0" y2="200.0"></line><text class="chart__tick" x="32" y="204" text-anchor="end">83%</text><line class="chart__grid" x1="40" x2="626" y1="108.0" y2="108.0"></line><text class="chart__tick" x="32" y="112" text-anchor="end">86%</text><line class="chart__grid" x1="40" x2="626" y1="16.0" y2="16.0"></line><text class="chart__tick" x="32" y="20" text-anchor="end">89%</text><text class="chart__tick" x="40.0" y="312" text-anchor="middle">Feb</text><text class="chart__tick" x="59.3" y="312" text-anchor="middle">Mar</text><text class="chart__tick" x="134.4" y="312" text-anchor="middle">Apr</text><text class="chart__tick" x="194.5" y="312" text-anchor="middle">May</text><text class="chart__tick" x="250.4" y="312" text-anchor="middle">Jun</text><text class="chart__tick" x="370.6" y="312" text-anchor="middle">Jul</text><text class="chart__tick" x="389.9" y="312" text-anchor="middle">Aug</text><text class="chart__tick" x="450.0" y="312" text-anchor="middle">Sept</text><text class="chart__tick" x="538.0" y="312" text-anchor="middle">Oct</text><text class="chart__tick" x="613.1" y="312" text-anchor="middle">Nov</text><path class="chart__area" d="M40.0 138.7 L59.3 181.6 L89.4 98.8 L134.4 117.2 L194.5 221.5 L218.2 221.5 L250.4 181.6 L370.6 187.7 L389.9 172.4 L400.6 172.4 L430.7 160.1 L450.0 163.2 L538.0 154.0 L542.3 160.1 L555.2 154.0 L613.1 193.9 L617.4 203.1 L626.0 200.0 L626.0 292 L40.0 292 Z"></path><path class="chart__line" d="M40.0 138.7 L59.3 181.6 L89.4 98.8 L134.4 117.2 L194.5 221.5 L218.2 221.5 L250.4 181.6 L370.6 187.7 L389.9 172.4 L400.6 172.4 L430.7 160.1 L450.0 163.2 L538.0 154.0 L542.3 160.1 L555.2 154.0 L613.1 193.9 L617.4 203.1 L626.0 200.0" style="stroke-dasharray: 786.681; stroke-dashoffset: 786.681;"></path><circle class="chart__dot" cx="40.0" cy="138.7" r="2.6"><title>2026-02-24: 85%</title></circle><circle class="chart__dot" cx="59.3" cy="181.6" r="2.6"><title>2026-03-05: 83.6%</title></circle><circle class="chart__dot" cx="89.4" cy="98.8" r="2.6"><title>2026-03-19: 86.3%</title></circle><circle class="chart__dot" cx="134.4" cy="117.2" r="2.6"><title>2026-04-09: 85.7%</title></circle><circle class="chart__dot" cx="194.5" cy="221.5" r="2.6"><title>2026-05-07: 82.3%</title></circle><circle class="chart__dot" cx="218.2" cy="221.5" r="2.6"><title>2026-05-18: 82.3%</title></circle><circle class="chart__dot" cx="250.4" cy="181.6" r="2.6"><title>2026-06-02: 83.6%</title></circle><circle class="chart__dot" cx="370.6" cy="187.7" r="2.6"><title>2026-07-28: 83.4%</title></circle><circle class="chart__dot" cx="389.9" cy="172.4" r="2.6"><title>2026-08-06: 83.9%</title></circle><circle class="chart__dot" cx="400.6" cy="172.4" r="2.6"><title>2026-08-11: 83.9%</title></circle><circle class="chart__dot" cx="430.7" cy="160.1" r="2.6"><title>2026-08-25: 84.3%</title></circle><circle class="chart__dot" cx="450.0" cy="163.2" r="2.6"><title>2026-09-03: 84.2%</title></circle><circle class="chart__dot" cx="538.0" cy="154.0" r="2.6"><title>2026-10-14: 84.5%</title></circle><circle class="chart__dot" cx="542.3" cy="160.1" r="2.6"><title>2026-10-16: 84.3%</title></circle><circle class="chart__dot" cx="555.2" cy="154.0" r="2.6"><title>2026-10-22: 84.5%</title></circle><circle class="chart__dot" cx="613.1" cy="193.9" r="2.6"><title>2026-11-18: 83.2%</title></circle><circle class="chart__dot" cx="617.4" cy="203.1" r="2.6"><title>2026-11-20: 82.9%</title></circle><circle class="chart__dot" cx="626.0" cy="200.0" r="2.6"><title>2026-11-24: 83%</title></circle></svg>
             </div>
             <table class="chart__table">
               <caption>Marks behind the line</caption>
@@ -203,10 +211,10 @@
               <tbody>
               <tr><th scope="row"><span class="tt__num">1</span><span class="tt__time">08:55</span></th><td class="tt__cell" data-day="0" data-period="0" tabindex="-1" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-day="1" data-period="0" tabindex="-1" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell tt__cell--today" data-day="2" data-period="0" tabindex="0" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-day="3" data-period="0" tabindex="-1" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell" data-day="4" data-period="0" tabindex="-1" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td></tr>
               <tr><th scope="row"><span class="tt__num">2</span><span class="tt__time">09:55</span></th><td class="tt__cell" data-day="0" data-period="1" tabindex="-1" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell" data-day="1" data-period="1" tabindex="-1" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell tt__cell--today" data-day="2" data-period="1" tabindex="0" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-day="3" data-period="1" tabindex="-1" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell" data-day="4" data-period="1" tabindex="-1" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td></tr>
-              <tr class="tt__breakrow"><td class="tt__break" colspan="6">Recess · 10:55–11:20</td></tr>
+              <tr class="tt__breakrow"><td class="tt__break" colspan="6"><span>Recess · 10:55–11:20</span></td></tr>
               <tr><th scope="row"><span class="tt__num">3</span><span class="tt__time">11:20</span></th><td class="tt__cell" data-day="0" data-period="2" tabindex="-1" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell" data-day="1" data-period="2" tabindex="-1" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell tt__cell--today" data-day="2" data-period="2" tabindex="0" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell" data-day="3" data-period="2" tabindex="-1" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-day="4" data-period="2" tabindex="-1" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td></tr>
               <tr><th scope="row"><span class="tt__num">4</span><span class="tt__time">12:20</span></th><td class="tt__cell" data-day="0" data-period="3" tabindex="-1" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-day="1" data-period="3" tabindex="-1" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell tt__cell--today" data-day="2" data-period="3" tabindex="0" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell" data-day="3" data-period="3" tabindex="-1" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell" data-day="4" data-period="3" tabindex="-1" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td></tr>
-              <tr class="tt__breakrow"><td class="tt__break" colspan="6">Lunch · 13:20–14:00</td></tr>
+              <tr class="tt__breakrow"><td class="tt__break" colspan="6"><span>Lunch · 13:20–14:00</span></td></tr>
               <tr><th scope="row"><span class="tt__num">5</span><span class="tt__time">14:00</span></th><td class="tt__cell" data-day="0" data-period="4" tabindex="-1" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell" data-day="1" data-period="4" tabindex="-1" data-subject="History" data-room="HIS-03" data-teacher="Ms Rossi"><span class="tt__subject">History</span><span class="tt__meta">HIS-03 · Ms Rossi</span></td><td class="tt__cell tt__cell--today" data-day="2" data-period="4" tabindex="0" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td><td class="tt__cell" data-day="3" data-period="4" tabindex="-1" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-day="4" data-period="4" tabindex="-1" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td></tr>
               <tr><th scope="row"><span class="tt__num">6</span><span class="tt__time">15:00</span></th><td class="tt__cell" data-day="0" data-period="5" tabindex="-1" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-day="1" data-period="5" tabindex="-1" data-subject="English" data-room="ENG-04" data-teacher="Ms Patel"><span class="tt__subject">English</span><span class="tt__meta">ENG-04 · Ms Patel</span></td><td class="tt__cell tt__cell--today" data-day="2" data-period="5" tabindex="0" data-subject="Science" data-room="SCI-07" data-teacher="Mr Brooks"><span class="tt__subject">Science</span><span class="tt__meta">SCI-07 · Mr Brooks</span></td><td class="tt__cell" data-day="3" data-period="5" tabindex="-1" data-subject="Mathematics" data-room="MATHS-12" data-teacher="Mr Nguyen"><span class="tt__subject">Mathematics</span><span class="tt__meta">MATHS-12 · Mr Nguyen</span></td><td class="tt__cell" data-day="4" data-period="5" tabindex="-1" data-subject="Geography" data-room="GEO-11" data-teacher="Ms Kelly"><span class="tt__subject">Geography</span><span class="tt__meta">GEO-11 · Ms Kelly</span></td></tr>
               </tbody>
@@ -247,6 +255,11 @@
               Five assessments left in December. Tick one off when you log it and the calendar keeps the
               count for you.
             </p>
+            <dl class="demo__stats cal__stats">
+              <div><dt>Logged</dt><dd data-cal-logged>0 of 5</dd></div>
+              <div><dt>Next due</dt><dd data-cal-next>17 Dec</dd></div>
+              <div><dt>Last logged</dt><dd data-cal-last>None yet</dd></div>
+            </dl>
           </div>
           <figure class="demo__card cal">
             <div class="chart__head">
@@ -255,7 +268,7 @@
             </div>
             <ul class="cal__grid" aria-label="December 2026">
               <li class="cal__head" aria-hidden="true">Mo</li>              <li class="cal__head" aria-hidden="true">Tu</li>              <li class="cal__head" aria-hidden="true">We</li>              <li class="cal__head" aria-hidden="true">Th</li>              <li class="cal__head" aria-hidden="true">Fr</li>
-            <li class="cal__day cal__day--empty" aria-hidden="true"></li>            <li class="cal__day"><span class="cal__num">1</span></li>            <li class="cal__day"><span class="cal__num">2</span></li>            <li class="cal__day"><span class="cal__num">3</span></li>            <li class="cal__day"><span class="cal__num">4</span></li>            <li class="cal__day"><span class="cal__num">7</span></li>            <li class="cal__day"><span class="cal__num">8</span></li>            <li class="cal__day"><span class="cal__num">9</span></li>            <li class="cal__day"><span class="cal__num">10</span></li>            <li class="cal__day"><span class="cal__num">11</span></li>            <li class="cal__day"><span class="cal__num">14</span></li>            <li class="cal__day"><span class="cal__num">15</span></li>            <li class="cal__day cal__day--today"><span class="cal__num">16</span></li>            <li class="cal__day cal__day--due"><span class="cal__num">17</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-17-English" aria-label="Mark English Creative writing task as logged"><span class="cal__dot"></span><span class="cal__taskname">Creative writing task</span></button><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-17-History" aria-label="Mark History Oral history task as logged"><span class="cal__dot"></span><span class="cal__taskname">Oral history task</span></button></li>            <li class="cal__day cal__day--due"><span class="cal__num">18</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-18-Mathematics" aria-label="Mark Mathematics Topic test 8 as logged"><span class="cal__dot"></span><span class="cal__taskname">Topic test 8</span></button></li>            <li class="cal__day cal__day--due"><span class="cal__num">21</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-21-Science" aria-label="Mark Science Practical report as logged"><span class="cal__dot"></span><span class="cal__taskname">Practical report</span></button><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-21-Geography" aria-label="Mark Geography Fieldwork report as logged"><span class="cal__dot"></span><span class="cal__taskname">Fieldwork report</span></button></li>            <li class="cal__day"><span class="cal__num">22</span></li>            <li class="cal__day"><span class="cal__num">23</span></li>            <li class="cal__day"><span class="cal__num">24</span></li>            <li class="cal__day"><span class="cal__num">25</span></li>            <li class="cal__day"><span class="cal__num">28</span></li>            <li class="cal__day"><span class="cal__num">29</span></li>            <li class="cal__day"><span class="cal__num">30</span></li>            <li class="cal__day"><span class="cal__num">31</span></li>
+            <li class="cal__day cal__day--muted" aria-hidden="true"><span class="cal__num">30</span></li>            <li class="cal__day"><span class="cal__num">1</span></li>            <li class="cal__day"><span class="cal__num">2</span></li>            <li class="cal__day"><span class="cal__num">3</span></li>            <li class="cal__day"><span class="cal__num">4</span></li>            <li class="cal__day"><span class="cal__num">7</span></li>            <li class="cal__day"><span class="cal__num">8</span></li>            <li class="cal__day"><span class="cal__num">9</span></li>            <li class="cal__day"><span class="cal__num">10</span></li>            <li class="cal__day"><span class="cal__num">11</span></li>            <li class="cal__day"><span class="cal__num">14</span></li>            <li class="cal__day"><span class="cal__num">15</span></li>            <li class="cal__day cal__day--today"><span class="cal__num">16</span></li>            <li class="cal__day cal__day--due"><span class="cal__num">17</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-17-English" aria-label="Mark English Creative writing task as logged"><span class="cal__dot"></span><span class="cal__taskname">Creative writing task</span></button><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-17-History" aria-label="Mark History Oral history task as logged"><span class="cal__dot"></span><span class="cal__taskname">Oral history task</span></button></li>            <li class="cal__day cal__day--due"><span class="cal__num">18</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-18-Mathematics" aria-label="Mark Mathematics Topic test 8 as logged"><span class="cal__dot"></span><span class="cal__taskname">Topic test 8</span></button></li>            <li class="cal__day cal__day--due"><span class="cal__num">21</span><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-21-Science" aria-label="Mark Science Practical report as logged"><span class="cal__dot"></span><span class="cal__taskname">Practical report</span></button><button class="cal__task" type="button" aria-pressed="false" data-key="2026-12-21-Geography" aria-label="Mark Geography Fieldwork report as logged"><span class="cal__dot"></span><span class="cal__taskname">Fieldwork report</span></button></li>            <li class="cal__day"><span class="cal__num">22</span></li>            <li class="cal__day"><span class="cal__num">23</span></li>            <li class="cal__day"><span class="cal__num">24</span></li>            <li class="cal__day"><span class="cal__num">25</span></li>            <li class="cal__day"><span class="cal__num">28</span></li>            <li class="cal__day"><span class="cal__num">29</span></li>            <li class="cal__day"><span class="cal__num">30</span></li>            <li class="cal__day"><span class="cal__num">31</span></li>            <li class="cal__day cal__day--muted" aria-hidden="true"><span class="cal__num">1</span></li>
             </ul>
             <ul class="cal__list">
               <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-17-English" aria-label="Mark English Creative writing task as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Creative writing task</span><span class="cal__rowmeta">English · 15% · 17 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-17-History" aria-label="Mark History Oral history task as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Oral history task</span><span class="cal__rowmeta">History · 20% · 17 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-18-Mathematics" aria-label="Mark Mathematics Topic test 8 as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Topic test 8</span><span class="cal__rowmeta">Mathematics · 15% · 18 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-21-Science" aria-label="Mark Science Practical report as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Practical report</span><span class="cal__rowmeta">Science · 20% · 21 Dec</span></span></button></li>              <li class="cal__row"><button class="cal__task cal__task--row" type="button" aria-pressed="false" data-key="2026-12-21-Geography" aria-label="Mark Geography Fieldwork report as logged"><span class="cal__dot"></span><span class="cal__rowbody"><span class="cal__rowname">Fieldwork report</span><span class="cal__rowmeta">Geography · 20% · 21 Dec</span></span></button></li>
@@ -264,6 +277,91 @@
           </figure>
         </div>
       </section>
+      <section class="band band--demo band--board" id="board">
+        <div class="shell demo">
+          <div class="demo__copy">
+            <h2>Your friends, side by side</h2>
+            <p>
+              Add a friend by the username they chose. Until they accept, neither of you appears on the
+              other's board, and no name, average or rank crosses over.
+            </p>
+            <ul class="facts">
+              <li>
+                <span class="facts__label">Exact usernames</span>
+                <span class="facts__text">There is no search and no suggestions. You need the handle they chose, typed as they chose it.</span>
+              </li>
+              <li>
+                <span class="facts__label">Offline</span>
+                <span class="facts__text">The last board you read stays on your device, stamped with when it was fetched.</span>
+              </li>
+            </ul>
+          </div>
+          <figure class="demo__card board" data-board>
+            <div class="board__head">
+              <p class="lb-v2-title">Leaderboard</p>
+              <p class="lb-v2-desc">See how your averages compare with friends who share their marks.</p>
+            </div>
+            <div class="leaderboard-filters board__bar">
+              <label class="field">
+                <span class="sr-only">Rank by subject</span>
+                <select id="board-subject" data-board-subject>
+                  <option value="all">All subjects</option>
+                  <option value="english">English</option>
+                  <option value="maths">Mathematics</option>
+                  <option value="science">Science</option>
+                  <option value="history">History</option>
+                  <option value="geography">Geography</option>
+                </select>
+              </label>
+              <a class="ghost-button board__privacy" href="#privacy">Privacy</a>
+            </div>
+            <div class="lb-summary" data-board-summary aria-label="Your standing"></div>
+            <div class="lb-head" aria-hidden="true">
+              <span>Rank</span>
+              <span class="lb-head-student">Student</span>
+              <span class="lb-head-grade">Grade</span>
+              <span class="lb-head-average">Average</span>
+            </div>
+            <ol class="leaderboard-list board__list" data-board-list>
+              <li class="leaderboard-entry"><div class="leaderboard-entry-summary"><div class="lb-rank"><span class="lb-medal v2-only" data-place="1">1</span></div><span class="lb-avatar v2-only" aria-hidden="true">NW</span><div class="lb-info"><div class="lb-name">Nora Whitfield</div><div class="lb-meta"><span class="lb-handle">@noraw</span> · 5 subjects</div></div><span class="lb-grade v2-only"><span class="v2-grade" data-grade="A">A-</span></span><div class="lb-score"><div class="lb-average">86.6%</div></div></div></li>
+undefined              <li class="leaderboard-entry leaderboard-entry--you" aria-current="true"><div class="leaderboard-entry-summary"><div class="lb-rank"><span class="lb-medal v2-only" data-place="3">3</span></div><span class="lb-avatar v2-only" aria-hidden="true">AM</span><div class="lb-info"><div class="lb-name">Alex Mercer <span class="badge">You</span></div><div class="lb-meta"><span class="lb-handle">@alexm</span> · 5 subjects</div></div><span class="lb-grade v2-only"><span class="v2-grade" data-grade="B">B+</span></span><div class="lb-score"><div class="lb-average">83.0%</div></div></div></li>
+              <li class="leaderboard-entry"><div class="leaderboard-entry-summary"><div class="lb-rank"><span class="lb-rank-v2 v2-only">4</span></div><span class="lb-avatar v2-only" aria-hidden="true">TB</span><div class="lb-info"><div class="lb-name">Tilda Brennan</div><div class="lb-meta"><span class="lb-handle">@tildab</span> · 5 subjects</div></div><span class="lb-grade v2-only"><span class="v2-grade" data-grade="B">B+</span></span><div class="lb-score"><div class="lb-average">82.4%</div></div></div></li>
+            </ol>
+            <p class="board__status sr-only" data-board-status aria-live="polite">Ranked on all subjects. You are 3rd of 4.</p>
+            <div class="board__pending" data-board-pending hidden>
+              <p class="board__pending-title" data-board-pending-title>Waiting on @rowanp</p>
+              <p class="board__pending-note">
+                They can’t see your board, and you can’t see theirs, until they accept. This is the friend’s
+                side, so the demo does it for them.
+              </p>
+              <button class="ghost-button board__accept" type="button" data-board-accept>Accept as @rowanp</button>
+            </div>
+            <form class="friends-add board__add" data-board-form autocomplete="off" novalidate>
+              <label class="friends-add-label sr-only" for="board-handle">Add a friend by their username</label>
+              <div class="friends-add-row">
+                <div class="profile-username-field friends-add-field">
+                  <span class="profile-username-prefix" aria-hidden="true">@</span>
+                  <input
+                    id="board-handle"
+                    name="username"
+                    maxlength="20"
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    placeholder="Add a friend by username"
+                    aria-label="Username to add"
+                    aria-describedby="board-note"
+                  />
+                </div>
+                <button class="primary-button" type="submit">Send request</button>
+              </div>
+              <p class="board__note" id="board-note" data-board-note>Usernames in this demo: @rowanp, @jules or @amara.</p>
+            </form>
+            <figcaption>Fictional students and invented marks; nothing here is sent anywhere.</figcaption>
+          </figure>
+        </div>
+      </section>
+
       <section class="band band--flip" id="wrapped">
         <div class="shell duo duo--flip">
           <div class="duo__copy">
@@ -300,33 +398,35 @@
       <section class="band band--quiet" id="privacy">
         <div class="shell duo">
           <div class="duo__copy">
-            <h2>Your marks stay on this device</h2>
+            <h2>Yours to share, or not</h2>
             <p>
               Guest marks live in this browser and are never uploaded. Sign in and they sync to your
-              Sapphire account; Settings clears both copies.
+              Sapphire account. What reaches a friend is a short list, and it stays off until you turn it
+              on.
             </p>
           </div>
-          <figure class="browser browser--plain duo__visual">
-            <div class="browser__screen">
-              <img
-                class="shot shot--light"
-                src="docs/screenshots/settings-light.webp?v=20261216j"
-                loading="lazy"
-                width="1360"
-                height="1664"
-                alt="Sapphire’s Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
-              />
-              <img
-                class="shot shot--dark"
-                src="docs/screenshots/settings-dark.webp?v=20261216j"
-                loading="lazy"
-                width="1360"
-                height="1664"
-                alt="Sapphire’s Settings panel: name, the theme picker, graph smoothing, reminders saved per device and a Reset data button."
-              />
+          <dl class="shares">
+            <div class="shares__item">
+              <dt class="shares__label">Username</dt>
+              <dd class="shares__text">What a friend looks you up by. Only the exact username finds you.</dd>
             </div>
-            <figcaption>Settings, where reminders stay per device and data clears in one press.</figcaption>
-          </figure>
+            <div class="shares__item">
+              <dt class="shares__label">Your name</dt>
+              <dd class="shares__text">Reaches them after they accept. Before that, you are a username.</dd>
+            </div>
+            <div class="shares__item">
+              <dt class="shares__label">Subject averages</dt>
+              <dd class="shares__text">A switch per subject, off until you turn it on, so you share the subjects you want to.</dd>
+            </div>
+            <div class="shares__item">
+              <dt class="shares__label">Presence</dt>
+              <dd class="shares__text">Online or last seen, to accepted friends only.</dd>
+            </div>
+            <div class="shares__item">
+              <dt class="shares__label">On this device</dt>
+              <dd class="shares__text">Guest marks and your last board stay here. Settings clears both copies.</dd>
+            </div>
+          </dl>
         </div>
       </section>
 
@@ -347,7 +447,7 @@
                 loading="lazy"
                 width="780"
                 height="1688"
-                alt="The Sapphire dashboard on a phone: the average and grade cards, today’s timetable and the subject list."
+                alt="The Sapphire dashboard on a phone: the average and grade cards, this week’s assessments and today’s timetable."
               />
               <img
                 class="shot shot--dark"
@@ -355,10 +455,10 @@
                 loading="lazy"
                 width="780"
                 height="1688"
-                alt="The Sapphire dashboard on a phone: the average and grade cards, today’s timetable and the subject list."
+                alt="The Sapphire dashboard on a phone: the average and grade cards, this week’s assessments and today’s timetable."
               />
             </div>
-            <figcaption>Five subjects on one screen.</figcaption>
+            <figcaption>The dashboard on a phone, scrolled to the timetable.</figcaption>
           </figure>
         </div>
       </section>
@@ -376,6 +476,7 @@
         <nav class="footer__nav" aria-label="Footer">
           <a href="#features">Features</a>
           <a href="#screens">Screens</a>
+          <a href="#board">Leaderboard</a>
           <a href="#wrapped">Wrapped</a>
           <a href="#privacy">Privacy</a>
           <a href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
@@ -779,9 +880,87 @@
     "to": "14:00"
    }
   }
- }
+ },
+ "students": [
+  {
+   "name": "Alex Mercer",
+   "handle": "alexm",
+   "you": true,
+   "accepted": true,
+   "overall": 83,
+   "subjects": {
+    "english": 85,
+    "maths": 87.7,
+    "science": 83.1,
+    "history": 84.2,
+    "geography": 75.2
+   }
+  },
+  {
+   "name": "Nora Whitfield",
+   "handle": "noraw",
+   "accepted": true,
+   "overall": 86.6,
+   "subjects": {
+    "english": 92.4,
+    "maths": 78.5,
+    "science": 89.2,
+    "history": 90.6,
+    "geography": 81.5
+   }
+  },
+  {
+   "name": "Tilda Brennan",
+   "handle": "tildab",
+   "accepted": true,
+   "overall": 82.4,
+   "subjects": {
+    "english": 79.3,
+    "maths": 84.6,
+    "science": 80.1,
+    "history": 82,
+    "geography": 88.9
+   }
+  },
+  {
+   "name": "Rowan Pike",
+   "handle": "rowanp",
+   "overall": 82.6,
+   "subjects": {
+    "english": 81.7,
+    "maths": 89.3,
+    "science": 78.4,
+    "history": 86.1,
+    "geography": 77
+   }
+  },
+  {
+   "name": "Jules Okafor",
+   "handle": "jules",
+   "overall": 85.4,
+   "subjects": {
+    "english": 77.5,
+    "maths": 93,
+    "science": 91.2,
+    "history": 84.4,
+    "geography": 80
+   }
+  },
+  {
+   "name": "Amara Singh",
+   "handle": "amara",
+   "overall": 84,
+   "subjects": {
+    "english": 94,
+    "maths": 72.5,
+    "science": 85,
+    "history": 88.8,
+    "geography": 79.4
+   }
+  }
+ ]
 }
     </script>
-    <script src="js/product.js?v=20261216j" defer></script>
+    <script src="js/product.js?v=20261219a" defer></script>
   </body>
 </html>
