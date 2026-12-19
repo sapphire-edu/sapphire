@@ -813,6 +813,9 @@
                   <input type="checkbox" id="leaderboard-auto-share" />
                   <span>Keep everything shared</span>
                 </label>
+                <button id="leaderboard-friends-open" class="ghost-button with-icon" type="button" title="Add friends and answer requests">
+                  <i class="ph ph-users"></i>Friends<span class="friends-badge" id="leaderboard-friends-badge" hidden></span>
+                </button>
                 <button id="leaderboard-privacy-open" class="ghost-button with-icon" type="button" title="Choose what friends can see">
                   <i class="ph ph-shield-check"></i>Privacy
                 </button>
@@ -823,6 +826,11 @@
                   <select id="leaderboard-subject-select" style="min-width: 200px;">
                     <option value="all">All Subjects</option>
                     <option value="core">Main 6 Subjects</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <select id="leaderboard-assessment-select" style="min-width: 180px;" hidden>
+                    <option value="all">All assessments</option>
                   </select>
                 </label>
               </div>

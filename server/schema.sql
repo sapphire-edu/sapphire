@@ -79,4 +79,17 @@ CREATE UNIQUE INDEX friendships_pair ON friendships(
 CREATE INDEX friendships_requester ON friendships(requester, state);
 CREATE INDEX friendships_addressee ON friendships(addressee, state);
 
-PRAGMA user_version = 3;
+CREATE TABLE friendship_seed (
+    run TEXT NOT NULL,
+    requester TEXT NOT NULL REFERENCES users(id),
+    addressee TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX friendship_seed_run ON friendship_seed(run);
+
+CREATE TABLE data_migrations (
+    name TEXT PRIMARY KEY NOT NULL,
+    applied_at TEXT NOT NULL
+);
+
+PRAGMA user_version = 4;

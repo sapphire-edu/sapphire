@@ -123,8 +123,11 @@ plus accepted friends. They are still gated by the Clerk claim.
 - `Friend` is removed. `/leaderboard` reads and writes, `/presence` and `/events` take `User`;
   `/schedules` takes `User` (the published school schedule is read-only and not personal).
 - Writes to `/leaderboard/{id}` require a profile, so an account without a username cannot publish
-  rows nobody could attribute.
-- `Claims.friend` and `User::is_friend` are deleted.
+  rows nobody could attribute (`403`).
+- `Claims.friend` and `User::is_friend` are deleted, and `GET /me` no longer reports `isFriend`.
+- The client's gates follow: the Leaderboard tab is shown to every signed-in student, presence and
+  schedule import no longer look for a claim, and a student without a username gets a prompt
+  rather than a hidden tab.
 
 ## Rate limits
 
@@ -146,7 +149,7 @@ Rollback, newest step first:
 
 ```sql
 -- version 4 → 3
-DELETE FROM friendship_seed WHERE run = 'legacy-friends-v1';
+DROP TABLE friendship_seed; DROP TABLE data_migrations;
 PRAGMA user_version = 3;
 -- version 3 → 2
 DROP TABLE friendships; DROP TABLE friendship_seed;

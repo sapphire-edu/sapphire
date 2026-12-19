@@ -26,7 +26,6 @@ struct Claims {
     name: Option<String>,
     email: String,
     email_verified: bool,
-    friend: Option<bool>,
     sts: Option<String>,
 }
 
@@ -78,7 +77,6 @@ pub(crate) struct User {
     pub(crate) id: String,
     pub(crate) name: String,
     email: String,
-    is_friend: bool,
     #[serde(skip)]
     pub(crate) expires: u64,
 }
@@ -128,7 +126,6 @@ impl FromRequestParts<App> for User {
                     id: claims.sapphire_id,
                     name: claims.name.unwrap_or(name),
                     email: claims.email,
-                    is_friend: claims.friend == Some(true),
                     expires: claims.exp,
                 })
             })
@@ -177,17 +174,3 @@ fn link(db: &mut Connection, claims: &Claims) -> Result<String> {
     Ok(name)
 }
 
-pub(crate) struct Friend(pub(crate) User);
-
-impl FromRequestParts<App> for Friend {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self> {
-        let user = User::from_request_parts(parts, app).await?;
-        if user.is_friend {
-            Ok(Self(user))
-        } else {
-            Err(Error::new(StatusCode::FORBIDDEN))
-        }
-    }
-}

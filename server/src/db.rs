@@ -5,7 +5,7 @@ use std::{
 };
 
 use axum::http::StatusCode;
-use rusqlite::{Connection, OpenFlags, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use tokio::sync::Semaphore;
 
 use crate::{Error, Result};
@@ -16,11 +16,12 @@ use crate::{Error, Result};
 const MIGRATIONS: &[(u32, &str)] = &[
     (2, include_str!("../migrations/002-profiles.sql")),
     (3, include_str!("../migrations/003-friendships.sql")),
+    (4, include_str!("../migrations/004-legacy-friends.sql")),
 ];
 
 /// The version this binary writes and expects. A database at any lower version is upgraded at
 /// startup; a higher one means the file was written by a newer API and is left untouched.
-pub(crate) const SCHEMA_VERSION: u32 = 3;
+pub(crate) const SCHEMA_VERSION: u32 = 4;
 
 /// Connections held open for concurrent requests (`SAPPHIRE_DB_POOL` overrides it). Reads run in
 /// parallel in WAL mode; writes take one turn each through `run_write`.
@@ -92,6 +93,7 @@ impl Database {
         let mut conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         configure(&conn)?;
         migrate(&mut conn)?;
+        seed_legacy_friends(&mut conn, std::env::var("SAPPHIRE_LEGACY_FRIENDS").ok().as_deref())?;
         conn.execute_batch(INDEXES)?;
         let capacity = std::env::var("SAPPHIRE_DB_POOL")
             .ok()
@@ -209,4 +211,90 @@ impl Pool {
             idle.push(conn);
         }
     }
+}
+
+/// The one-off step that carries the accounts Clerk still flags as friends into the graph, before
+/// the flag stops being read. Which accounts those are is Clerk's knowledge, not SQLite's, so the
+/// list arrives as comma-separated emails in `SAPPHIRE_LEGACY_FRIENDS`.
+///
+/// Every listed account that resolves becomes accepted friends with every other listed account.
+/// The run is recorded, so a restart never repeats it, and pairs that already exist are skipped.
+pub(crate) const LEGACY_FRIENDS_RUN: &str = "legacy-friends-v1";
+
+pub(crate) fn seed_legacy_friends(
+    conn: &mut Connection,
+    list: Option<&str>,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let done: bool = conn
+        .query_row(
+            "SELECT 1 FROM data_migrations WHERE name=?1",
+            [LEGACY_FRIENDS_RUN],
+            |_| Ok(true),
+        )
+        .optional()?
+        .unwrap_or(false);
+    if done {
+        return Ok(());
+    }
+    let listed: Vec<&str> = list
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|email| !email.is_empty())
+        .collect();
+    if listed.is_empty() {
+        // Deliberately not recorded: the step still has to run once the list is supplied.
+        eprintln!("No SAPPHIRE_LEGACY_FRIENDS set; nothing to carry over from the Clerk friend flag");
+        return Ok(());
+    }
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut ids = Vec::new();
+    for email in listed {
+        let id: Option<String> = tx
+            .prepare_cached("SELECT id FROM users WHERE email=?1 COLLATE NOCASE AND enabled=1")?
+            .query_row([email], |r| r.get(0))
+            .optional()?;
+        match id {
+            Some(id) => ids.push(id),
+            None => eprintln!("Legacy friends: no enabled account for {email}"),
+        }
+    }
+    ids.sort();
+    ids.dedup();
+    let mut created = 0;
+    for (index, requester) in ids.iter().enumerate() {
+        for addressee in &ids[index + 1..] {
+            let inserted = tx
+                .prepare_cached(
+                    "INSERT INTO friendships (id,requester,addressee,state,created_at,updated_at)
+                    SELECT lower(hex(randomblob(12))),?1,?2,'accepted',
+                        strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+                        strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM friendships
+                        WHERE min(requester, addressee)=min(?1, ?2)
+                            AND max(requester, addressee)=max(?1, ?2))",
+                )?
+                .execute(params![requester, addressee])?;
+            if inserted == 1 {
+                tx.prepare_cached(
+                    "INSERT INTO friendship_seed (run,requester,addressee,created_at)
+                    VALUES (?1,?2,?3,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+                )?
+                .execute(params![LEGACY_FRIENDS_RUN, requester, addressee])?;
+                created += 1;
+            }
+        }
+    }
+    tx.prepare_cached(
+        "INSERT INTO data_migrations (name,applied_at)
+        VALUES (?1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+    )?
+    .execute([LEGACY_FRIENDS_RUN])?;
+    tx.commit()?;
+    eprintln!(
+        "Carried {created} friendships over from the Clerk friend flag ({} accounts matched)",
+        ids.len()
+    );
+    Ok(())
 }
