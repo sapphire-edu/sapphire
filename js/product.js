@@ -46,12 +46,15 @@
           var brk = p2 === 2 ? breaks.after2 : breaks.after4;
           var brkItem = document.createElement("li");
           brkItem.className = "tt__listbreak";
-          brkItem.textContent = brk.label + " · " + brk.from + "–" + brk.to;
+          var brkText = document.createElement("span");
+          brkText.textContent = brk.label + " · " + brk.from + "–" + brk.to;
+          brkItem.appendChild(brkText);
           list.appendChild(brkItem);
         }
         var subject = rotation[dayIndex][p2];
         var item = document.createElement("li");
         item.className = "tt__listrow";
+        item.setAttribute("data-subject", subject);
         item.innerHTML = '<span class="tt__listtime">' + periods[p2].start + '<span class="tt__listperiod">P' + periods[p2].n + '</span></span>' +
           '<span class="tt__listbody"><span class="tt__subject">' + subject + '</span><span class="tt__meta">' + data.timetable.rooms[subject] + " · " + data.timetable.teachers[subject] + "</span></span>";
         list.appendChild(item);
@@ -161,7 +164,9 @@
       var cell = document.createElement("td");
       cell.className = "tt__break";
       cell.colSpan = days.length + 1;
-      cell.textContent = brk.label + " · " + brk.from + "–" + brk.to;
+      var label = document.createElement("span");
+      label.textContent = brk.label + " · " + brk.from + "–" + brk.to;
+      cell.appendChild(label);
       row.appendChild(cell);
       return row;
     }
@@ -233,7 +238,7 @@
     };
 
     var W = 640;
-    var H = 240;
+    var H = 320;
     var pad = { top: 16, right: 14, bottom: 28, left: 40 };
 
     function timeValue(date) {
@@ -283,12 +288,16 @@
 
       var monthLabels = "";
       var seen = {};
+      var lastTickX = -Infinity;
       points.forEach(function (point) {
         var month = point.date.slice(0, 7);
         if (seen[month]) return;
         seen[month] = true;
+        var tickX = x(point.date);
+        if (tickX - lastTickX < 38) return;
+        lastTickX = tickX;
         var label = new Date(point.date + "T00:00:00Z").toLocaleString("en-AU", { month: "short", timeZone: "UTC" });
-        monthLabels += '<text class="chart__tick" x="' + x(point.date).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + label + "</text>";
+        monthLabels += '<text class="chart__tick" x="' + tickX.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + label + "</text>";
       });
 
       var dots = points
@@ -368,7 +377,20 @@
   function initCalendar() {
     var buttons = Array.prototype.slice.call(document.querySelectorAll(".cal__task"));
     var count = document.querySelector("[data-cal-count]");
+    var lastOut = document.querySelector("[data-cal-last]");
+    var loggedOut = document.querySelector("[data-cal-logged]");
+    var nextOut = document.querySelector("[data-cal-next]");
     if (!buttons.length) return;
+
+    function shortDate(date, empty) {
+      if (!date) return empty;
+      var parts = date.split("-");
+      return new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2])).toLocaleDateString("en-AU", {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+      });
+    }
 
     function update() {
       var keys = {};
@@ -381,6 +403,21 @@
       }).length;
       var left = total - logged;
       if (count) count.textContent = left === 0 ? "All logged" : left + " due";
+      if (loggedOut) loggedOut.textContent = logged + " of " + total;
+
+      var nextDate = null;
+      var lastDate = null;
+      buttons.forEach(function (button) {
+        var date = String(button.getAttribute("data-key") || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        if (button.getAttribute("aria-pressed") === "true") {
+          if (!lastDate || date > lastDate) lastDate = date;
+        } else if (!nextDate || date < nextDate) {
+          nextDate = date;
+        }
+      });
+      if (nextOut) nextOut.textContent = shortDate(nextDate, "None");
+      if (lastOut) lastOut.textContent = shortDate(lastDate, "None yet");
       buttons.forEach(function (button) {
         var day = button.closest(".cal__day");
         if (day) day.classList.toggle("cal__day--logged", button.getAttribute("aria-pressed") === "true");
@@ -401,7 +438,333 @@
     update();
   }
 
+  // ── Leaderboard ────────────────────────────────────────────────────────────
+  // The app's own board: a summary strip, a column head and rows of rank, avatar, name, grade and
+  // average. The demo adds the one thing a marketing page can: a request you can send and accept in
+  // place. Nothing but a username exists for a friend until they accept.
+
+  function initBoard() {
+    var card = document.querySelector("[data-board]");
+    if (!card || !data.students) return;
+    var list = card.querySelector("[data-board-list]");
+    var status = card.querySelector("[data-board-status]");
+    var summary = card.querySelector("[data-board-summary]");
+    var form = card.querySelector("[data-board-form]");
+    var input = card.querySelector("#board-handle");
+    var note = card.querySelector("[data-board-note]");
+    var select = card.querySelector("[data-board-subject]");
+    var pendingBox = card.querySelector("[data-board-pending]");
+    var pendingTitle = card.querySelector("[data-board-pending-title]");
+    var acceptButton = card.querySelector("[data-board-accept]");
+
+    var labels = {
+      english: "English",
+      maths: "Mathematics",
+      science: "Science",
+      history: "History",
+      geography: "Geography",
+    };
+    var you = null;
+    var accepted = [];
+    var candidates = [];
+    data.students.forEach(function (student) {
+      if (student.you) you = student;
+      else if (student.accepted) accepted.push(student);
+      else candidates.push(student);
+    });
+    if (!you || !list || !form) return;
+
+    var pending = null;
+    var subject = "all";
+
+    // The app's letter grade, so a chip here means the same thing it does in the app.
+    function letterGrade(value) {
+      if (value === null || !isFinite(value)) return null;
+      if (value >= 95) return "A+";
+      if (value >= 90) return "A";
+      if (value >= 85) return "A-";
+      if (value >= 80) return "B+";
+      if (value >= 75) return "B";
+      if (value >= 70) return "B-";
+      if (value >= 65) return "C+";
+      if (value >= 60) return "C";
+      if (value >= 55) return "C-";
+      if (value >= 50) return "D";
+      return "E";
+    }
+
+    function initials(name) {
+      var parts = String(name || "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+      if (!parts.length) return "?";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+    }
+
+    function valueFor(student) {
+      return subject === "all" ? student.overall : student.subjects[subject];
+    }
+
+    function members() {
+      return [you].concat(accepted);
+    }
+
+    function ranked() {
+      return members().sort(function (a, b) {
+        var difference = valueFor(b) - valueFor(a);
+        return difference !== 0 ? difference : a.name.localeCompare(b.name);
+      });
+    }
+
+    function ordinal(value) {
+      var rest = value % 100;
+      if (rest >= 11 && rest <= 13) return value + "th";
+      return value + (["th", "st", "nd", "rd"][value % 10] || "th");
+    }
+
+    function subjectLabel() {
+      return subject === "all" ? "all subjects" : labels[subject];
+    }
+
+    function rowFor(student, rank) {
+      var entry = document.createElement("li");
+      entry.className = "leaderboard-entry" + (student.you ? " leaderboard-entry--you" : "");
+      if (student.you) entry.setAttribute("aria-current", "true");
+
+      var row = document.createElement("div");
+      row.className = "leaderboard-entry-summary";
+
+      var rankCell = document.createElement("div");
+      rankCell.className = "lb-rank";
+      if (rank <= 3) {
+        var medal = document.createElement("span");
+        medal.className = "lb-medal v2-only";
+        medal.setAttribute("data-place", String(rank));
+        medal.textContent = String(rank);
+        rankCell.appendChild(medal);
+      } else {
+        var rankNumber = document.createElement("span");
+        rankNumber.className = "lb-rank-v2 v2-only";
+        rankNumber.textContent = String(rank);
+        rankCell.appendChild(rankNumber);
+      }
+
+      var avatar = document.createElement("span");
+      avatar.className = "lb-avatar v2-only";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.textContent = initials(student.name);
+
+      var info = document.createElement("div");
+      info.className = "lb-info";
+      var name = document.createElement("div");
+      name.className = "lb-name";
+      name.textContent = student.name;
+      if (student.you) {
+        name.appendChild(document.createTextNode(" "));
+        var badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "You";
+        name.appendChild(badge);
+      }
+      var meta = document.createElement("div");
+      meta.className = "lb-meta";
+      var handle = document.createElement("span");
+      handle.className = "lb-handle";
+      handle.textContent = "@" + student.handle;
+      meta.appendChild(handle);
+      meta.appendChild(document.createTextNode(" · " + Object.keys(student.subjects).length + " subjects"));
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      var gradeCell = document.createElement("span");
+      gradeCell.className = "lb-grade v2-only";
+      var grade = letterGrade(valueFor(student));
+      if (grade) {
+        var pill = document.createElement("span");
+        pill.className = "v2-grade";
+        pill.setAttribute("data-grade", grade.charAt(0));
+        pill.textContent = grade;
+        gradeCell.appendChild(pill);
+      }
+
+      var score = document.createElement("div");
+      score.className = "lb-score";
+      var average = document.createElement("div");
+      average.className = "lb-average";
+      average.textContent = valueFor(student).toFixed(1) + "%";
+      score.appendChild(average);
+
+      row.appendChild(rankCell);
+      row.appendChild(avatar);
+      row.appendChild(info);
+      row.appendChild(gradeCell);
+      row.appendChild(score);
+      entry.appendChild(row);
+      return entry;
+    }
+
+    function titleCase(text) {
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    // "4" with the app's quieter " people" beside it, the way the app's Sharing cell reads.
+    function sharing(count) {
+      var fragment = document.createDocumentFragment();
+      fragment.appendChild(document.createTextNode(String(count)));
+      var of = document.createElement("span");
+      of.className = "lb-stat-of";
+      of.textContent = count === 1 ? " person" : " people";
+      fragment.appendChild(of);
+      return fragment;
+    }
+
+    function stat(label, valueNode, subText) {
+      var cell = document.createElement("div");
+      cell.className = "lb-stat";
+      var labelNode = document.createElement("div");
+      labelNode.className = "lb-stat-label";
+      labelNode.textContent = label;
+      var value = document.createElement("div");
+      value.className = "lb-stat-value";
+      if (typeof valueNode === "string") value.textContent = valueNode;
+      else value.appendChild(valueNode);
+      var sub = document.createElement("div");
+      sub.className = "lb-stat-sub";
+      sub.textContent = subText;
+      cell.appendChild(labelNode);
+      cell.appendChild(value);
+      cell.appendChild(sub);
+      return cell;
+    }
+
+    function renderSummary(order) {
+      if (!summary) return;
+      var place = order.indexOf(you) + 1;
+      var top = order[0];
+      var mine = valueFor(you);
+      var grade = letterGrade(mine);
+      var gap = top ? valueFor(top) - mine : 0;
+      var mineValue = document.createDocumentFragment();
+      mineValue.appendChild(document.createTextNode(mine.toFixed(1) + "% "));
+      if (grade) {
+        var pill = document.createElement("span");
+        pill.className = "v2-grade";
+        pill.setAttribute("data-grade", grade.charAt(0));
+        pill.textContent = grade;
+        mineValue.appendChild(pill);
+      }
+
+      summary.textContent = "";
+      summary.appendChild(
+        stat("Your rank", "#" + place + " of " + order.length, place === 1 ? "Top of the board" : gap.toFixed(1) + "% behind #1")
+      );
+      summary.appendChild(stat("Your average", mineValue, "Over " + Object.keys(you.subjects).length + " subjects"));
+      summary.appendChild(stat("Top average", top ? valueFor(top).toFixed(1) + "%" : "—", top ? top.name : ""));
+      summary.appendChild(stat("Sharing", sharing(order.length), titleCase(subjectLabel())));
+      summary.hidden = false;
+    }
+
+    function render(options) {
+      options = options || {};
+      list.textContent = "";
+      var order = ranked();
+      var place = order.indexOf(you) + 1;
+      order.forEach(function (student, index) {
+        var entry = rowFor(student, index + 1);
+        if (options.focusHandle && student.handle === options.focusHandle) {
+          entry.tabIndex = -1;
+          entry.classList.add("is-new");
+          window.setTimeout(function () {
+            entry.classList.remove("is-new");
+          }, 1800);
+          list.appendChild(entry);
+          entry.focus();
+          return;
+        }
+        list.appendChild(entry);
+      });
+      renderSummary(order);
+      status.textContent =
+        (options.message ? options.message + " " : "") +
+        "Ranked on " + subjectLabel() + ". You are " + ordinal(place) + " of " + order.length + ".";
+    }
+
+    function handleList() {
+      var handles = candidates.map(function (student) {
+        return "@" + student.handle;
+      });
+      if (!handles.length) return "";
+      if (handles.length === 1) return handles[0];
+      return handles.slice(0, -1).join(", ") + " or " + handles[handles.length - 1];
+    }
+
+    var defaultNote = "Usernames in this demo: " + handleList() + ".";
+
+    function handleFrom(raw) {
+      return String(raw || "").trim().replace(/^@+/, "").toLowerCase();
+    }
+
+    function onBoard(handle) {
+      return members().some(function (student) {
+        return student.handle === handle;
+      });
+    }
+
+    if (select) {
+      select.addEventListener("change", function () {
+        subject = select.value || "all";
+        render();
+      });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var handle = handleFrom(input.value);
+      if (!handle) {
+        note.textContent = "Type the username first.";
+        input.focus();
+        return;
+      }
+      if (pending && pending.handle === handle) {
+        note.textContent = "@" + handle + " has your request. Accept it below to see what changes.";
+        return;
+      }
+      if (onBoard(handle)) {
+        note.textContent = "@" + handle + " is already on your board.";
+        return;
+      }
+      var candidate = null;
+      candidates.forEach(function (student) {
+        if (student.handle === handle) candidate = student;
+      });
+      if (!candidate) {
+        note.textContent = "No account @" + handle + " in this demo. " + defaultNote;
+        return;
+      }
+      pending = candidate;
+      input.value = "";
+      note.textContent = "They accept, then you both appear. Until then, nothing of theirs is on this list.";
+      pendingTitle.textContent = "Waiting on @" + handle;
+      acceptButton.textContent = "Accept as @" + handle;
+      pendingBox.hidden = false;
+      status.textContent = "Request sent to @" + handle + ". Your board has not changed.";
+      acceptButton.focus();
+    });
+
+    acceptButton.addEventListener("click", function () {
+      if (!pending) return;
+      var student = pending;
+      pending = null;
+      accepted.push(student);
+      pendingBox.hidden = true;
+      note.textContent = defaultNote;
+      render({ focusHandle: student.handle, message: student.name + " accepted." });
+    });
+
+    render();
+  }
+
   initTimetable();
+  initBoard();
   initChart();
   initCalendar();
 })();
