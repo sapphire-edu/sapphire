@@ -157,6 +157,16 @@ async function loadFriends({ quiet = false } = {}) {
   }
 }
 
+// Signing out must not leave the previous account's friends in memory on a shared computer.
+function clearFriends() {
+  friends.loaded = false;
+  friends.friends = [];
+  friends.incoming = [];
+  friends.outgoing = [];
+  friends.blocked = [];
+  renderFriends();
+}
+
 function openFriendsEditor() {
   if (!elements.friendsModal) return;
   if (!cloudState.user || !backend.available) return;
