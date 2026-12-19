@@ -6,7 +6,7 @@ on:
     paths:
       - product.html
       - css/tokens.css
-      - css/v2/tokens.css
+      - css/v2/**
       - css/product.css
       - js/product.js
       - favicon.png
