@@ -1,5 +1,6 @@
-// Usernames: the one name another student ever sees, and the staff-only real name that goes with
-// it. The prompt appears once after sign-in; the same form is used to rename later.
+// Usernames: the handle another student adds, and the real name that goes with it. Accepted
+// friends read the name with the handle under it, and nobody else sees either. The prompt appears
+// once after sign-in; the same form is used to rename later.
 
 const USERNAME_MIN_LENGTH = 3;
 const USERNAME_MAX_LENGTH = 20;
@@ -276,6 +277,9 @@ function applyProfile(value) {
     }
   }
   renderProfileSurfaces();
+  // The share column and "Share all" are gated on the username, so a profile landing after the
+  // first paint leaves them stale until something re-renders; refresh them here instead.
+  if (typeof refreshShareGates === 'function') refreshShareGates();
 }
 
 // A name typed anywhere else in the app is written through to the profile, so the two fields
@@ -300,6 +304,8 @@ function clearProfile() {
   socialProfile.canChangeAt = null;
   if (typeof clearFriends === 'function') clearFriends();
   renderProfileSurfaces();
+  // Sign-out takes the username away, so the share gates have to follow it back down too.
+  if (typeof refreshShareGates === 'function') refreshShareGates();
 }
 
 // Called once per signed-in session, and after a save. `prompt` opens the picker when the account
