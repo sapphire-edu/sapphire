@@ -4,7 +4,8 @@ The leaderboard used to be a private feature: only accounts neonxsl had hand-fla
 public-metadata claim could read it. This release makes it usable by any student while keeping
 marks between friends only. Three things replace the claim:
 
-1. **A profile.** Every account has a chosen username and a real name that only staff can read.
+1. **A profile.** Every account has a chosen username and a real name. Friends read the name with
+   the username under it; staff can read it too.
 2. **A friend graph.** Students add each other by exact username; one acceptance makes the
    friendship mutual, and a removal ends it in both directions.
 3. **A scoped leaderboard.** A read returns the caller and their accepted friends, nothing else.
@@ -21,9 +22,15 @@ today's friends over. Nothing here makes a mark public, and there is no director
 - **A username can be changed later.** The graph keys on the stable Sapphire user id
   (`users.id`), so a rename keeps every friendship and simply changes what friends see the next
   time a read runs. Changes are limited to three in a rolling day.
-- **Real names are staff data.** `profiles.real_name` is written at sign-up and read by the admin
-  dashboard through `profile_identities`; no endpoint returns another student's real name, email
-  or account id.
+- **Identity is earned by acceptance.** `profiles.real_name` is written at sign-up, but who may read
+  it is a property of the edge between two students, not of the account: a pending request in either
+  direction carries the username alone — the asker sees the handle they typed, the asked student
+  sees who is asking, and neither learns a name; acceptance makes the name readable in both
+  directions on the board, beside presence, and in the friends list; removing the friendship or
+  blocking puts it back out of reach on the very next read; a decline tells the asker nothing new.
+  A non-friend's response holds neither a mark nor a name, a signed-out request gets `401`, and no
+  endpoint returns another student's email or account id. Staff read the same column through
+  `profile_identities`.
 - **The transition seed is a deploy step.** Which accounts carry the Clerk claim is known only to
   Clerk, so the seed reads a list of emails from the environment and materialises the clique once.
 
@@ -96,15 +103,15 @@ Rules: 3–20 characters, ASCII letters/digits/underscore, must start with a let
 part, so `staff_sarah` cannot read as staff.
 
 Changed in the same step: `GET /leaderboard`, `GET /leaderboard/{id}` and `GET /presence` now
-return `username` instead of `userId`/`userName`. Rows owned by an account without a username are
-not returned. Sharing still requires the Clerk claim in this step, so nothing opens up yet.
+return `username` instead of `userId`/`userName`, alongside the display `name` (see *Names on the
+board*). Rows owned by an account without a username are not returned. Sharing still requires the Clerk claim in this step, so nothing opens up yet.
 
 ### PR 2 — friendships
 
 | Route | Body | Response |
 |---|---|---|
 | `POST /friends` | `{ username }` | `201 { state: "pending" \| "accepted" }` — `accepted` when the other student had already asked |
-| `GET /friends` | — | `{ friends: [{ username, since }], incoming: [{ username, at }], outgoing: [{ username, at }], blocked: [{ username }] }` |
+| `GET /friends` | — | `{ friends: [{ username, name, at }], incoming: [{ username, at }], outgoing: [{ username, at }], blocked: [{ username }] }` — `name` is present on accepted friends only |
 | `POST /friends/{username}/accept` | — | `204` |
 | `POST /friends/{username}/decline` | — | `204` (the request is deleted; the other student is not told) |
 | `DELETE /friends/{username}` | — | `204` (removes a friendship, or withdraws either side's pending request) |
@@ -128,6 +135,29 @@ plus accepted friends. They are still gated by the Clerk claim.
 - The client's gates follow: the Leaderboard tab is shown to every signed-in student, presence and
   schedule import no longer look for a claim, and a student without a username gets a prompt
   rather than a hidden tab.
+
+### Names on the board
+
+The board leads with the real name a student confirmed at sign-up, and the username moves into the
+meta line as `@username` — "Online · @quiet_panda · 8 subjects · 5 assessments". The username is
+still what you type to add a friend and still what a friendship is keyed on, so a rename changes
+the handle and leaves every friend in place. Avatars take their initials from the name, the popup
+header repeats it, and the "Top average" summary cell names the leader by it.
+
+| Route | Item shape |
+|---|---|
+| `GET /leaderboard`, `GET /leaderboard/{id}` | `{ id, name, username, subjectName, assessmentName, score, total, percent, weight }` |
+| `GET /presence` | `{ name, username, lastSeen }` |
+
+`name` is `COALESCE(NULLIF(trim(real_name), ''), username)`, so a profile with no name on it shows
+its username rather than a blank row. Scoping is unchanged from the friendship step: a read selects
+the caller and their accepted friends, nothing else, so the name follows the mark — identity is
+earned by acceptance. A non-friend receives neither the mark nor the name,
+`GET /leaderboard/shared` answers `404` to them, and a signed-out request is `401`. `GET /friends`
+carries `name` on accepted friends only and omits the key on requests, sent requests and blocks, so
+a pending request never hands out a name.
+`leaderboard.user_name`, the name the gradebook wrote from Clerk, is still never selected. The name
+is user-controlled input and is escaped at each sink in the client.
 
 ## Rate limits
 

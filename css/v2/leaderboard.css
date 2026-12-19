@@ -332,6 +332,12 @@
   text-overflow: ellipsis;
 }
 
+/* The username rides second: still the handle you add a friend by, no longer the headline. */
+.lb-handle {
+  color: var(--text-tertiary);
+  letter-spacing: 0.01em;
+}
+
 :root[data-ui="v2"] .lb-grade {
   justify-self: start;
   font-size: 13px;

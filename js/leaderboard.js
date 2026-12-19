@@ -683,9 +683,11 @@ function leaderboardAverage(docs) {
   return weightedAverage(docs.map((d) => ({ score: d.score, total: d.total, weight: d.weight ?? null }))) ?? 0;
 }
 
-// A username is the whole name here: there is no first name or surname to shorten or clip.
-function leaderboardName(username) {
-  return String(username || '').trim() || 'Student';
+// The name a student confirmed at sign-up, which the API returns only to their accepted friends
+// and to themselves, falling back to the username for a record with no name on it. The username
+// still identifies the row — it is what you type to add someone — so it rides beside it.
+function studentName(user) {
+  return String(user?.name || user?.username || '').trim() || 'Student';
 }
 
 // Fills the assessment filter for the chosen subject and returns the assessment it settled on.
@@ -741,7 +743,7 @@ function renderLeaderboardView(docs) {
       <div class="empty-state lb-empty">
         <span class="lb-empty-icon v2-only" aria-hidden="true"><i class="ph ph-user-circle"></i></span>
         <strong class="lb-empty-title v2-only">Choose a username</strong>
-        <span class="lb-empty-hint v2-only">Friends see your username instead of your name. Pick one and you'll show up here.</span>
+        <span class="lb-empty-hint v2-only">Friends see your name and your username. Pick a username and you'll show up here.</span>
         <button class="primary-button with-icon" type="button" data-action="open-profile">
           <i class="ph ph-pencil-simple button-icon" aria-hidden="true"></i>
           Choose username
@@ -796,12 +798,12 @@ function renderLeaderboardView(docs) {
     return;
   }
 
-  // Group by username: it is the only identity the API returns for another student.
+  // Group by username: it is the stable identity across a rename. The name rides along for display.
   const userMap = new Map();
   for (const doc of filteredDocs) {
     const key = doc.username;
     if (!userMap.has(key)) {
-      userMap.set(key, { username: doc.username, assessments: [] });
+      userMap.set(key, { username: doc.username, name: doc.name || doc.username, assessments: [] });
     }
     userMap.get(key).assessments.push(doc);
   }
@@ -837,7 +839,7 @@ function renderLeaderboardView(docs) {
 
   const isCurrentUser = (name) => Boolean(profileUsername()) && usernameKey(name) === usernameKey(profileUsername());
   const avatarInitials = (name) => {
-    const letters = usernameInitials(leaderboardName(name));
+    const letters = usernameInitials(name);
     return letters ? escapeHtml(letters) : '?';
   };
   const v2RankHtml = (user) => {
@@ -879,7 +881,7 @@ function renderLeaderboardView(docs) {
         !me ? 'Not on this board yet' : me.rank === 1 ? 'Top of the board' : `${gap.toFixed(1)}% behind #1`),
       cell('Top average',
         `${top.average.toFixed(1)}%`,
-        escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : leaderboardName(top.username))),
+        escapeHtml(leaders.length > 1 ? `${leaders.length} tied for #1` : studentName(top))),
       cell('Sharing',
         `${users.length}<span class="lb-stat-of"> ${users.length === 1 ? 'person' : 'people'}</span>`,
         escapeHtml(filterLabel)),
@@ -926,10 +928,10 @@ function renderLeaderboardView(docs) {
       <div class="leaderboard-entry${highlight}" data-username="${escapeHtml(user.username)}" data-action="open-lb-popup">
         <div class="leaderboard-entry-summary" style="cursor: pointer;">
           <div class="lb-rank">${rankIcon}${v2RankHtml(user)}</div>
-          <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(user.username)}${presenceDotHtml(user.username)}</span>
+          <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(studentName(user))}${presenceDotHtml(user.username)}</span>
           <div class="lb-info">
-            <div class="lb-name">${presenceDotHtml(user.username)}${escapeHtml(leaderboardName(user.username))}${isCurrentUser(user.username) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
-            <div class="lb-meta muted">${presenceTextHtml(user.username)}${metaText}</div>
+            <div class="lb-name">${presenceDotHtml(user.username)}${escapeHtml(studentName(user))}${isCurrentUser(user.username) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
+            <div class="lb-meta muted">${presenceTextHtml(user.username)}<span class="lb-handle">@${escapeHtml(user.username)}</span> · ${metaText}</div>
           </div>
           <span class="lb-grade v2-only">${grade ? `<span class="v2-grade" data-grade="${grade[0]}">${grade}</span>` : '—'}</span>
           <div class="lb-score">
@@ -979,7 +981,7 @@ function openLeaderboardPopup(userData) {
   const body = popup.querySelector('#lb-popup-body');
 
   const isYou = Boolean(profileUsername()) && usernameKey(userData.username) === usernameKey(profileUsername());
-  const name = leaderboardName(userData.username);
+  const name = studentName(userData);
   const grade = getLetterGrade(userData.average);
   const rank = userData.rank;
   const rankIcon = rank === 1 ? 'ph-trophy' : rank <= 3 ? 'ph-medal' : '';
@@ -1024,7 +1026,7 @@ function openLeaderboardPopup(userData) {
       <span class="lb-avatar lb-avatar--lg${isYou ? ' is-you' : ''}" aria-hidden="true">${name ? escapeHtml(usernameInitials(name)) : '?'}${presenceDotHtml(userData.username)}</span>
       <div>
         <h2 class="section-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
-        <div class="modal-meta">${presenceTextHtml(userData.username)}${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
+        <div class="modal-meta">${presenceTextHtml(userData.username)}<span class="lb-handle">@${escapeHtml(userData.username)}</span> · ${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
       </div>
     </div>
     <button class="icon-button" type="button" data-action="close-lb-popup" aria-label="Close">

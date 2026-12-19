@@ -75,9 +75,12 @@ function usernameProblem(value) {
 // student's own numbers so the preview is honest rather than a mock-up.
 function profilePreviewHtml(name) {
   const shown = usernameProblem(name) ? '' : name.trim();
-  const label = shown || 'username';
-  const avatar = shown
-    ? escapeHtml(usernameInitials(shown))
+  // Friends read the name first and the username under it, so the preview shows both.
+  const typed = (elements.profileRealName?.value || '').trim();
+  const fullName = typed || socialProfile.realName || cloudState.user?.name || '';
+  const label = fullName || shown || (profilePromptForced ? 'Your name' : 'username');
+  const avatar = fullName || shown
+    ? escapeHtml(usernameInitials(fullName || shown))
     : '<i class="ph ph-user" aria-hidden="true"></i>';
   const subjects = state.data.subjects.length;
   const assessments = getAllAssessments().filter((assessment) => Number(assessment.total) > 0);
@@ -93,7 +96,7 @@ function profilePreviewHtml(name) {
         <span class="lb-avatar v2-only" aria-hidden="true">${avatar}</span>
         <div class="lb-info">
           <div class="lb-name${shown ? '' : ' is-placeholder'}">${escapeHtml(label)}</div>
-          <div class="lb-meta muted">${escapeHtml(meta)}</div>
+          <div class="lb-meta muted">${shown ? `<span class="lb-handle">@${escapeHtml(shown)}</span> · ` : ''}${escapeHtml(meta)}</div>
         </div>
         <span class="lb-grade v2-only">${grade ? `<span class="v2-grade" data-grade="${grade[0]}">${grade}</span>` : '—'}</span>
         <div class="lb-score"><div class="lb-average">${average === null ? '—' : `${average.toFixed(1)}%`}</div></div>
@@ -130,9 +133,9 @@ function renderProfileSurfaces() {
   if (elements.settingsUsernameMeta) {
     elements.settingsUsernameMeta.textContent = username
       ? socialProfile.changesRemaining > 0
-        ? `${socialProfile.changesRemaining} change${socialProfile.changesRemaining === 1 ? '' : 's'} left today. Friends see this instead of your name.`
-        : 'No changes left today. Friends see this instead of your name.'
-      : 'Friends see this instead of your name. Pick one to join the leaderboard.';
+        ? `${socialProfile.changesRemaining} change${socialProfile.changesRemaining === 1 ? '' : 's'} left today. Friends see this under your name.`
+        : 'No changes left today. Friends see this under your name.'
+      : 'Friends see this under your name. Pick one to join the leaderboard.';
   }
 }
 
@@ -154,8 +157,8 @@ function openProfileEditor({ required = false } = {}) {
   }
   if (elements.profileModalMeta) {
     elements.profileModalMeta.textContent = firstTime
-      ? 'This is the name friends see on the leaderboard. You can change it later.'
-      : 'The new name appears for your friends straight away. Your friendships stay as they are.';
+      ? 'This is the handle friends see under your name on the leaderboard. You can change it later.'
+      : 'The new handle appears for your friends straight away. Your friendships stay as they are.';
   }
   elements.profileUsername.value = profileUsername();
   if (elements.profileRealName) {
@@ -331,7 +334,10 @@ function initProfile() {
     });
   }
   if (elements.profileRealName) {
-    elements.profileRealName.addEventListener('input', renderProfileSubmitState);
+    elements.profileRealName.addEventListener('input', () => {
+      renderProfilePreview();
+      renderProfileSubmitState();
+    });
   }
   renderProfileSurfaces();
 }

@@ -20,13 +20,19 @@ function friendCounts() {
   };
 }
 
-function friendRowHtml(name, actions) {
+// A friend's name arrives only once the friendship is accepted, so it leads there and the username
+// stays the handle. A request has no name to show and does not need one: it is still a stranger.
+function friendRowHtml(name, actions, displayName) {
   const username = String(name || '');
-  const letters = usernameInitials(username);
+  const shown = String(displayName || '').trim();
+  const letters = usernameInitials(shown || username);
+  const identity = shown
+    ? `<span class="friend-name">${escapeHtml(shown)}</span><span class="friend-handle">@${escapeHtml(username)}</span>`
+    : `<span class="friend-name">@${escapeHtml(username)}</span>`;
   return `
     <div class="friend-row" data-username="${escapeAttr(username)}">
       <span class="lb-avatar v2-only" aria-hidden="true">${escapeHtml(letters || '?')}</span>
-      <span class="friend-name">@${escapeHtml(username)}</span>
+      <span class="friend-identity">${identity}</span>
       <span class="friend-actions">${actions}</span>
     </div>
   `;
@@ -65,6 +71,7 @@ function renderFriends() {
               friend.username,
               button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username) +
                 button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username),
+              friend.name,
             ),
           )
           .join('')}
