@@ -1,8 +1,9 @@
-// Chosen usernames and the staff-only real name: the profile every signed-in student has.
+// Chosen usernames and the real name that goes with them: the profile every signed-in student has.
 //
-// A username is the only identity another student ever sees, so the rules here are the whole
-// privacy boundary for the social layer: ASCII only, case-insensitive, reserved words refused,
-// and the real name never leaves this module's storage.
+// A username is the whole of what a stranger sees, so the rules here are the privacy boundary for
+// the social layer: ASCII only, case-insensitive, reserved words refused. The name is never
+// public: accepted friends read it with the username under it (see `friends` and `api`), and the
+// admin view maps a username back to it.
 
 use std::time::Duration;
 
