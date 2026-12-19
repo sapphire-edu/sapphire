@@ -2,6 +2,7 @@ mod api;
 mod auth;
 mod db;
 mod flags;
+mod friends;
 mod limit;
 mod profile;
 
@@ -16,7 +17,7 @@ use axum::{
         IntoResponse, Response, Sse,
         sse::{Event, KeepAlive},
     },
-    routing::{get, put},
+    routing::{delete, get, post, put},
 };
 use futures_util::stream;
 use tokio::{sync::broadcast, time::Instant};
@@ -122,7 +123,7 @@ async fn events(State(app): State<App>, Friend(user): Friend) -> impl IntoRespon
 fn router(app: App, origin: HeaderValue) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(origin)
-        .allow_methods([Method::GET, Method::PUT, Method::DELETE])
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
         .allow_headers([
             header::AUTHORIZATION,
             header::CONTENT_TYPE,
@@ -147,6 +148,11 @@ fn router(app: App, origin: HeaderValue) -> Router {
                 .put(api::save_mark)
                 .delete(api::delete_mark),
         )
+        .route("/friends", get(friends::list).post(friends::request))
+        .route("/friends/{username}", delete(friends::remove))
+        .route("/friends/{username}/accept", post(friends::accept))
+        .route("/friends/{username}/decline", post(friends::decline))
+        .route("/friends/{username}/block", put(friends::block).delete(friends::unblock))
         .route("/presence", put(api::heartbeat).get(api::list_presence))
         .route("/schedules", get(api::schedules))
         .route("/events", get(events))

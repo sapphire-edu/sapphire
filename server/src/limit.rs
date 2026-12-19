@@ -68,6 +68,11 @@ pub(crate) const USER_PER_MINUTE: f64 = 600.0;
 
 pub(crate) const UNVERIFIED_PER_MINUTE: f64 = 600.0;
 
+/// Exact-username lookups per account per minute: friend requests, accepts, declines and blocks.
+/// The username space is small and guessable, so this is what makes it useless for working out
+/// who has an account. Twenty a minute is far more than adding a few friends needs.
+pub(crate) const LOOKUP_PER_MINUTE: f64 = 20.0;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Class {
     Unauthenticated,
@@ -137,8 +142,10 @@ pub(crate) struct Limiter {
     unauthenticated_per_minute: f64,
     authenticated_per_minute: f64,
     user_per_minute: f64,
+    lookup_per_minute: f64,
     addresses: Arc<Mutex<HashMap<(IpAddr, Class), Bucket>>>,
     users: Arc<Mutex<HashMap<String, Bucket>>>,
+    lookups: Arc<Mutex<HashMap<String, Bucket>>>,
 }
 
 impl Limiter {
@@ -151,8 +158,10 @@ impl Limiter {
             unauthenticated_per_minute,
             authenticated_per_minute,
             user_per_minute,
+            lookup_per_minute: LOOKUP_PER_MINUTE,
             addresses: Arc::new(Mutex::new(HashMap::new())),
             users: Arc::new(Mutex::new(HashMap::new())),
+            lookups: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -168,7 +177,7 @@ impl Limiter {
             },
             Err(_) => Ok(default),
         };
-        Ok(Self::new(
+        let mut limiter = Self::new(
             rate(
                 "SAPPHIRE_UNAUTHENTICATED_PER_MINUTE",
                 UNAUTHENTICATED_PER_MINUTE,
@@ -178,7 +187,9 @@ impl Limiter {
                 AUTHENTICATED_PER_MINUTE,
             )?,
             rate("SAPPHIRE_USER_PER_MINUTE", USER_PER_MINUTE)?,
-        ))
+        );
+        limiter.lookup_per_minute = rate("SAPPHIRE_LOOKUP_PER_MINUTE", LOOKUP_PER_MINUTE)?;
+        Ok(limiter)
     }
 
     fn rate(&self, class: Class) -> f64 {
@@ -209,6 +220,20 @@ impl Limiter {
             return bucket.take(now);
         }
         let mut bucket = Bucket::new(self.user_per_minute, now);
+        let outcome = bucket.take(now);
+        buckets.insert(id.to_owned(), bucket);
+        outcome
+    }
+
+    /// The exact-username bucket: one account cannot spend its allowance guessing names, and a
+    /// classroom behind one address never shares it.
+    pub(crate) fn check_lookup(&self, id: &str, now: Instant) -> Option<Duration> {
+        let mut buckets = lock(&self.lookups);
+        evict(&mut buckets, now);
+        if let Some(bucket) = buckets.get_mut(id) {
+            return bucket.take(now);
+        }
+        let mut bucket = Bucket::new(self.lookup_per_minute, now);
         let outcome = bucket.take(now);
         buckets.insert(id.to_owned(), bucket);
         outcome

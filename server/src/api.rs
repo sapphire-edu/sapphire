@@ -116,11 +116,22 @@ pub(crate) struct Page {
 // comes from Clerk and must not reach another student. Rows are joined to `profiles`, so an
 // account that has not chosen a username yet is not on the board at all.
 const LIST_MARKS: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
-    FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id WHERE m.id>?1 ORDER BY m.id LIMIT ?2";
+    FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id
+    WHERE m.id>?1 AND m.user_id IN (SELECT ?3 UNION
+        SELECT CASE WHEN f.requester=?3 THEN f.addressee ELSE f.requester END
+        FROM friendships f WHERE f.state='accepted' AND (f.requester=?3 OR f.addressee=?3))
+    ORDER BY m.id LIMIT ?2";
 const GET_MARK: &str = "SELECT m.id,p.username,m.subject_name,m.assessment_name,m.score,m.total,m.percent,m.weight
-    FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id WHERE m.id=?1";
+    FROM leaderboard m JOIN profiles p ON p.user_id=m.user_id
+    WHERE m.id=?1 AND m.user_id IN (SELECT ?2 UNION
+        SELECT CASE WHEN f.requester=?2 THEN f.addressee ELSE f.requester END
+        FROM friendships f WHERE f.state='accepted' AND (f.requester=?2 OR f.addressee=?2))";
 const LIST_PRESENCE: &str = "SELECT p.username,s.last_seen FROM presence s
-    JOIN profiles p ON p.user_id=s.user_id ORDER BY p.username_key";
+    JOIN profiles p ON p.user_id=s.user_id
+    WHERE s.user_id IN (SELECT ?1 UNION
+        SELECT CASE WHEN f.requester=?1 THEN f.addressee ELSE f.requester END
+        FROM friendships f WHERE f.state='accepted' AND (f.requester=?1 OR f.addressee=?1))
+    ORDER BY p.username_key";
 const LIST_SCHEDULES: &str = "SELECT id,title,description,data FROM schedules ORDER BY julianday(created_at) DESC,id DESC LIMIT ?1";
 
 #[derive(Serialize)]
@@ -151,7 +162,7 @@ fn mark(row: &Row<'_>) -> rusqlite::Result<Mark> {
 
 pub(crate) async fn list_marks(
     State(app): State<App>,
-    _: Friend,
+    Friend(user): Friend,
     Query(page): Query<Page>,
 ) -> Result<Json<Vec<Mark>>> {
     app.db
@@ -160,7 +171,8 @@ pub(crate) async fn list_marks(
             let rows = query.query_map(
                 params![
                     page.cursor.unwrap_or_default(),
-                    page.limit.unwrap_or(100).clamp(1, 100)
+                    page.limit.unwrap_or(100).clamp(1, 100),
+                    user.id
                 ],
                 mark,
             )?;
@@ -171,13 +183,13 @@ pub(crate) async fn list_marks(
 
 pub(crate) async fn get_mark(
     State(app): State<App>,
-    _: Friend,
+    Friend(user): Friend,
     Path(id): Path<String>,
 ) -> Result<Json<Mark>> {
     app.db
         .run(move |db| {
             db.prepare_cached(GET_MARK)?
-                .query_row([&id], mark)
+                .query_row(params![id, user.id], mark)
                 .optional()?
                 .map(Json)
                 .ok_or(Error::new(StatusCode::NOT_FOUND))
@@ -322,11 +334,14 @@ pub(crate) struct Presence {
     last_seen: String,
 }
 
-pub(crate) async fn list_presence(State(app): State<App>, _: Friend) -> Result<Json<Vec<Presence>>> {
+pub(crate) async fn list_presence(
+    State(app): State<App>,
+    Friend(user): Friend,
+) -> Result<Json<Vec<Presence>>> {
     app.db
         .run(move |db| {
             let mut query = db.prepare_cached(LIST_PRESENCE)?;
-            let rows = query.query_map([], |r| {
+            let rows = query.query_map([&user.id], |r| {
                 Ok(Presence {
                     username: r.get(0)?,
                     last_seen: r.get(1)?,

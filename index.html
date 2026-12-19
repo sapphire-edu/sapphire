@@ -1617,6 +1617,27 @@
                   Friends see this instead of your name.
                 </div>
               </section>
+              <section class="settings-block" id="settings-friends-block" hidden>
+                <div>
+                  <div class="section-eyebrow">Friends</div>
+                  <div class="settings-title">Who can see your marks</div>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-value" id="settings-friends-summary">No friends yet</span>
+                  <button
+                    id="settings-friends-open"
+                    class="ghost-button with-icon"
+                    type="button"
+                  >
+                    <i class="ph ph-users button-icon" aria-hidden="true"></i>
+                    Manage
+                    <span class="friends-badge" id="friends-badge" hidden></span>
+                  </button>
+                </div>
+                <div class="theme-control-meta">
+                  You and your friends are on each other's leaderboard. Nobody else can see your marks.
+                </div>
+              </section>
               <section class="settings-block">
                 <div>
                   <div class="section-eyebrow">Theme</div>
@@ -1894,6 +1915,63 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <div class="modal" id="friends-modal" aria-hidden="true">
+      <div class="modal-backdrop" data-action="close-friends"></div>
+      <div
+        class="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="friends-modal-title"
+      >
+        <div class="modal-header">
+          <div>
+            <div class="section-eyebrow">Friends</div>
+            <h2 class="section-title" id="friends-modal-title">Your friends</h2>
+            <div class="modal-meta">
+              You and your friends are on each other's leaderboard. Nobody else sees your marks.
+            </div>
+          </div>
+          <button
+            class="icon-button"
+            type="button"
+            data-action="close-friends"
+            aria-label="Close"
+          >
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <form id="friends-add-form" class="friends-add" autocomplete="off">
+            <label class="field">
+              <span>Add by username</span>
+              <div class="friends-add-row">
+                <div class="profile-username-field">
+                  <span class="profile-username-prefix" aria-hidden="true">@</span>
+                  <input
+                    id="friends-add-input"
+                    name="username"
+                    maxlength="20"
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    placeholder="their username"
+                    aria-label="Username to add"
+                  />
+                </div>
+                <button class="primary-button with-icon" type="submit" id="friends-add-button">
+                  <i class="ph ph-user-plus button-icon" aria-hidden="true"></i>
+                  Send request
+                </button>
+              </div>
+              <span class="field-hint">Exact username only. They have to accept before either of you sees the other's marks.</span>
+            </label>
+            <div class="form-message" id="friends-message" aria-live="polite"></div>
+          </form>
+          <div id="friends-list" class="friends-list" aria-live="polite"></div>
+        </div>
       </div>
     </div>
 
@@ -2636,6 +2714,7 @@
     <script src="js/leaderboard.js"></script>
     <script src="js/presence.js"></script>
     <script src="js/social.js"></script>
+    <script src="js/friends.js"></script>
     <script src="js/onboarding.js"></script>
     <script src="js/share.js"></script>
     <script src="js/state.js"></script>
