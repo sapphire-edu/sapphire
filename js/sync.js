@@ -1,6 +1,9 @@
 // Sign-in, profile menu and cloud sync (server calls go through js/backend.js).
 
 const cloudState = {
+  // False until the sign-in library has answered whether this build can sign in at all: before
+  // that, "not enabled" means "not yet known", never "signed out".
+  decided: false,
   enabled: false,
   ready: false,
   user: null,
@@ -87,6 +90,7 @@ async function initCloud() {
   } finally {
     initializingCloud = false;
   }
+  cloudState.decided = true;
   cloudState.lastSyncedAt = loadLastSync();
   updateAuthUI();
   if (cloudState.enabled) await checkCloudSession();
