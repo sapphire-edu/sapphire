@@ -66,6 +66,10 @@ function setUserName(value, options = {}) {
   if (state.data) {
     state.data.userName = trimmed;
   }
+  // The profile is the record for this name, so a change here follows it there.
+  if (!options.skipSync && !applyingProfileName && typeof pushRealNameToProfile === 'function') {
+    pushRealNameToProfile(trimmed);
+  }
   if (!options.skipSync) {
     queueCloudSync();
   }
@@ -81,6 +85,7 @@ function clearAllStoredData() {
     USER_NAME_KEY,
     LAST_SYNC_KEY,
     LEADERBOARD_RANKS_KEY,
+    LEADERBOARD_CACHE_KEY,
     UI_VERSION_KEY,
   ].forEach((key) => safeRemoveItem(key));
 }
