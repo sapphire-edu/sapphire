@@ -42,14 +42,20 @@ jobs:
       - name: Deploy to the VPS
         env:
           DEPLOY_KEY: ${{ secrets.SAPPHIRE_DEPLOY_KEY }}
-          DEPLOY_TARGET: ${{ vars.SAPPHIRE_DEPLOY_TARGET }}
-          KNOWN_HOST: ${{ vars.SAPPHIRE_DEPLOY_KNOWN_HOST }}
+          DEPLOY_TARGET: ${{ secrets.SAPPHIRE_DEPLOY_TARGET }}
+          KNOWN_HOST: ${{ secrets.SAPPHIRE_DEPLOY_KNOWN_HOST }}
         run: |
           test -n "$DEPLOY_KEY" && test -n "$DEPLOY_TARGET" && test -n "$KNOWN_HOST"
+          echo "::add-mask::${DEPLOY_TARGET#*@}"
           umask 077
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
           trap 'rm -f ~/.ssh/id_ed25519' EXIT
           printf '%s\n' "$KNOWN_HOST" >> ~/.ssh/known_hosts
           unset DEPLOY_KEY
-          bash server/deploy.sh "$DEPLOY_TARGET" server/target/x86_64-unknown-linux-musl/release/sapphire-api
+          if ! bash server/deploy.sh "$DEPLOY_TARGET" server/target/x86_64-unknown-linux-musl/release/sapphire-api > "$RUNNER_TEMP/sapphire-deploy.log" 2>&1; then
+            echo "VPS deployment failed; inspect the service locally." >&2
+            rm -f "$RUNNER_TEMP/sapphire-deploy.log"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/sapphire-deploy.log"

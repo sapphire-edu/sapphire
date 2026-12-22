@@ -42,7 +42,6 @@ jobs:
             run=$found
           fi
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "sapphire-backup-$run" -D incoming
-          ls -l incoming
       - name: Restore and verify
         env:
           SAPPHIRE_BACKUP_PASSPHRASE: ${{ secrets.SAPPHIRE_BACKUP_PASSPHRASE }}

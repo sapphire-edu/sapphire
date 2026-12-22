@@ -26,18 +26,24 @@ if [[ $(uname -s) == Darwin ]]; then
 fi
 remote() { ssh -T "${ssh_options[@]}" "$host" "$@"; }
 
-mkdir -p "$out"
 umask 077
+mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
 if [[ $fresh == 1 ]]; then
-    echo "Taking a fresh backup on $host"
-    remote 'backup-run'
+    echo "Taking a fresh backup"
+    if ! remote 'backup-run' > "$work/run.log" 2>&1; then
+        echo "VPS backup failed; inspect the service locally." >&2
+        exit 1
+    fi
 fi
 
-echo "Pulling the newest archive from $host"
-remote 'backup-fetch' > "$out/archive.sqlite3.gz" 2> "$work/fetch.txt"
+echo "Pulling the newest archive"
+if ! remote 'backup-fetch' > "$work/archive.sqlite3.gz" 2> "$work/fetch.txt"; then
+    echo "VPS backup fetch failed; inspect the service locally." >&2
+    exit 1
+fi
 
 archive=$(sed -n 's/^archive=//p' "$work/fetch.txt" | head -n 1)
 expected=$(sed -n 's/^sha256=//p' "$work/fetch.txt" | head -n 1)
@@ -45,25 +51,22 @@ database=$(sed -n 's/^database_sha256=//p' "$work/fetch.txt" | head -n 1)
 verified_at=$(sed -n 's/^verified_at=//p' "$work/fetch.txt" | head -n 1)
 if [[ -z $archive || -z $expected ]]; then
     echo 'The VPS did not report an archive name and its checksum' >&2
-    cat -- "$work/fetch.txt" >&2
     exit 1
 fi
 age=$(( $(date -u +%s) - ${verified_at:-0} ))
 if (( age > max_age )); then
-    echo "The newest backup was verified ${age}s ago, past the ${max_age}s limit: the nightly run is failing" >&2
+    echo "The newest backup is older than the configured limit" >&2
     exit 1
 fi
-actual=$(hash "$out/archive.sqlite3.gz")
+actual=$(hash "$work/archive.sqlite3.gz")
 if [[ $actual != "$expected" ]]; then
-    echo "The pulled archive hashes to $actual, not the recorded $expected" >&2
+    echo "The pulled archive checksum differs from the recorded checksum" >&2
     exit 1
 fi
-gzip -t -- "$out/archive.sqlite3.gz"
-mv -f -- "$out/archive.sqlite3.gz" "$out/$archive"
-
-encrypted="$out/$archive.gpg"
+gzip -t -- "$work/archive.sqlite3.gz"
+encrypted="$out/archive.sqlite3.gz.gpg"
 printf '%s' "$passphrase" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
-    --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --output "$encrypted" -- "$out/$archive"
+    --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --output "$encrypted" -- "$work/archive.sqlite3.gz"
 if [[ $(head -c 16 "$encrypted") == "SQLite format 3" ]] || [[ $(head -c 2 "$encrypted" | od -An -tx1 | tr -d ' \n') == 1f8b ]]; then
     echo 'The archive was not encrypted; refusing to upload it' >&2
     exit 1
@@ -89,7 +92,7 @@ if [[ -n $database && $(gzip -dc -- "$work/roundtrip.gz" | if command -v sha256s
     exit 1
 fi
 
-python3 - "$work/fetch.txt" "$archive" "$encrypted" "$expected" "$database" "$(hash "$encrypted")" > "$out/backup-metadata.json" <<'PY'
+python3 - "$work/fetch.txt" "$archive" "$encrypted" "$expected" "$database" "$(hash "$encrypted")" > "$work/backup-metadata.json" <<'PY'
 import datetime, json, sys
 fetch, archive, encrypted, sha256, database_sha256, encrypted_sha256 = sys.argv[1:7]
 facts = {}
@@ -110,6 +113,9 @@ print(json.dumps({
 }, indent=2))
 PY
 
-rm -f -- "$out/$archive"
-size=$(wc -c < "$encrypted" | tr -d ' ')
-echo "Stored ${archive}.gpg ($size bytes, AES-256) with metadata for ${archive}"
+printf '%s' "$passphrase" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+    --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --output "$out/backup-metadata.json.gpg" -- "$work/backup-metadata.json"
+printf '%s' "$passphrase" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
+    --decrypt --output "$work/roundtrip.json" -- "$out/backup-metadata.json.gpg"
+cmp -s "$work/backup-metadata.json" "$work/roundtrip.json" || { echo "Encrypted metadata verification failed" >&2; exit 1; }
+echo "Encrypted backup and metadata verified"
