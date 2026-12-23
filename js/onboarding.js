@@ -31,6 +31,30 @@ function maybeCompleteOnboardingFromCloud() {
   }
 }
 
+function updateOnboardingStorageOptions() {
+  const localOnly = cloudState.decided && !cloudState.enabled;
+  const signedIn = Boolean(cloudState.user);
+  elements.onboardingAuth.hidden = localOnly || signedIn;
+  const next = elements.onboardingGuest;
+  next.classList.toggle('primary-button', localOnly || signedIn);
+  next.classList.toggle('ghost-button', !localOnly && !signedIn);
+  next.innerHTML = signedIn
+    ? `${iconHtml('check-circle')}Continue`
+    : `${iconHtml('user-circle')}Continue as guest`;
+  const title = document.getElementById('setup-storage-title');
+  const description = document.getElementById('setup-storage-description');
+  if (signedIn) {
+    title.textContent = 'You’re signed in';
+    description.textContent = 'Your gradebook will sync across devices.';
+  } else if (localOnly) {
+    title.textContent = 'Save on this device';
+    description.textContent = 'Sign-in is unavailable. Your marks will stay in this browser. Clearing site data will erase them.';
+  } else {
+    title.textContent = 'Where to save your marks';
+    description.textContent = 'Sign in to sync across devices, or continue as a guest to save in this browser.';
+  }
+}
+
 function setOnboardingStep(step) {
   onboardingState.step = clamp(step, 0, 4);
   const steps = elements.onboardingForm?.querySelectorAll('[data-onboarding-step]');
@@ -57,7 +81,7 @@ function setOnboardingStep(step) {
   }
   if (elements.onboardingNext && elements.onboardingFinish) {
     const final = onboardingState.step === 4;
-    elements.onboardingNext.style.display = final ? 'none' : 'inline-flex';
+    elements.onboardingNext.style.display = final || onboardingState.step === 0 ? 'none' : 'inline-flex';
     elements.onboardingFinish.style.display = final ? 'inline-flex' : 'none';
     const nav = elements.onboardingNext.closest('.onboarding-nav');
     if (nav) {
@@ -77,6 +101,7 @@ function advanceOnboardingStep() {
     const name = String(elements.onboardingName.value || '').trim();
     if (!name) {
       setOnboardingMessage('Please add your name to continue.');
+      elements.onboardingName.focus();
       return;
     }
   }

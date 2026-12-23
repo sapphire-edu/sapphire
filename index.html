@@ -282,6 +282,7 @@
 
             <section class="card timetable-dashboard-card glow-soft">
               <div class="section-eyebrow">Timetable</div>
+              <button type="button" class="ghost-button" id="dashboard-import-timetable" hidden>Import timetable</button>
               <h2 class="section-title" id="timetable-today-title">Today</h2>
               <div class="timetable-dashboard-list" id="timetable-today-list">
                 <div class="empty-state">
@@ -2232,9 +2233,8 @@
           <div class="onboarding-step" data-onboarding-step="0">
             <div class="onboarding-section">
               <div>
-                <div class="section-eyebrow">Sign in</div>
-                <h3 class="section-title">Sync your gradebook</h3>
-                <p class="muted">
+                <h3 class="section-title" id="setup-storage-title">Where to save your marks</h3>
+                <p class="muted" id="setup-storage-description">
                   Sign in to back up across devices. Continue as a guest to keep
                   data only on this device.
                 </p>
@@ -2243,7 +2243,7 @@
                 <button
                   class="primary-button with-icon"
                   type="button"
-                  id="onboarding-auth"
+                  id="onboarding-auth" disabled
                 >
                   <i class="ph ph-sign-in button-icon" aria-hidden="true"></i>
                   Sign in with Google

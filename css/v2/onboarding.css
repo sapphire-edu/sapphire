@@ -77,3 +77,15 @@
     width: auto;
   }
 }
+
+:root[data-ui="v2"] #onboarding-auth[hidden],
+:root[data-ui="v2"] #onboarding-form:has([data-onboarding-step="0"].is-active) .onboarding-nav {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  :root[data-ui="v2"] [data-onboarding-step="0"] .form-actions > button {
+    width: 100%;
+    min-height: 44px;
+  }
+}

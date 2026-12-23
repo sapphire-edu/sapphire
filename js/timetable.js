@@ -736,6 +736,7 @@ function renderTimetable() {
     elements.settingsTimetableSourceMeta.textContent = sourceMeta;
   }
   updateTimetableImportPlacement(hasLessons);
+  document.getElementById('dashboard-import-timetable').hidden = hasLessons;
   if (elements.timetableTabTodayCard) {
     elements.timetableTabTodayCard.hidden = !hasLessons;
   }
@@ -1542,6 +1543,10 @@ function formatDurationLabel(totalMinutes) {
 }
 
 function bindTimetableEvents() {
+  document.getElementById('dashboard-import-timetable').addEventListener('click', () => {
+    setActiveTab('timetable');
+    document.querySelector('[data-tab="timetable"]').focus();
+  });
   if (elements.timetableUpload) {
     elements.timetableUpload.addEventListener('change', async (event) => {
       handleTimetableUploadInput(event.target, 'timetable');

@@ -824,3 +824,16 @@
 :root[data-ui="v2"] .upcoming-list:has(> .upcoming-item.is-in-countdown):not(:has(> .upcoming-item:not(.is-in-countdown))) + .upcoming-footer {
   border-top: none;
 }
+
+:root[data-ui="v2"] #dashboard-import-timetable[hidden],
+:root[data-ui="v2"] #dashboard-import-timetable:not([hidden]) ~ * {
+  display: none;
+}
+
+:root[data-ui="v2"] .timetable-dashboard-card:has(#dashboard-import-timetable:not([hidden])) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 10px;
+}

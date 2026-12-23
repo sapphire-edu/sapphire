@@ -209,6 +209,7 @@ function handleAuthAction() {
 
 function updateAuthUI() {
   if (!elements.authButton || !elements.syncStatus) return;
+  updateOnboardingStorageOptions();
   if (!cloudState.enabled) {
     stopSyncStatusTicker();
     elements.authButton.disabled = true;
