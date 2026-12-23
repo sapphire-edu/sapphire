@@ -837,3 +837,32 @@
   justify-content: space-between;
   padding-block: 10px;
 }
+
+:root[data-ui="v2"] #v2-stats .v2-stat:nth-child(-n+2) {
+  background: var(--accent-soft);
+}
+
+:root[data-ui="v2"] #v2-stats .v2-stat:not(.v2-stat--text) .v2-stat-value {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+:root[data-ui="v2"] #v2-stats .v2-stat-value .v2-grade {
+  font-size: 24px;
+  padding: 4px 12px;
+  height: auto;
+}
+
+:root[data-ui="v2"] .v2-subject-row .v2-subject-icon {
+  background: color-mix(in srgb, var(--subject-color) 20%, var(--card-surface));
+  color: color-mix(in srgb, var(--subject-color) 75%, var(--text-primary));
+}
+
+:root[data-ui="v2"] .v2-subject-row .v2-subject-progress {
+  height: 8px;
+}
+
+:root[data-ui="v2"] :is(.v2-subject-meta, .v2-stat-sub, .field small) {
+  color: var(--text-secondary);
+  font-size: 13px;
+}

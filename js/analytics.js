@@ -946,8 +946,8 @@ function renderOverallChartV2(sorted, points) {
     const dir = change === null || Math.abs(change) < 0.05 ? 'flat' : change > 0 ? 'up' : 'down';
     const changeText = change === null ? '—' : dir === 'flat' ? '0.0' : `${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}`;
     figure.innerHTML = current
-      ? `<span class="v2-an-figure-value" data-dir="${dir}">${changeText}<span class="v2-stat-unit">${change === null ? '' : '%'}</span></span>
-         <span class="v2-an-figure-change">${change === null ? 'Not enough marks to show a change yet' : `Average ${rangeLabel}`}</span>`
+      ? `<span class="v2-an-figure-value" data-dir="${dir}">${changeText}<span class="v2-stat-unit">${change === null ? '' : ' pts'}</span></span>
+         <span class="v2-an-figure-change">${!visible.length ? 'Try a longer time range' : change === null ? 'Add another mark to compare averages' : `${baseline.value.toFixed(1)}% → ${current.value.toFixed(1)}% ${rangeLabel}`}</span>`
       : '<span class="v2-an-figure-value">—</span><span class="v2-an-figure-change">Add marks to see your trend</span>';
   }
 

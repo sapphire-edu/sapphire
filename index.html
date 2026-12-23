@@ -63,7 +63,7 @@
             <div class="brand-sub">Made by neonxsl</div>
           </div>
         </div>
-        <nav class="app-nav">
+        <nav class="app-nav" aria-label="Main">
           <button
             class="nav-item is-active with-icon"
             data-tab="dashboard"
@@ -90,7 +90,7 @@
           </button>
         </nav>
         <div class="app-actions">
-          <button id="wrapped-open" class="ghost-button with-icon" type="button" hidden>
+          <button id="wrapped-open" title="Wrapped" class="ghost-button with-icon" type="button" hidden>
             <i class="ph ph-sparkle button-icon" aria-hidden="true"></i>
             Wrapped
           </button>
@@ -160,7 +160,7 @@
         <header class="page-header">
           <div>
             <div class="section-eyebrow">Welcome back</div>
-            <div class="page-title" id="page-greeting">Sapphire Gradebook</div>
+            <div class="page-title" id="page-greeting">Dashboard</div>
           </div>
           <div class="quick-add v2-only" id="quick-add">
             <button class="primary-button with-icon" id="quick-add-button" type="button" aria-haspopup="menu" aria-expanded="false">
@@ -334,13 +334,13 @@
             <div class="card progress-card glow-soft">
               <div class="an-card-head v2-only">
                 <div>
-                  <h2 class="an-card-title">Average over time</h2>
+                  <h2 class="an-card-title">Running average (%)</h2>
                   <div class="an-trend-figure" id="analytics-trend-figure"></div>
                 </div>
                 <div class="an-range" id="analytics-range" role="group" aria-label="Time range">
-                  <button type="button" data-analytics-range="30">1M</button>
-                  <button type="button" data-analytics-range="90">3M</button>
-                  <button type="button" data-analytics-range="all">All</button>
+                  <button type="button" data-analytics-range="30">30 days</button>
+                  <button type="button" data-analytics-range="90">90 days</button>
+                  <button type="button" data-analytics-range="all">All time</button>
                 </div>
               </div>
               <div class="chart-wrap">
@@ -805,11 +805,10 @@
                 <div class="section-eyebrow">Leaderboard</div>
                 <h2 class="section-title">Shared Marks</h2>
                 <p class="muted">See how you compare with your friends.</p>
-                <h2 class="lb-v2-title v2-only">Leaderboard</h2>
                 <p class="lb-v2-desc v2-only">See how your averages compare with friends who share their marks. You choose what's shared in Privacy.</p>
                 <p class="lb-live-status muted" id="leaderboard-live-status" role="status" hidden></p>
               </div>
-              <div class="leaderboard-filters">
+              <div class="leaderboard-filters" hidden>
                 <label class="lb-toggle" title="Automatically share new and edited marks">
                   <input type="checkbox" id="leaderboard-auto-share" />
                   <span>Keep everything shared</span>
@@ -1073,25 +1072,28 @@
             <span>Date</span>
             <input name="date" type="date" />
           </label>
-          <label class="field v2-only">
-            <span>Term</span>
-            <select name="term">
-              <option value="">Work it out</option>
-              <option value="1">Term 1</option>
-              <option value="2">Term 2</option>
-              <option value="3">Term 3</option>
-              <option value="4">Term 4</option>
-            </select>
-            <small>Which term the task was for. Analytics uses it for the By term table.</small>
-          </label>
-          <div class="assessment-components-panel" id="assessment-components-panel">
-            <div class="section-eyebrow" style="margin-top: 1rem;">Components (Optional)</div>
-            <div id="assessment-components-list" class="assessment-components-list" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;"></div>
-            <button type="button" class="ghost-button ghost-button--small with-icon" id="add-assessment-component">
-              <i class="ph ph-plus-circle button-icon" aria-hidden="true"></i>
-              Add Component
-            </button>
-          </div>
+          <details id="assessment-options">
+            <summary>Term and components</summary>
+            <label class="field v2-only">
+              <span>Term</span>
+              <select name="term">
+                <option value="">Automatic</option>
+                <option value="1">Term 1</option>
+                <option value="2">Term 2</option>
+                <option value="3">Term 3</option>
+                <option value="4">Term 4</option>
+              </select>
+              <small>Used for term comparisons in Analytics.</small>
+            </label>
+            <div class="assessment-components-panel" id="assessment-components-panel">
+              <div class="section-eyebrow" style="margin-top: 1rem;">Components (Optional)</div>
+              <div id="assessment-components-list" class="assessment-components-list" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;"></div>
+              <button type="button" class="ghost-button ghost-button--small with-icon" id="add-assessment-component">
+                <i class="ph ph-plus-circle button-icon" aria-hidden="true"></i>
+                Add Component
+              </button>
+            </div>
+          </details>
           <div class="form-actions" style="margin-top: 1rem;">
             <button class="ghost-button v2-only" type="button" data-action="close-assessment">
               Cancel

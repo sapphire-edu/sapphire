@@ -907,6 +907,7 @@ function renderLeaderboardHolding() {
 function renderLeaderboardView(docs, options = {}) {
   if (!elements.leaderboardList) return;
   const phase = leaderboardPhase();
+  document.querySelector('.leaderboard-filters').hidden = phase !== 'ready';
   const cached = readLeaderboardCache();
   // Whichever state takes the list, it decides afresh who "you" is; only a board that painted
   // rows leaves a handle behind.
@@ -927,12 +928,14 @@ function renderLeaderboardView(docs, options = {}) {
     elements.leaderboardList.removeAttribute('aria-busy');
     elements.leaderboardList.innerHTML = leaderboardStateHtml(
       'ph-trophy',
-      'Sign in to use the leaderboard',
-      'Your marks stay on this device until you sign in. Friends compare averages only, and only with friends they accept.',
-      `<button class="primary-button with-icon" type="button" data-action="leaderboard-sign-in">
+      cloudState.enabled ? 'Sign in to use the leaderboard' : 'Leaderboard unavailable',
+      cloudState.enabled
+        ? 'Sign in to compare averages with friends. Sharing is optional.'
+        : 'Sign-in is unavailable. Your marks stay in this browser.',
+      cloudState.enabled ? `<button class="primary-button with-icon" type="button" data-action="leaderboard-sign-in">
         <i class="ph ph-sign-in button-icon" aria-hidden="true"></i>
         Sign in with Google
-      </button>`,
+      </button>` : '',
     );
     return;
   }

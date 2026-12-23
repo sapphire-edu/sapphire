@@ -132,7 +132,7 @@ function setOnboardingImportMessage(message) {
 function updateGreeting() {
   if (!elements.pageGreeting) return;
   const name = loadUserName();
-  elements.pageGreeting.textContent = name ? `Hi, ${name}` : 'Sapphire Gradebook';
+  updatePageTitle(name);
   if (elements.settingsName) {
     elements.settingsName.value = name;
   }

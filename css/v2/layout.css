@@ -116,3 +116,7 @@
 :root[data-ui="v2"] .what-if {
   border-radius: var(--radius-lg);
 }
+
+:root[data-ui="v2"] #quick-add[hidden] {
+  display: none;
+}

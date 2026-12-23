@@ -46,7 +46,8 @@ function loadData() {
     const parsed = JSON.parse(raw);
     const normalized = normalizeData(parsed);
     if (normalized.userName && !loadUserName()) {
-      setUserName(normalized.userName, { skipSync: true });
+      // loadData runs before state exists. Restore the greeting without updating state.
+      safeSetItem(USER_NAME_KEY, String(normalized.userName).trim());
     }
     return normalized;
   } catch (error) {

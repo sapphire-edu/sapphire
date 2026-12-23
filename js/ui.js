@@ -40,7 +40,10 @@ function initTabs() {
   const initial = saved && document.querySelector(`[data-view="${saved}"]`) ? saved : 'dashboard';
   setActiveTab(initial);
   elements.navItems.forEach((button) => {
-    button.addEventListener('click', () => setActiveTab(button.dataset.tab));
+    button.addEventListener('click', () => {
+      setActiveTab(button.dataset.tab);
+      window.scrollTo(0, 0);
+    });
   });
 }
 
@@ -52,6 +55,13 @@ function revealNavItem(button) {
   const right = left + button.offsetWidth;
   if (left < bar.scrollLeft) bar.scrollLeft = left;
   else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
+}
+
+function updatePageTitle(name = loadUserName()) {
+  const active = document.querySelector('.nav-item.is-active');
+  elements.pageGreeting.textContent = active?.dataset.tab === 'dashboard' && name
+    ? `Hi, ${name}`
+    : active?.textContent.trim() || 'Dashboard';
 }
 
 function setActiveTab(tab) {
@@ -68,6 +78,8 @@ function setActiveTab(tab) {
   elements.views.forEach((view) => {
     view.classList.toggle('is-active', view.dataset.view === tab);
   });
+  updatePageTitle();
+  elements.quickAdd.hidden = tab === 'calendar';
   safeSetItem(TAB_KEY, tab);
   if (tab === 'leaderboard') {
     loadLeaderboardRankBaseline();
@@ -462,7 +474,7 @@ function bindUiEvents() {
       const subjectId = event.target.closest('[data-quick-add-subject]')?.dataset.quickAddSubject;
       if (!subjectId) return;
       closeQuickAddMenu();
-      openAssessmentModal(subjectId);
+      openAssessmentModal(subjectId, { opener: elements.quickAddButton });
     });
   }
 
@@ -530,6 +542,16 @@ function bindUiEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' && elements.assessmentModal.contains(document.activeElement)) {
+      const fields = [...elements.assessmentModal.querySelectorAll('button, input, select, summary')]
+        .filter((field) => !field.disabled && field.getClientRects().length);
+      const first = fields[0];
+      const last = fields[fields.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
     if (event.key !== 'Escape') return;
     if (elements.quickAddMenu && !elements.quickAddMenu.hidden) {
       closeQuickAddMenu();

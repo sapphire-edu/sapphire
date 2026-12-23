@@ -668,6 +668,8 @@ function closeSubjectModal() {
   whatIfState = { subjectId: null, open: false, rows: [] };
 }
 
+let assessmentOpener = null;
+
 function openAssessmentModal(subjectId, options = {}) {
   if (!elements.assessmentModal || !elements.assessmentForm) return;
   const subject = state.data.subjects.find((item) => item.id === subjectId);
@@ -730,7 +732,11 @@ function openAssessmentModal(subjectId, options = {}) {
     dateInput.value = editItem ? editItem.date : (prefill?.date || today);
   }
   setAssessmentMessage('');
+  document.getElementById('assessment-options').open = Boolean(editItem?.term || assessmentComponents.length);
+  assessmentOpener = options.opener || document.activeElement;
   openModal(elements.assessmentModal);
+  elements.assessmentForm.scrollTop = 0;
+  (assessmentNameInput.value && !scoreInput.disabled ? scoreInput : assessmentNameInput).focus();
 }
 
 function closeAssessmentModal() {
@@ -740,6 +746,8 @@ function closeAssessmentModal() {
     weightInput.required = false;
   }
   closeModal(elements.assessmentModal);
+  assessmentOpener?.focus({ preventScroll: true });
+  assessmentOpener = null;
   setAssessmentMessage('');
 }
 

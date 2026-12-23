@@ -51,13 +51,6 @@
   display: none;
 }
 
-:root[data-ui="v2"] .lb-v2-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
 
 :root[data-ui="v2"] .lb-v2-desc {
   margin: 4px 0 0;
@@ -1092,4 +1085,9 @@
 
 :root[data-ui="v2"] .lb-presence.is-online {
   color: var(--grade-a);
+}
+
+:root[data-ui="v2"] .leaderboard-filters[hidden],
+:root[data-ui="v2"] .leaderboard-header:has(.leaderboard-filters[hidden]) .lb-v2-desc {
+  display: none;
 }
