@@ -195,3 +195,11 @@
 :root[data-ui="v2"] #assessment-options .assessment-components-panel {
   margin-top: 16px;
 }
+
+:root[data-ui="v2"] #upcoming-form .field:has(input[name="upcomingDate"]) {
+  grid-column: 1 / -1;
+}
+
+:root[data-ui="v2"] #upcoming-modal {
+  --modal-width: 560px;
+}

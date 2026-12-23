@@ -97,11 +97,11 @@
   --bg-hover: #1a1a1a;
   --popover-surface: #1c1c1c;
   --popover-border: #2e2e2e;
-  --track: #262626;
+  --track: #383838;
   --text-primary: #ededed;
-  --text-secondary: #a1a1a1;
-  --text-tertiary: #8a8a8a; /* ≥4.5:1 on every dark surface up to --bg-depth */
-  --card-border: #222222;
+  --text-secondary: #b8b8b8;
+  --text-tertiary: #a3a3a3; /* ≥4.5:1 on every dark surface up to --bg-depth */
+  --card-border: #343434;
   --card-surface: #0a0a0a;
   --card-surface-strong: #0a0a0a;
   --card-sheen-1: #0a0a0a;

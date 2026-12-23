@@ -120,3 +120,14 @@
 :root[data-ui="v2"] #quick-add[hidden] {
   display: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-ui="v2"] .view.is-active {
+    animation: view-enter 150ms ease-out;
+  }
+
+  @keyframes view-enter {
+    from { opacity: 0.65; }
+    to { opacity: 1; }
+  }
+}

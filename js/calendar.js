@@ -67,6 +67,7 @@ function openCalendarAddUpcoming(dateKey) {
   const dateInput = elements.upcomingForm?.querySelector('input[name="upcomingDate"]');
   if (dateInput && dateKey && elements.upcomingModal?.classList.contains('is-open')) {
     dateInput.value = dateKey;
+    updateDueDateLabel();
   }
 }
 

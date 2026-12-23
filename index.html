@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-ui="v2">
+<html lang="en-AU" data-theme="dark" data-ui="v2">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -855,6 +855,7 @@
 
     <datalist id="subject-list"> </datalist>
 
+    <div id="mark-notices" aria-live="polite"></div>
     <div class="modal" id="subject-modal" aria-hidden="true">
       <div class="modal-backdrop" data-action="close-subject"></div>
       <div
@@ -1114,7 +1115,7 @@
     <div class="modal" id="upcoming-modal" aria-hidden="true">
       <div class="modal-backdrop" data-action="close-upcoming"></div>
       <div
-        class="modal-panel modal-panel--small"
+        class="modal-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="upcoming-modal-title"
@@ -1155,33 +1156,37 @@
             </select>
           </label>
           <label class="field">
-            <span>Assessment name</span>
+            <span id="upcoming-name-label">Assessment name</span>
             <input
               name="upcomingName"
               placeholder="e.g. Revision quiz"
               required
             />
           </label>
-          <label class="field" id="upcoming-weight-field">
-            <span>Weighting (optional)</span>
-            <input
-              name="upcomingWeight"
-              id="upcoming-weight-input"
-              type="number"
-              min="0"
-              step="0.1"
-              placeholder="20"
-            />
-            <small>Only used for assessments.</small>
-          </label>
           <label class="field">
             <span>Due date</span>
             <input name="upcomingDate" type="date" required />
+            <small id="due-date-label"></small>
           </label>
-          <label class="field">
-            <span>Notes (optional)</span>
-            <input name="upcomingNotes" placeholder="e.g. Chapter 6 and 7" />
-          </label>
+          <details id="upcoming-options">
+            <summary>Weighting and notes</summary>
+            <label class="field" id="upcoming-weight-field">
+              <span>Weighting (optional)</span>
+              <input
+                name="upcomingWeight"
+                id="upcoming-weight-input"
+                type="number"
+                min="0"
+                step="0.1"
+                placeholder="20"
+              />
+              <small>Only used for assessments.</small>
+            </label>
+            <label class="field">
+              <span>Notes (optional)</span>
+              <input name="upcomingNotes" placeholder="e.g. Chapter 6 and 7" />
+            </label>
+          </details>
           <div class="form-actions">
             <button
               class="danger-button with-icon upcoming-delete-button"
@@ -1196,7 +1201,7 @@
               Cancel
             </button>
             <button class="primary-button" id="upcoming-submit" type="submit">
-              Save Upcoming
+              Add assessment
             </button>
             <span
               class="form-message"
@@ -1582,11 +1587,8 @@
         <div class="modal-body">
           <div class="card settings-card glow-soft">
             <div class="settings-grid">
-              <section class="settings-block">
-                <div>
-                  <div class="section-eyebrow">Profile</div>
-                  <div class="settings-title">Update your name</div>
-                </div>
+              <details open class="settings-block">
+                <summary>Profile</summary>
                 <form
                   id="settings-form"
                   class="settings-form"
@@ -1616,12 +1618,9 @@
                     ></span>
                   </div>
                 </form>
-              </section>
-              <section class="settings-block" id="settings-profile-block" hidden>
-                <div>
-                  <div class="section-eyebrow">Username</div>
-                  <div class="settings-title">Your name on the leaderboard</div>
-                </div>
+              </details>
+              <details class="settings-block" id="settings-profile-block" hidden>
+                <summary>Username</summary>
                 <div class="settings-row">
                   <span class="settings-value" id="settings-username">Not set</span>
                   <button
@@ -1636,12 +1635,9 @@
                 <div class="theme-control-meta" id="settings-username-meta">
                   Friends see this under your name.
                 </div>
-              </section>
-              <section class="settings-block" id="settings-friends-block" hidden>
-                <div>
-                  <div class="section-eyebrow">Friends</div>
-                  <div class="settings-title">Who can see your marks</div>
-                </div>
+              </details>
+              <details class="settings-block" id="settings-friends-block" hidden>
+                <summary>Friends</summary>
                 <div class="settings-row">
                   <span class="settings-value" id="settings-friends-summary">No friends yet</span>
                   <button
@@ -1657,12 +1653,13 @@
                 <div class="theme-control-meta">
                   You and your friends are on each other's leaderboard. Nobody else can see your marks.
                 </div>
-              </section>
-              <section class="settings-block">
-                <div>
-                  <div class="section-eyebrow">Theme</div>
-                  <div class="settings-title">Choose your look</div>
-                </div>
+              </details>
+              <details open class="settings-block">
+                <summary>Appearance</summary>
+                <label class="compact-setting">
+                  <input type="checkbox" id="compact-dashboard" />
+                  Compact dashboard on this device
+                </label>
                 <div class="theme-grid">
                   <button
                     class="theme-button"
@@ -1670,7 +1667,7 @@
                     data-theme-mode="light"
                     data-theme-variant="pearl"
                   >
-                    <span class="theme-swatch" style="--swatch: #0a84ff"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #0a84ff"></span>
                     Pearl
                   </button>
                   <button
@@ -1679,7 +1676,7 @@
                     data-theme-mode="light"
                     data-theme-variant="mint"
                   >
-                    <span class="theme-swatch" style="--swatch: #34c759"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #34c759"></span>
                     Mint
                   </button>
                   <button
@@ -1688,7 +1685,7 @@
                     data-theme-mode="light"
                     data-theme-variant="sunrise"
                   >
-                    <span class="theme-swatch" style="--swatch: #ff9f0a"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #ff9f0a"></span>
                     Sunrise
                   </button>
                   <button
@@ -1697,7 +1694,7 @@
                     data-theme-mode="light"
                     data-theme-variant="sky"
                   >
-                    <span class="theme-swatch" style="--swatch: #64d2ff"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #64d2ff"></span>
                     Sky
                   </button>
                   <button
@@ -1706,7 +1703,7 @@
                     data-theme-mode="dark"
                     data-theme-variant="midnight"
                   >
-                    <span class="theme-swatch" style="--swatch: #2aa9ff"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #2aa9ff"></span>
                     Midnight
                   </button>
                   <button
@@ -1715,7 +1712,7 @@
                     data-theme-mode="dark"
                     data-theme-variant="aurora"
                   >
-                    <span class="theme-swatch" style="--swatch: #5ae3a1"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #5ae3a1"></span>
                     Aurora
                   </button>
                   <button
@@ -1724,7 +1721,7 @@
                     data-theme-mode="dark"
                     data-theme-variant="cosmic"
                   >
-                    <span class="theme-swatch" style="--swatch: #c77dff"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #c77dff"></span>
                     Cosmic
                   </button>
                   <button
@@ -1733,7 +1730,7 @@
                     data-theme-mode="dark"
                     data-theme-variant="sapphire"
                   >
-                    <span class="theme-swatch" style="--swatch: #1f7aff"></span>
+                    <span class="theme-swatch" aria-hidden="true" style="--swatch: #1f7aff"></span>
                     Sapphire
                   </button>
                 </div>
@@ -1741,12 +1738,13 @@
                   <div>
                     <div class="section-eyebrow">Graph smoothing</div>
                     <div class="theme-control-meta">
-                      Adjust the curve softness.
+                      Preview with sample marks.
                     </div>
                   </div>
+                  <canvas id="settings-preview" aria-label="Sample grade trend"></canvas>
                   <div class="theme-slider-row">
                     <input
-                      id="graph-smoothness"
+                      id="graph-smoothness" aria-label="Graph smoothing"
                       class="theme-slider"
                       type="range"
                       min="0"
@@ -1759,16 +1757,13 @@
                     >
                   </div>
                 </div>
-              </section>
-              <section
+              </details>
+              <details
                 class="settings-block"
                 id="settings-timetable-block"
                 hidden
               >
-                <div>
-                  <div class="section-eyebrow">Timetable</div>
-                  <div class="settings-title">Manage uploaded timetable</div>
-                </div>
+                <summary>Timetable</summary>
                 <div class="timetable-import-row">
                   <div class="field timetable-file-field">
                     <span>Replace .ics file</span>
@@ -1813,12 +1808,9 @@
                 <div class="timetable-meta" id="settings-timetable-source-meta">
                   No timetable imported yet.
                 </div>
-              </section>
-              <section class="settings-block" id="settings-notifications-block">
-                <div>
-                  <div class="section-eyebrow">Notifications</div>
-                  <div class="settings-title">Assessment &amp; homework reminders</div>
-                </div>
+              </details>
+              <details class="settings-block" id="settings-notifications-block">
+                <summary>Notifications</summary>
                 <label class="notify-toggle" for="notify-enabled">
                   <span class="ui-switch">
                     <input type="checkbox" id="notify-enabled" role="switch" />
@@ -1836,12 +1828,9 @@
                   Reminders appear while Sapphire is open (or in a background tab), and catch up when you next open it. Saved per device.
                 </div>
                 <div class="form-message" id="notify-message" aria-live="polite"></div>
-              </section>
-              <section class="settings-block">
-                <div>
-                  <div class="section-eyebrow">Reset</div>
-                  <div class="settings-title">Clear stored data</div>
-                </div>
+              </details>
+              <details class="settings-block">
+                <summary>Reset gradebook</summary>
                 <button
                   id="reset-data"
                   class="danger-button with-icon"
@@ -1850,7 +1839,7 @@
                   <i class="ph ph-trash button-icon" aria-hidden="true"></i>
                   Reset data
                 </button>
-              </section>
+              </details>
             </div>
           </div>
         </div>
@@ -2298,7 +2287,7 @@
                   data-theme-mode="light"
                   data-theme-variant="pearl"
                 >
-                  <span class="theme-swatch" style="--swatch: #0a84ff"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #0a84ff"></span>
                   Pearl
                 </button>
                 <button
@@ -2307,7 +2296,7 @@
                   data-theme-mode="light"
                   data-theme-variant="mint"
                 >
-                  <span class="theme-swatch" style="--swatch: #34c759"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #34c759"></span>
                   Mint
                 </button>
                 <button
@@ -2316,7 +2305,7 @@
                   data-theme-mode="light"
                   data-theme-variant="sunrise"
                 >
-                  <span class="theme-swatch" style="--swatch: #ff9f0a"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #ff9f0a"></span>
                   Sunrise
                 </button>
                 <button
@@ -2325,7 +2314,7 @@
                   data-theme-mode="light"
                   data-theme-variant="sky"
                 >
-                  <span class="theme-swatch" style="--swatch: #64d2ff"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #64d2ff"></span>
                   Sky
                 </button>
                 <button
@@ -2334,7 +2323,7 @@
                   data-theme-mode="dark"
                   data-theme-variant="midnight"
                 >
-                  <span class="theme-swatch" style="--swatch: #2aa9ff"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #2aa9ff"></span>
                   Midnight
                 </button>
                 <button
@@ -2343,7 +2332,7 @@
                   data-theme-mode="dark"
                   data-theme-variant="aurora"
                 >
-                  <span class="theme-swatch" style="--swatch: #5ae3a1"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #5ae3a1"></span>
                   Aurora
                 </button>
                 <button
@@ -2352,7 +2341,7 @@
                   data-theme-mode="dark"
                   data-theme-variant="cosmic"
                 >
-                  <span class="theme-swatch" style="--swatch: #c77dff"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #c77dff"></span>
                   Cosmic
                 </button>
                 <button
@@ -2361,7 +2350,7 @@
                   data-theme-mode="dark"
                   data-theme-variant="sapphire"
                 >
-                  <span class="theme-swatch" style="--swatch: #1f7aff"></span>
+                  <span class="theme-swatch" aria-hidden="true" style="--swatch: #1f7aff"></span>
                   Sapphire
                 </button>
               </div>

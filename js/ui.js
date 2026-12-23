@@ -450,8 +450,13 @@ function bindUiEvents() {
     renderCharts();
   });
 
+  bindDashboardDensity();
+  new ResizeObserver(renderSettingsPreview).observe(document.getElementById("settings-preview"));
   if (elements.settingsOpen) {
-    elements.settingsOpen.addEventListener('click', () => openModal(elements.settingsModal));
+    elements.settingsOpen.addEventListener('click', () => {
+      openModal(elements.settingsModal);
+      renderSettingsPreview();
+    });
   }
 
   if (elements.quickAddButton) {

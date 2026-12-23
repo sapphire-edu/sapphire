@@ -41,6 +41,7 @@ function setTheme(mode, variant) {
   safeSetItem(THEME_KEY, mode);
   safeSetItem(THEME_VARIANT_KEY, resolved);
   updateThemeButtons();
+  renderSettingsPreview();
   renderOnboardingSmoothingPreview();
 }
 
@@ -62,6 +63,7 @@ function updateGraphSmoothnessUI() {
   elements.graphSmoothnessRange.style.setProperty('--slider-fill', `${percent}%`);
   elements.graphSmoothnessValue.textContent = `${percent}%`;
   updateOnboardingGraphSmoothnessUI();
+  renderSettingsPreview();
 }
 
 function updateThemeButtons() {
@@ -69,10 +71,9 @@ function updateThemeButtons() {
   const mode = document.documentElement.dataset.theme;
   const variant = document.documentElement.dataset.themeVariant;
   elements.themeButtons.forEach((button) => {
-    button.classList.toggle(
-      'is-active',
-      button.dataset.themeMode === mode && button.dataset.themeVariant === variant
-    );
+    const selected = button.dataset.themeMode === mode && button.dataset.themeVariant === variant;
+    button.classList.toggle('is-active', selected);
+    button.setAttribute('aria-pressed', String(selected));
   });
 }
 
@@ -102,4 +103,27 @@ function bindThemeEvents() {
       setGraphSmoothness(value / 100);
     });
   }
+}
+
+function renderSettingsPreview() {
+  const canvas = document.getElementById('settings-preview');
+  if (!canvas?.clientWidth || !elements.settingsModal.classList.contains('is-open')) return;
+  drawLineChart(canvas, [62, 78, 54, 86, 71, 92], {
+    stroke: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+    showAxis: false,
+    v2: true,
+    compact: true,
+  });
+}
+
+function bindDashboardDensity() {
+  const toggle = document.getElementById('compact-dashboard');
+  const key = 'sapphire-compact-dashboard';
+  const apply = () => document.documentElement.classList.toggle('compact-dashboard', toggle.checked);
+  toggle.checked = safeGetItem(key) === 'true';
+  apply();
+  toggle.addEventListener('change', () => {
+    safeSetItem(key, String(toggle.checked));
+    apply();
+  });
 }

@@ -866,3 +866,21 @@
   color: var(--text-secondary);
   font-size: 13px;
 }
+
+:root[data-ui="v2"].compact-dashboard #v2-stats .v2-stat,
+:root[data-ui="v2"].compact-dashboard .v2-subject-row {
+  padding-block: 8px;
+}
+
+:root[data-ui="v2"].compact-dashboard .v2-subject-main .v2-subject-meta,
+:root[data-ui="v2"].compact-dashboard #v2-stats .v2-stat:not(.v2-stat--text) .v2-stat-sub {
+  display: none;
+}
+
+:root[data-ui="v2"].compact-dashboard .v2-subject-row {
+  row-gap: 4px;
+}
+
+:root[data-ui="v2"].compact-dashboard .view[data-view="dashboard"].is-active {
+  gap: 14px;
+}

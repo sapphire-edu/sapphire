@@ -296,28 +296,38 @@ function openSubjectModal(subjectId) {
 
   if (elements.subjectModalBody) {
     elements.subjectModalBody.innerHTML = `
-      <div class="modal-chart">
-        <canvas id="subject-modal-chart"></canvas>
-      </div>
-      <div class="modal-actions">
-        <button class="primary-button with-icon" type="button" data-action="open-assessment">
-          ${iconHtml('plus-circle')}
-          Add mark
-        </button>
-        <div class="more-menu">
-          <button class="ghost-button with-icon" type="button" data-action="toggle-more-menu" aria-haspopup="menu" aria-expanded="false">
-            ${iconHtml('dots-three')}
-            More
+      <div class="subject-overview">
+        <div class="modal-chart">
+          <canvas id="subject-modal-chart"></canvas>
+        </div>
+        <div class="modal-actions">
+          <button class="primary-button with-icon" type="button" data-action="open-assessment">
+            ${iconHtml('plus-circle')}
+            Add mark
           </button>
-          <div class="more-menu-list" role="menu" hidden>
-            <button type="button" role="menuitem" data-action="open-edit-subject">${iconHtml('pencil-simple')}Edit subject</button>
-            <button type="button" role="menuitem" data-action="open-upcoming">${iconHtml('calendar')}Add upcoming</button>
-            <button type="button" role="menuitem" class="is-danger" data-action="delete-subject">${iconHtml('trash')}Delete subject</button>
+          <div class="more-menu">
+            <button class="ghost-button with-icon" type="button" data-action="toggle-more-menu" aria-haspopup="menu" aria-expanded="false">
+              ${iconHtml('dots-three')}
+              More
+            </button>
+            <div class="more-menu-list" role="menu" hidden>
+              <button type="button" role="menuitem" data-action="open-edit-subject">${iconHtml('pencil-simple')}Edit subject</button>
+              <button type="button" role="menuitem" data-action="open-upcoming">${iconHtml('calendar')}Add upcoming</button>
+              <button type="button" role="menuitem" class="is-danger" data-action="delete-subject">${iconHtml('trash')}Delete subject</button>
+            </div>
           </div>
         </div>
       </div>
-      ${buildTargetStripHtml(subject)}
-      ${buildNextGradeHtml(subject)}${buildSubjectSpreadHtml(subject)}
+      ${!history.length ? '<div class="empty-state">Add your first mark to see your history and trend.</div>' : `
+      <div class="subject-history">
+        <div class="history-title">Assessment history</div>
+        <div class="history-list">${historyHtml}</div>
+      </div>`}
+      <div class="subject-goals">
+        ${buildTargetStripHtml(subject)}
+        ${buildNextGradeHtml(subject)}
+      </div>
+      ${buildSubjectSpreadHtml(subject)}
       <details class="what-if" id="what-if-panel"${whatIfState.open ? ' open' : ''}>
         <summary class="what-if-summary">
           ${iconHtml('flask')}
@@ -350,11 +360,6 @@ function openSubjectModal(subjectId) {
         ].join('');
         return sections.trim() ? `<div class="subject-upcoming-grid">${sections}</div>` : '';
       })()}
-      ${!history.length ? '' : `
-      <div class="subject-history">
-        <div class="history-title">Assessment history</div>
-        <div class="history-list">${historyHtml}</div>
-      </div>`}
     `;
   }
 
@@ -384,7 +389,7 @@ function drawSubjectModalChart(subject) {
     });
     addTimelineEdgeLabels(points);
   }
-  drawLineChart(chartCanvas, points, { stroke: subject.color, showAxis: true });
+  drawLineChart(chartCanvas, points, { stroke: subject.color, showAxis: true, v2: true });
 }
 
 function buildTargetStripHtml(subject) {
@@ -502,9 +507,12 @@ function buildNextGradeHtml(subject) {
       ? `You'll reach it whatever you get on ${label}.`
       : `${step.pending.length > 1 ? 'An average of ' : ''}${step.needed.toFixed(1)}% on ${label} gets you there.`;
   }
+  if (!step.top && (step.assumed || step.pending.some((item) => !Number.isFinite(item.weight)))) {
+    detail += ' Estimates use the average weight of past assessments when no weight is set.';
+  }
   const headline = step.top
     ? `${v2GradeBadge('A+')}<span>Top grade</span>`
-    : `<span class="next-grade-gap">${step.gap.toFixed(1)}%</span><span>from ${v2GradeBadge(step.grade)}</span>`;
+    : `<span class="next-grade-gap">${step.gap.toFixed(1)} pts</span><span>from ${v2GradeBadge(step.grade)}</span>`;
   return `
     <div class="next-grade">
       <div class="next-grade-head">${iconHtml('lucide:trending-up', 'next-grade-icon')}${headline}</div>
@@ -811,9 +819,6 @@ function openUpcomingModal(options = {}) {
     dateInput.value = editingItem?.date || today;
   }
 
-  if (elements.upcomingModalEyebrow) {
-    elements.upcomingModalEyebrow.textContent = editingItem ? 'Edit upcoming' : 'Upcoming assessment';
-  }
   if (elements.upcomingModalTitle) {
     elements.upcomingModalTitle.textContent = editingItem ? 'Update Item' : 'Schedule';
   }
@@ -822,14 +827,14 @@ function openUpcomingModal(options = {}) {
       ? 'Click save after changing type, name, description, weighting, or due date.'
       : 'Add a reminder for what is next.';
   }
-  if (elements.upcomingSubmit) {
-    elements.upcomingSubmit.textContent = editingItem ? 'Save Changes' : 'Save Upcoming';
-  }
+  document.getElementById('upcoming-options').open = Boolean(editingItem?.notes || Number.isFinite(editingItem?.weight));
   const upcomingDeleteButton = document.getElementById('upcoming-delete');
   if (upcomingDeleteButton) upcomingDeleteButton.hidden = !editingItem;
   updateUpcomingTypeFields();
   setUpcomingMessage('');
   openModal(elements.upcomingModal);
+  updateDueDateLabel();
+  nameInput.focus();
 }
 
 function closeUpcomingModal() {
@@ -844,7 +849,7 @@ function closeUpcomingModal() {
     elements.upcomingModalMeta.textContent = 'Add a reminder for what is next.';
   }
   if (elements.upcomingSubmit) {
-    elements.upcomingSubmit.textContent = 'Save Upcoming';
+    elements.upcomingSubmit.textContent = 'Add assessment';
   }
   closeModal(elements.upcomingModal);
   setUpcomingMessage('');
@@ -867,15 +872,25 @@ function normalizeUpcomingType(value) {
   return normalized === 'homework' ? 'homework' : 'assessment';
 }
 
+function updateDueDateLabel() {
+  const value = elements.upcomingForm.elements.upcomingDate.value;
+  document.getElementById('due-date-label').textContent = value
+    ? new Date(value + 'T12:00:00').toLocaleDateString('en-AU', { dateStyle: 'full' })
+    : '';
+}
+
 function updateUpcomingTypeFields() {
   const upcomingType = normalizeUpcomingType(elements.upcomingTypeSelect?.value);
+  const homework = upcomingType === 'homework';
+  elements.upcomingSubmit.textContent = pendingUpcomingEdit ? 'Save changes' : 'Add ' + upcomingType;
+  elements.upcomingModalEyebrow.textContent = homework ? 'Homework' : 'Assessment';
+  document.getElementById('upcoming-name-label').textContent = homework ? 'Homework name' : 'Assessment name';
+  document.querySelector('#upcoming-options summary').textContent = homework ? 'Notes' : 'Weighting and notes';
   if (elements.upcomingWeightField) {
     elements.upcomingWeightField.hidden = upcomingType !== 'assessment';
   }
   if (elements.upcomingWeightInput) {
-    if (upcomingType !== 'assessment') {
-      elements.upcomingWeightInput.value = '';
-    }
+    elements.upcomingWeightInput.disabled = homework;
     elements.upcomingWeightInput.required = false;
   }
 }
@@ -1380,7 +1395,9 @@ function renderUpcomingDashboard() {
   }
 
   if (upcoming.length === 0) {
-    elements.upcomingList.innerHTML = '<div class="empty-state">No upcoming work yet.</div>';
+    elements.upcomingList.innerHTML = state.data.subjects.length
+      ? '<div class="empty-state">Add a due date to see it here and on your calendar.</div>'
+      : '<div class="empty-state">Create a subject first to schedule homework and assessments.</div>';
   } else {
     elements.upcomingList.innerHTML = buildUpcomingList(visible, { showSubject: true, allowRemove: true });
   }
@@ -1406,7 +1423,61 @@ function renderUpcomingSubjectSelect() {
   }
 }
 
+async function removeMark({ subjectId, assessmentId }) {
+  const subject = state.data.subjects.find((item) => item.id === subjectId);
+  if (!subject) return;
+  const confirmed = await showConfirm({
+    title: 'Delete assessment?',
+    message: 'This will remove the assessment result.',
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!confirmed) return;
+
+  const owner = cloudState.user?.id;
+  const index = subject.assessments.findIndex((item) => item.id === assessmentId);
+  if (index < 0 || !state.data.subjects.includes(subject)) return;
+  const [mark] = subject.assessments.splice(index, 1);
+  const refresh = () => {
+    saveData(state.data);
+    render();
+    if (elements.subjectModal.classList.contains('is-open') && activeSubjectId === subjectId) {
+      openSubjectModal(subjectId);
+    }
+  };
+  refresh();
+
+  const notice = document.createElement('div');
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'ghost-button';
+  undo.textContent = 'Undo';
+  notice.append('Mark deleted', undo);
+  document.getElementById('mark-notices').append(notice);
+  const timer = setTimeout(() => notice.remove(), 10000);
+  undo.onclick = () => {
+    clearTimeout(timer);
+    // A reset, import or account change must never copy a mark into another gradebook.
+    if (cloudState.user?.id !== owner || !state.data.subjects.includes(subject)) {
+      notice.textContent = 'Gradebook changed. Unable to undo.';
+      setTimeout(() => notice.remove(), 5000);
+      return;
+    }
+    notice.remove();
+    if (subject.assessments.some((item) => item.id === assessmentId)) return;
+    subject.assessments.splice(index, 0, mark);
+    refresh();
+  };
+
+  if (mark.leaderboardDocId && backend.available) {
+    try { await backend.leaderboard.remove(mark.leaderboardDocId); } catch (_) {}
+    if (subject.assessments.includes(mark)) queueLeaderboardSync();
+    fetchLeaderboard();
+  }
+}
+
 function bindSubjectsEvents() {
+  elements.upcomingForm.elements.upcomingDate.addEventListener('input', updateDueDateLabel);
   if (elements.addSubjectOpen) {
     elements.addSubjectOpen.addEventListener('click', () => {
       if (elements.addSubjectModal?.classList.contains('is-open')) {
@@ -1793,33 +1864,7 @@ function bindSubjectsEvents() {
         return;
       }
 
-      if (action === 'delete-assessment') {
-        const subjectId = actionTarget.dataset.subjectId;
-        const assessmentId = actionTarget.dataset.assessmentId;
-        const subject = state.data.subjects.find((item) => item.id === subjectId);
-        if (!subject) return;
-        const toDelete = subject.assessments.find((item) => item.id === assessmentId);
-        const sharedDocId = toDelete?.leaderboardDocId || null;
-
-        const confirmed = await showConfirm({
-          title: 'Delete assessment?',
-          message: 'This will remove the assessment result.',
-          confirmLabel: 'Delete',
-          danger: true,
-        });
-        if (!confirmed) return;
-        subject.assessments = subject.assessments.filter((item) => item.id !== assessmentId);
-        
-        saveData(state.data);
-        render();
-        openSubjectModal(subjectId);
-
-        // Also remove from leaderboard if shared
-        if (sharedDocId && backend.available) {
-          try { await backend.leaderboard.remove(sharedDocId); } catch (_) {}
-          fetchLeaderboard();
-        }
-      }
+      if (action === 'delete-assessment') await removeMark(actionTarget.dataset);
 
       if (action === 'edit-assessment') {
         const subjectId = actionTarget.dataset.subjectId;
@@ -2175,24 +2220,7 @@ function bindSubjectsEvents() {
         saveData(state.data);
         render();
       }
-      if (action === 'delete-assessment') {
-        const assessmentId = target.dataset.assessmentId;
-        const subject = state.data.subjects.find((item) => item.id === target.dataset.subjectId);
-        if (!subject) return;
-        const confirmed = await showConfirm({
-          title: 'Delete assessment?',
-          message: 'This will remove the assessment result.',
-          confirmLabel: 'Delete',
-          danger: true,
-        });
-        if (!confirmed) return;
-        subject.assessments = subject.assessments.filter((item) => item.id !== assessmentId);
-        saveData(state.data);
-        render();
-        if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId === subjectId) {
-          openSubjectModal(subjectId);
-        }
-      }
+      if (action === 'delete-assessment') await removeMark(target.dataset);
     });
   }
 
@@ -2201,29 +2229,8 @@ function bindSubjectsEvents() {
       const target = event.target.closest('[data-action]');
       if (!target) return;
       const action = target.dataset.action;
-      if (action === 'delete-assessment') {
-        const subjectId = target.dataset.subjectId;
-        const assessmentId = target.dataset.assessmentId;
-        const subject = state.data.subjects.find((item) => item.id === subjectId);
-        if (!subject) return;
-        const toDelete = subject.assessments.find((item) => item.id === assessmentId);
-        const sharedDocId = toDelete?.leaderboardDocId || null;
-        const confirmed = await showConfirm({
-          title: 'Delete assessment?',
-          message: 'This will remove the assessment result.',
-          confirmLabel: 'Delete',
-          danger: true,
-        });
-        if (!confirmed) return;
-        subject.assessments = subject.assessments.filter((item) => item.id !== assessmentId);
-        saveData(state.data);
-        render();
-        // Also remove from leaderboard if shared
-        if (sharedDocId && backend.available) {
-          try { await backend.leaderboard.remove(sharedDocId); } catch (_) {}
-          fetchLeaderboard();
-        }
-      } else if (action === 'edit-assessment') {
+      if (action === 'delete-assessment') await removeMark(target.dataset);
+      else if (action === 'edit-assessment') {
         const subjectId = target.dataset.subjectId;
         const assessmentId = target.dataset.assessmentId;
         const subject = state.data.subjects.find((item) => item.id === subjectId);

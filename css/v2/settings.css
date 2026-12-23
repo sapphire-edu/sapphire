@@ -96,3 +96,94 @@
 .ui-switch input:checked + .ui-switch-track::after {
   transform: translateX(16px);
 }
+
+:root[data-ui="v2"] #settings-modal .settings-block {
+  display: block;
+  padding: 0;
+  min-width: 0;
+}
+
+:root[data-ui="v2"] #settings-modal .settings-block[hidden] {
+  display: none;
+}
+
+:root[data-ui="v2"] .settings-block summary,
+:root[data-ui="v2"] #upcoming-options summary {
+  padding: 15px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+:root[data-ui="v2"] .settings-block > :not(summary),
+:root[data-ui="v2"] #upcoming-options .field {
+  margin-bottom: 14px;
+}
+
+:root[data-ui="v2"] .compact-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+:root[data-ui="v2"] #settings-preview {
+  width: 100%;
+  height: 84px;
+  display: block;
+}
+
+:root[data-ui="v2"] #settings-modal .theme-button {
+  height: auto;
+  padding: 8px;
+  gap: 8px;
+  flex-direction: column;
+}
+
+:root[data-ui="v2"] #settings-modal .theme-swatch {
+  --sample-bg: white;
+  --sample-text: #222;
+  width: 100%;
+  height: 48px;
+  border-radius: 5px;
+  position: relative;
+  background: var(--sample-bg);
+}
+
+:root[data-ui="v2"] #settings-modal .theme-swatch::before {
+  content: "";
+  position: absolute;
+  inset: 15% 9% auto;
+  height: 5px;
+  background: linear-gradient(to right, var(--swatch) 25%, transparent 25% 33%, var(--sample-text) 33% 60%, transparent 60%);
+}
+
+:root[data-ui="v2"] #settings-modal .theme-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 35% 9% 12%;
+  background: var(--swatch);
+  clip-path: polygon(0 85%, 25% 35%, 47% 55%, 70% 10%, 82% 24%, 100% 0, 100% 12%, 82% 36%, 70% 22%, 47% 67%, 25% 47%, 0 97%);
+}
+
+:root[data-ui="v2"] #settings-modal [data-theme-mode="dark"] .theme-swatch {
+  --sample-bg: #101010;
+  --sample-text: #ededed;
+}
+
+:root[data-ui="v2"] #settings-modal .modal-header .icon-button {
+  margin: 0 0 0 auto;
+  background: var(--bg-secondary);
+  border: 1px solid var(--card-border);
+  width: 36px;
+  height: 36px;
+}
+
+@media (min-width: 960px) {
+  :root[data-ui="v2"] #settings-modal {
+    --modal-width-large: 780px;
+  }
+
+  :root[data-ui="v2"] #settings-modal .theme-swatch {
+    height: 64px;
+  }
+}

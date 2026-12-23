@@ -491,7 +491,9 @@ function drawV2Grid(ctx, ticks, range, box, colors) {
 
 function drawV2XLabels(ctx, labels, width, height, colors) {
   // Narrow charts keep only the first, middle and last dates.
-  const items = width < 420 && labels.length === 5 ? [labels[0], labels[2], labels[4]] : labels;
+  const ticks = width < 420 && labels.length === 5 ? [labels[0], labels[2], labels[4]] : labels;
+  // A short time span can put multiple ticks on the same calendar day.
+  const items = ticks.filter((tick, i) => !i || tick.text !== ticks[i - 1].text);
   ctx.save();
   ctx.font = chartFont(11);
   ctx.fillStyle = colors.text;
