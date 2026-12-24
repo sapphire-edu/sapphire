@@ -140,7 +140,7 @@ nav .actions { justify-self: end; }
   pointer-events: none;
 }
 #results span { display: none; white-space: nowrap; font-size: 14px; text-align: left; }
-#results small { display: block; color: var(--muted); }
+#results [aria-pressed=false] .grade { display: none; }
 #results [aria-pressed=true] strong { color: var(--text-primary); font-size: 26px; letter-spacing: -.045em; }
 #results [aria-pressed=true] span {
   display: block;
@@ -257,6 +257,7 @@ h3 { font-size: clamp(31px,3.1vw,45px); letter-spacing: -.05em; }
 .due time { color: color-mix(in srgb,var(--tone) 48%,var(--text-primary)); background: color-mix(in srgb,var(--tone) 14%,transparent); }
 .essay output,.essay b { margin-left: auto; font-weight: 500; }
 #english { font-size: 27px; color: var(--bright); }
+#english,#results strong,#legend b { display: flex; align-items: center; gap: 6px; }
 #mark {
   --fill: 84%;
   appearance: none;
@@ -419,7 +420,7 @@ h3 { font-size: clamp(31px,3.1vw,45px); letter-spacing: -.05em; }
 .you .avatar { color: var(--tint); background: var(--accent-soft-strong); }
 .student em { color: var(--bright); font-size: 11px; font-style: normal; background: var(--accent-soft-strong); border-radius: 5px; padding: 2px 5px; }
 .student small { display: block; font-size: 12px; margin-top: 2px; font-weight: 400; }
-.grade { justify-self: center; text-align: center; padding: 2px 5px; min-width: 32px; border-radius: 6px; font-size: 12px; font-weight: 550; color: var(--grade-d); background: color-mix(in srgb,currentColor 13%,transparent); }
+.grade { justify-self: center; text-align: center; padding: 2px 5px; min-width: 32px; border-radius: 6px; font-size: 12px; font-weight: 550; letter-spacing: normal; color: var(--grade-d); background: color-mix(in srgb,currentColor 13%,transparent); }
 [data-grade=A] { color: var(--grade-a); }
 [data-grade=B] { color: var(--grade-b); }
 [data-grade=C] { color: var(--grade-c); }
@@ -506,6 +507,7 @@ footer a:last-child { margin-left: auto; }
   #legend { gap: 5px; }
   #legend button { padding: 8px; font-size: 12px; min-width: 0; gap: 3px; flex: 1; }
   #legend b { font-size: 21px; }
+  #legend .grade,#results .grade { min-width: 0; padding: 2px 4px; font-size: 11px; }
   #legend small { font-size: 10px; }
   #legend button::before { width: 7px; height: 7px; }
   .plot { font-size: 11px; margin: 30px 10px 28px 36px; }
@@ -537,6 +539,9 @@ footer a:last-child { margin-left: auto; }
   .crown { font-size: 21px; padding: 4px; }
 }
 @media (max-width: 360px) {
+  #results button:first-child strong { left: 0; }
+  #results button:last-child strong { right: 0; }
+  #english { font-size: 21px; }
   .start { gap: 12px; }
   .tour { font-size: 13px; }
   nav .actions,#invite .actions { gap: 4px; }
@@ -547,7 +552,7 @@ footer a:last-child { margin-left: auto; }
   #rotation { padding-inline: 6px; }
   .scale { font-size: 11px; }
   .standings { --cols: 30px minmax(0,1fr) 60px; padding-inline: 9px; }
-  .grade,.headings span:nth-child(3),.cap > .lucide { display: none; }
+  #ranking .grade,#legend .grade,.headings span:nth-child(3),.cap > .lucide { display: none; }
 }
 /* One shared position keeps the marker reveal in step with the SVG. */
 @property --trace { syntax: "<number>"; inherits: true; initial-value: 1000; }
