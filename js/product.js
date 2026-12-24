@@ -28,6 +28,20 @@
   }
   window.addEventListener("scroll", scheduleTimeline, {passive: true});
   window.addEventListener("resize", scheduleTimeline);
+  const gradeBands = [
+    [95, "A+"], [90, "A"], [85, "A-"],
+    [80, "B+"], [75, "B"], [70, "B-"],
+    [65, "C+"], [60, "C"], [50, "C-"],
+    [40, "D+"], [35, "D"], [30, "D-"]
+  ];
+  function grade(value) {
+    return gradeBands.find(([minimum]) => value >= minimum)?.[1] ?? "E";
+  }
+  function gradeBadge(value) {
+    const letter = grade(value);
+    return `<bdi class="grade" data-grade="${letter[0]}">${letter}</bdi>`;
+  }
+
   const maths = [
     ["Term 1", "Number", 72], ["Term 2", "Algebra", 79],
     ["Term 3", "Probability", 75], ["Term 4", "Trigonometry", 88]
@@ -96,8 +110,8 @@
     button.style.left = `${x / 10}%`;
     button.style.setProperty("--x", x);
     button.style.top = `${y / 3}%`;
-    button.innerHTML = `<strong>${score}%</strong><span>${date}<em style="font-style:normal"> · ${task}</em></span>`;
-    button.setAttribute("aria-label",`${date} maths exam, ${task}: ${score}%`);
+    button.innerHTML = `<strong>${score}% ${gradeBadge(score)}</strong><span>${date}<em style="font-style:normal"> · ${task}</em></span>`;
+    button.setAttribute("aria-label",`${date} maths exam, ${task}: ${score}%, ${grade(score)}`);
     button.onfocus = button.onclick = () => {
       chart.parentElement.classList.add("explored");
       selectResult(index);
@@ -156,10 +170,6 @@
     { name: "Charlie Hall", handle: "charlieh", scores: [81.5,91,84] },
     { name: "Mia Patel", handle: "miap", scores: [78,86,79] }
   ];
-  function grade(value) {
-    const labels = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D"];
-    return labels.find((_, i) => value >= 95 - i * 5) || "E";
-  }
   function rank() {
     const i = subjectIndex();
     summary.querySelector("span").textContent = choicesBySubject[i].value;
@@ -186,13 +196,12 @@
       const position = place(score);
       const badge = position > 3 ? position : `<i class="lucide ${position === 1 ? "crown" : "medal"}" aria-hidden="true"></i>`;
       const initials = name.split(" ").map(word => word[0]).join("");
-      const letter = grade(score);
       return `<li data-handle="${handle}" data-place="${position}" class="${you ? "you" : ""}">
         <span class="place" aria-label="Rank ${position}">${badge}</span>
         <span class="student"><span class="avatar" aria-hidden="true">${initials}</span>
           <span>${name}${you ? " <em>You</em>" : ""}<small>@${handle}</small></span>
         </span>
-        <b class="grade" data-grade="${letter[0]}">${letter}</b>
+        ${gradeBadge(score)}
         <b class="score">${score.toFixed(1)}%</b>
       </li>`;
     }).join("");
@@ -249,7 +258,7 @@
     results[0].average = average;
     get("mark").style.setProperty("--fill", `${mark * 4}%`);
     get("mark").setAttribute("aria-valuetext", `${mark} out of 25`);
-    get("english").textContent = `${average.toFixed(1)}%`;
+    get("english").innerHTML = `${average.toFixed(1)}% ${gradeBadge(average)}`;
     get("points").textContent = `${mark} / 25`;
     get("targets").innerHTML = results.map(row =>
       `<div style="--tone:${colours[row.subject]}">${row.subject}<span>${row.average.toFixed(1)}% / ${row.target}% goal</span>
@@ -287,12 +296,12 @@
       slider.value = index;
       cursor.style.left = `${index / last * 100}%`;
       slider.setAttribute("aria-valuetext", `${terms[index]}, ` +
-        series.map(([name,, values]) => `${name} ${values[index]}%`).join(", "));
+        series.map(([name,, values]) => `${name} ${values[index]}% ${grade(values[index])}`).join(", "));
       series.forEach(([, , values], i) => {
         const score = values[index];
         cursor.children[i].style.top = `${100*y(score)}%`;
         const button = get("legend").children[i];
-        button.querySelector("b").textContent = `${score}%`;
+        button.querySelector("b").innerHTML = `${score}% ${gradeBadge(score)}`;
         const change = score - values[0];
         button.querySelector("small").textContent = index ? `${change > 0 ? "+" : ""}${change} pts vs T1` : "First exam";
       });
