@@ -1,855 +1,415 @@
-(function () {
-  var dataNode = document.getElementById("demo-data");
-  if (!dataNode) return;
-  var data;
-  try {
-    data = JSON.parse(dataNode.textContent);
-  } catch (error) {
-    return;
+(() => {
+  const get = id => document.getElementById(id);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  function move(node, frames, duration, delay = 0) {
+    if (!reduced.matches && node?.animate) {
+      node.animate(frames, {duration, delay, easing: "cubic-bezier(.3,0,.2,1)", fill: "backwards"});
+    }
   }
 
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  function letterGrade(value) {
-    if (value === null || !isFinite(value)) return null;
-    if (value >= 95) return "A+";
-    if (value >= 90) return "A";
-    if (value >= 85) return "A-";
-    if (value >= 80) return "B+";
-    if (value >= 75) return "B";
-    if (value >= 70) return "B-";
-    if (value >= 65) return "C+";
-    if (value >= 60) return "C";
-    if (value >= 55) return "C-";
-    if (value >= 50) return "D";
-    return "E";
+  // Follow the student's week as each example reaches the reading position.
+  const scene = document.querySelector(".scene");
+  const days = [...scene.querySelectorAll("article")];
+  let scheduled = false;
+  function updateTimeline() {
+    scheduled = false;
+    const box = scene.getBoundingClientRect();
+    const at = innerHeight * .64;
+    const progress = Math.min(1, Math.max(0, (at - box.top) / box.height));
+    const reached = days.map(day => day.querySelector("time").getBoundingClientRect().top < at);
+    scene.style.setProperty("--read", progress);
+    days.forEach((day, i) => day.classList.toggle("reached", reached[i]));
   }
-
-  function initWeek() {
-    var links = document.querySelectorAll(".days a");
-    var days = Array.from(links, function (link) { return document.querySelector(link.hash); });
-    var rail = document.querySelector(".days");
-    var current = -1;
-
-    function follow() {
-      var index = 0;
-      while (index < days.length - 1 && days[index + 1].getBoundingClientRect().top <= window.innerHeight * .42) {
-        index += 1;
-      }
-      if (index === current) return;
-      current = index;
-      links.forEach(function (link, i) {
-        if (i === index) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
-      });
-      rail.style.setProperty("--day", index);
-    }
-
-    follow();
-    window.addEventListener("scroll", follow, { passive: true });
-    window.addEventListener("resize", follow);
-
-    if (!("IntersectionObserver" in window)) return;
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("in-view");
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: .12 });
-    document.querySelectorAll(".tt, .chart__plot, .cal, .board__list, .duo__visual").forEach(function (demo) {
-      observer.observe(demo);
+  function scheduleTimeline() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(updateTimeline);
+  }
+  window.addEventListener("scroll", scheduleTimeline, {passive: true});
+  window.addEventListener("resize", scheduleTimeline);
+  const maths = [
+    ["Term 1", "Number", 72], ["Term 2", "Algebra", 79],
+    ["Term 3", "Probability", 75], ["Term 4", "Trigonometry", 88]
+  ];
+  const mathsAverage = maths.reduce((sum, [, , score]) => sum + score, 0) / maths.length;
+  const coordinates = maths.map(([, , score], i) => [95 + 270 * i, 232 - (score - 68) * 8]);
+  // Use the slopes of neighbouring results, flattening only at local extrema.
+  // This preserves the measured scores and never invents a peak between exams.
+  function curve(points) {
+    const slopes = points.slice(1).map(([x,y],i) => (y-points[i][1])/(x-points[i][0]));
+    const tangent = points.map((_,i) => {
+      if (i === 0) return slopes[0];
+      if (i === slopes.length) return slopes.at(-1);
+      const a = slopes[i-1], b = slopes[i];
+      return a*b > 0 ? 2*a*b/(a+b) : 0;
+    });
+    return points.slice(1).reduce((path,[x,y],i) => {
+      const [px,py] = points[i];
+      const dx = (x-px)/3;
+      return `${path} C${px+dx} ${py+dx*tangent[i]} ${x-dx} ${y-dx*tangent[i+1]} ${x} ${y}`;
+    }, `M${points[0]}`);
+  }
+  const line = curve([[0,214], ...coordinates, [1000,57]]);
+  get("line").setAttribute("d", line);
+  get("area").setAttribute("d", `${line} V300 H0 Z`);
+  function selectResult(index) {
+    [...get("results").children].forEach((item, i) => {
+      item.setAttribute("aria-pressed", String(index === i));
     });
   }
+  maths.forEach(([date, task, score], index) => {
+    const [x, y] = coordinates[index];
+    const button = document.createElement("button");
+    button.style.left = `${x / 10}%`;
+    button.style.setProperty("--x", x);
+    button.style.top = `${y / 3}%`;
+    button.innerHTML = `<strong>${score}%</strong><span>${date}<em style="font-style:normal"> · ${task}</em></span>`;
+    button.setAttribute("aria-label",`${date} maths exam, ${task}: ${score}%`);
+    button.onfocus = button.onpointerenter = button.onclick = () => selectResult(index);
+    get("results").append(button);
+  });
+  selectResult(maths.length - 1);
 
-  function initTrace() {
-    var graph = document.querySelector(".trace__graph");
-    if (!graph) return;
-    var marks = data.marks.filter(function (mark) { return mark.subject === "English"; });
-    var buttons = graph.querySelectorAll("button");
-    var tip = graph.querySelector(".trace__tip");
-    var average = document.querySelector("[data-average]");
-    var grade = average.nextElementSibling;
-    var total = 0;
-    var weight = 0;
-    buttons.forEach(function (button, index) {
-      var mark = marks[index];
-      weight += mark.weight;
-      total += mark.percent * mark.weight;
-      var weighted = total / weight;
-      button.setAttribute("aria-label", button.getAttribute("aria-label") + ", worth " + mark.weight + "%");
-      function show() {
-        if (button.getAttribute("aria-pressed") === "true") return;
-        var from = tip.getBoundingClientRect();
-        buttons.forEach(function (other) {
-          other.setAttribute("aria-pressed", String(other === button));
-        });
-        tip.firstElementChild.textContent = mark.name;
-        tip.querySelector("strong").textContent = mark.percent + "%";
-        tip.lastElementChild.textContent = mark.weight + "% weight";
-        average.textContent = weighted.toFixed(1) + "%";
-        grade.textContent = letterGrade(weighted);
-        grade.dataset.grade = grade.textContent.charAt(0);
-        graph.dataset.point = index;
-        if (!reduced.matches && tip.animate) {
-          var to = tip.getBoundingClientRect();
-          tip.animate([{ translate: (from.left - to.left) + "px " + (from.top - to.top) + "px" }, { translate: "0 0" }],
-            { duration: 360, easing: "cubic-bezier(.16, 1, .3, 1)" });
-          average.animate([{ transform: "translateY(8px)", opacity: .45 }, { transform: "none", opacity: 1 }], 240);
-        }
-      }
-      button.addEventListener("click", show);
-      button.addEventListener("focus", show);
-      button.addEventListener("pointerenter", function (event) {
-        if (event.pointerType === "mouse") show();
-      });
-    });
+  const colours = {
+    Maths: "#42b3ff", English: "#b49aff", Science: "#4fd4ad",
+    History: "#ff9874", Geography: "#d8c661", Music: "#f080bd"
+  };
+  const timetable = {
+    A: [["English", "B12 · Ms Li"], ["Science", "Lab 3 · Mr Singh"], ["History", "A08 · Ms Jones"]],
+    B: [["Maths", "A14 · Ms Ward"], ["History", "A08 · Ms Jones"], ["English", "B12 · Ms Li"]]
+  };
+  let rotation = "A";
+  function showMonday() {
+    get("rotation").firstChild.textContent = `Week ${rotation} `;
+    get("lessons").innerHTML = timetable[rotation].map(([name, room], i) =>
+      `<li style="--tone:${colours[name]}"><time>${["8:55","9:55","11:20"][i]}</time><b>${name}<small>${room}</small></b></li>`
+    ).join("");
   }
+  get("rotation").onclick = () => {
+    rotation = rotation === "A" ? "B" : "A";
+    showMonday();
+    move(get("lessons"), {clipPath:["inset(0 100% 0 0)", "inset(0)"]}, 300);
+  };
+  showMonday();
 
-  // ── Timetable ──────────────────────────────────────────────────────────────
-
-  function initTimetable() {
-    var table = document.querySelector("[data-tt]");
-    if (!table) return;
-    var readout = document.querySelector("[data-tt-readout]");
-    var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-week]"));
-    var days = data.timetable.days;
-    var periods = data.timetable.periods;
-    var todayIndex = data.timetable.todayIndex;
-    var breaks = data.timetable.breaks;
-    var scroller = document.querySelector("[data-tt-table]");
-    var figure = table.closest("figure");
-    var mobile = document.createElement("div");
-    mobile.className = "tt__mobile";
-    var chips = document.createElement("div");
-    chips.className = "seg tt__chips";
-    chips.setAttribute("role", "group");
-    chips.setAttribute("aria-label", "Timetable day");
-    var list = document.createElement("ol");
-    list.className = "tt__list";
-    mobile.appendChild(chips);
-    mobile.appendChild(list);
-    if (figure) figure.insertBefore(mobile, scroller ? scroller.nextSibling : null);
-    var dayButtons = [];
-    var currentRotation = data.timetable.rotationA;
-    var currentDay = todayIndex;
-
-    function renderDay(dayIndex) {
-      list.textContent = "";
-      var rotation = currentRotation;
-      for (var p2 = 0; p2 < periods.length; p2 += 1) {
-        if (p2 === 2 || p2 === 4) {
-          var brk = p2 === 2 ? breaks.after2 : breaks.after4;
-          var brkItem = document.createElement("li");
-          brkItem.className = "tt__listbreak";
-          var brkText = document.createElement("span");
-          brkText.textContent = brk.label + ", " + brk.from + " to " + brk.to;
-          brkItem.appendChild(brkText);
-          list.appendChild(brkItem);
-        }
-        var subject = rotation[dayIndex][p2];
-        var item = document.createElement("li");
-        item.className = "tt__listrow";
-        item.setAttribute("data-subject", subject);
-        item.innerHTML = '<span class="tt__listtime">' + periods[p2].start + '<span class="tt__listperiod">P' + periods[p2].n + '</span></span>' +
-          '<span class="tt__listbody"><span class="tt__subject">' + subject + '</span><span class="tt__meta">' + data.timetable.rooms[subject] + ", " + data.timetable.teachers[subject] + "</span></span>";
-        list.appendChild(item);
+  // Keep the walkthrough and leaderboard in sync.
+  const results = [
+    { subject: "English", average: 0, target: 85 },
+    { subject: "Maths", average: mathsAverage, target: 80 },
+    { subject: "Science", average: 89, target: 85 }
+  ];
+  const sharing = [true, true, true, true];
+  const filter = get("subject");
+  const summary = filter.querySelector("summary");
+  const choicesBySubject = [...filter.querySelectorAll("input")];
+  choicesBySubject.forEach(input => {
+    if (colours[input.value]) input.parentElement.style.setProperty("--tone", colours[input.value]);
+  });
+  const subjectIndex = () => choicesBySubject.findIndex(input => input.checked);
+  const classmates = [
+    { name: "Sam Lee", handle: "samlee", scores: [86,75.5,87] },
+    { name: "Charlie Hall", handle: "charlieh", scores: [81.5,91,84] },
+    { name: "Mia Patel", handle: "miap", scores: [78,86,79] }
+  ];
+  function grade(value) {
+    const labels = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D"];
+    return labels.find((_, i) => value >= 95 - i * 5) || "E";
+  }
+  function rank() {
+    const i = subjectIndex();
+    summary.querySelector("span").textContent = choicesBySubject[i].value;
+    summary.style.color = colours[choicesBySubject[i].value] || "";
+    const board = get("ranking");
+    const before = new Map([...board.children].map(row => [row.dataset.handle,row.offsetTop]));
+    const students = [...classmates];
+    get("share").checked = sharing[i];
+    if (sharing[i]) students.push({name: "Jordan Kim", handle: "jordank", scores: results.map(row => row.average), you: true});
+    const order = students.map(student => {
+      const scores = student.scores;
+      const value = i ? scores[i-1] : scores.reduce((sum,score) => sum + score, 0) / scores.length;
+      return {...student, score: Number(value.toFixed(1))};
+    }).sort((a,b) => b.score - a.score);
+    const me = order.find(row => row.you);
+    const place = score => order.findIndex(row => row.score === score) + 1;
+    get("stats").innerHTML = [
+      ["Your rank", me ? `#${place(me.score)} <small>of ${order.length}</small>` : "—"],
+      ["Your average", me ? `${me.score.toFixed(1)}%` : "—"],
+      ["Top average", `${order[0].score.toFixed(1)}%`],
+      ["Sharing", `${order.length} <small>people</small>`]
+    ].map(([label,value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+    board.innerHTML = order.map(({name, handle, score, you}) => {
+      const position = place(score);
+      const badge = position > 3 ? position : `<i class="lucide ${position === 1 ? "crown" : "medal"}" aria-hidden="true"></i>`;
+      const initials = name.split(" ").map(word => word[0]).join("");
+      const letter = grade(score);
+      return `<li data-handle="${handle}" data-place="${position}" class="${you ? "you" : ""}">
+        <span class="place" aria-label="Rank ${position}">${badge}</span>
+        <span class="student"><span class="avatar" aria-hidden="true">${initials}</span>
+          <span>${name}${you ? " <em>You</em>" : ""}<small>@${handle}</small></span>
+        </span>
+        <b class="grade" data-grade="${letter[0]}">${letter}</b>
+        <b class="score">${score.toFixed(1)}%</b>
+      </li>`;
+    }).join("");
+    // Animate from the old rank to the new one, even when a row leaves the board.
+    for (const row of board.children) {
+      const previous = before.get(row.dataset.handle);
+      if (previous === undefined) continue;
+      const distance = previous - row.offsetTop;
+      if (distance) {
+        move(row, {transform: [`translateY(${distance}px)`, "translateY(0)"]}, 480);
       }
-      dayButtons.forEach(function (button, index) {
-        button.setAttribute("aria-pressed", String(index === dayIndex));
-      });
     }
-
-    days.forEach(function (day, index) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "seg__btn";
-      button.textContent = day;
-      button.setAttribute("aria-pressed", String(index === todayIndex));
-      button.addEventListener("click", function () {
-        currentDay = index;
-        renderDay(index);
-      });
-      chips.appendChild(button);
-      dayButtons.push(button);
-    });
-    buildWeek("A");
-    document.documentElement.classList.add("tt-ready");
-
-    function cellFor(rotation, dayIndex, periodIndex) {
-      var subject = rotation[dayIndex][periodIndex];
-      var room = data.timetable.rooms[subject];
-      var teacher = data.timetable.teachers[subject];
-      var cell = document.createElement("td");
-      cell.className = "tt__cell" + (dayIndex === todayIndex ? " tt__cell--today" : "");
-      cell.tabIndex = -1;
-      cell.setAttribute("role", "gridcell");
-      cell.setAttribute("data-subject", subject);
-      cell.setAttribute("data-room", room);
-      cell.setAttribute("data-teacher", teacher);
-      cell.setAttribute("data-day", String(dayIndex));
-      cell.setAttribute("data-period", String(periodIndex));
-      cell.setAttribute("aria-label", days[dayIndex] + ", period " + periods[periodIndex].n + ", " + subject + ", " + room + ", " + teacher);
-
-      var name = document.createElement("span");
-      name.className = "tt__subject";
-      name.textContent = subject;
-      var meta = document.createElement("span");
-      meta.className = "tt__meta";
-      meta.textContent = room + ", " + teacher;
-      cell.appendChild(name);
-      cell.appendChild(meta);
-      return cell;
-    }
-
-    function describe(cell) {
-      var dayIndex = Number(cell.getAttribute("data-day"));
-      var periodIndex = Number(cell.getAttribute("data-period"));
-      return days[dayIndex] + ", period " + periods[periodIndex].n + ", " + cell.getAttribute("data-subject") + ", " + cell.getAttribute("data-room") + ", " + cell.getAttribute("data-teacher");
-    }
-
-    function buildWeek(letter) {
-      var rotation = letter === "B" ? data.timetable.rotationB : data.timetable.rotationA;
-      currentRotation = rotation;
-      renderDay(currentDay);
-      var head = table.querySelector("thead tr");
-      var body = table.querySelector("tbody");
-      body.textContent = "";
-
-      head.querySelectorAll("th").forEach(function (th, index) {
-        if (index === 0) return;
-        th.textContent = days[index - 1];
-        th.classList.toggle("tt__today", index - 1 === todayIndex);
-        if (index - 1 === todayIndex) {
-          var mark = document.createElement("span");
-          mark.className = "tt__todaymark";
-          mark.textContent = "Today";
-          th.appendChild(mark);
-        }
-      });
-
-      for (var p = 0; p < periods.length; p += 1) {
-        var row = document.createElement("tr");
-        var head1 = document.createElement("th");
-        head1.scope = "row";
-        var num = document.createElement("span");
-        num.className = "tt__num";
-        num.textContent = periods[p].n;
-        var time = document.createElement("span");
-        time.className = "tt__time";
-        time.textContent = periods[p].start;
-        head1.appendChild(num);
-        head1.appendChild(time);
-        row.appendChild(head1);
-        for (var d = 0; d < days.length; d += 1) row.appendChild(cellFor(rotation, d, p));
-        body.appendChild(row);
-
-        if (p === 1) body.appendChild(breakRow(breaks.after2));
-        if (p === 3) body.appendChild(breakRow(breaks.after4));
-      }
-
-      var first = body.querySelector(".tt__cell--today") || body.querySelector(".tt__cell");
-      if (first) first.tabIndex = 0;
-      updateReadout(first);
-      table.setAttribute("role", "grid");
-    }
-
-    function breakRow(brk) {
-      var row = document.createElement("tr");
-      row.className = "tt__breakrow";
-      var cell = document.createElement("td");
-      cell.className = "tt__break";
-      cell.colSpan = days.length + 1;
-      var label = document.createElement("span");
-      label.textContent = brk.label + ", " + brk.from + " to " + brk.to;
-      cell.appendChild(label);
-      row.appendChild(cell);
-      return row;
-    }
-
-    function updateReadout(cell) {
-      if (!readout || !cell) return;
-      readout.textContent = describe(cell);
-    }
-
-    table.addEventListener("mouseover", function (event) {
-      var cell = event.target.closest(".tt__cell");
-      if (cell) updateReadout(cell);
-    });
-
-    table.addEventListener("focusin", function (event) {
-      var cell = event.target.closest(".tt__cell");
-      if (cell) updateReadout(cell);
-    });
-
-    table.addEventListener("keydown", function (event) {
-      var cell = event.target.closest(".tt__cell");
-      if (!cell) return;
-      var moves = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
-      var move = moves[event.key];
-      if (!move) return;
-      var dayIndex = Number(cell.getAttribute("data-day")) + move[1];
-      var periodIndex = Number(cell.getAttribute("data-period")) + move[0];
-      var next = table.querySelector('[data-day="' + dayIndex + '"][data-period="' + periodIndex + '"]');
-      if (!next) return;
+  }
+  filter.onchange = rank;
+  function closeFilter() {
+    filter.open = false;
+    summary.focus({preventScroll:true});
+  }
+  filter.querySelector("fieldset").onclick = event => {
+    if (event.target.matches("input")) closeFilter();
+  };
+  filter.onkeydown = event => {
+    if (event.key === "Escape" || (event.key === "Enter" && event.target.matches("input"))) {
       event.preventDefault();
-      cell.tabIndex = -1;
-      next.tabIndex = 0;
-      next.focus();
-    });
-
-    buttons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        buttons.forEach(function (other) {
-          other.setAttribute("aria-pressed", String(other === button));
-        });
-        buildWeek(button.getAttribute("data-week"));
-      });
-    });
-  }
-
-  // ── Chart ──────────────────────────────────────────────────────────────────
-
-  function initChart() {
-    var plot = document.querySelector("[data-chart]");
-    if (!plot) return;
-    var valueOut = document.querySelector("[data-chart-value]");
-    var deltaOut = document.querySelector("[data-chart-delta]");
-    var rowsOut = document.querySelector("[data-chart-rows]");
-    var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-range]"));
-    var svgNS = "http://www.w3.org/2000/svg";
-
-    var marks = data.marks;
-    var series = data.series;
-    var ranges = {
-      "1m": function (d) {
-        return d >= "2026-10-24";
-      },
-      "3m": function (d) {
-        return d >= "2026-08-24";
-      },
-      all: function () {
-        return true;
-      },
-    };
-
-    var W = 640;
-    var H = 320;
-    var pad = { top: 16, right: 14, bottom: 28, left: 40 };
-
-    function timeValue(date) {
-      return Date.parse(date + "T00:00:00Z");
+      closeFilter();
     }
-
-    function render(range) {
-      var keep = ranges[range] || ranges.all;
-      var plotted = series.map(function (point, index) {
-        return { point: point, mark: marks[index] };
-      }).filter(function (row) {
-        return keep(row.point.date);
-      });
-      if (plotted.length < 2) plotted = series.map(function (point, index) { return { point: point, mark: marks[index] }; }).slice(-2);
-      var points = plotted.map(function (row) { return row.point; });
-
-      var x0 = timeValue(points[0].date);
-      var x1 = timeValue(points[points.length - 1].date);
-      if (x1 === x0) x1 = x0 + 86400000;
-      var values = points.map(function (p) {
-        return p.average;
-      });
-      var lo = Math.floor(Math.min.apply(null, values) - 2);
-      var hi = Math.ceil(Math.max.apply(null, values) + 2);
-
-      var x = function (date) {
-        return pad.left + ((timeValue(date) - x0) / (x1 - x0)) * (W - pad.left - pad.right);
-      };
-      var y = function (value) {
-        return pad.top + (1 - (value - lo) / (hi - lo)) * (H - pad.top - pad.bottom);
-      };
-
-      var path = points
-        .map(function (point, index) {
-          return (index ? "L" : "M") + x(point.date).toFixed(1) + " " + y(point.average).toFixed(1);
-        })
-        .join(" ");
-      var area = path + " L" + x(points[points.length - 1].date).toFixed(1) + " " + (H - pad.bottom) + " L" + x(points[0].date).toFixed(1) + " " + (H - pad.bottom) + " Z";
-
-      var gridLines = "";
-      for (var i = 0; i <= 3; i += 1) {
-        var value = Math.round(lo + ((hi - lo) / 3) * i);
-        var gy = y(value).toFixed(1);
-        gridLines += '<line class="chart__grid" x1="' + pad.left + '" x2="' + (W - pad.right) + '" y1="' + gy + '" y2="' + gy + '"/>';
-        gridLines += '<text class="chart__tick" x="' + (pad.left - 8) + '" y="' + (+gy + 4) + '" text-anchor="end">' + value + "%</text>";
-      }
-
-      var monthLabels = "";
-      var seen = {};
-      var lastTickX = -Infinity;
-      points.forEach(function (point) {
-        var month = point.date.slice(0, 7);
-        if (seen[month]) return;
-        seen[month] = true;
-        var tickX = x(point.date);
-        if (tickX - lastTickX < 68) return;
-        lastTickX = tickX;
-        var label = new Date(point.date + "T00:00:00Z").toLocaleString("en-AU", { month: "short", timeZone: "UTC" });
-        monthLabels += '<text class="chart__tick" x="' + tickX.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + label + "</text>";
-      });
-
-      var dots = points
-        .map(function (point) {
-          return '<circle class="chart__dot" cx="' + x(point.date).toFixed(1) + '" cy="' + y(point.average).toFixed(1) + '" r="2.6"><title>' + point.date + ": " + point.average + "%</title></circle>";
-        })
-        .join("");
-
-      plot.innerHTML =
-        '<svg class="chart__svg" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true">' +
-        gridLines +
-        monthLabels +
-        '<path class="chart__area" d="' + area + '"/>' +
-        '<path class="chart__line" pathLength="1" d="' + path + '"/>' +
-        dots +
-        "</svg>";
-
-      plot.setAttribute("aria-label", "Weighted average over time, " + points[0].average + " to " + points[points.length - 1].average + " per cent across " + points.length + " plotted marks");
-      if (valueOut) valueOut.textContent = points[points.length - 1].average.toFixed(1) + "%";
-      if (deltaOut) {
-        var delta = points[points.length - 1].average - points[0].average;
-        deltaOut.textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + "% over " + points.length + " marks";
-        deltaOut.classList.toggle("is-down", delta < 0);
-      }
-      if (rowsOut) {
-        rowsOut.textContent = "";
-        plotted.forEach(function (entry) {
-          var row = document.createElement("tr");
-          var mark = entry.mark || {};
-          [
-            entry.point.date,
-            (mark.subject ? mark.subject + ", " : "") + (mark.name || ""),
-            (mark.percent !== undefined ? mark.percent + "%" : ""),
-            entry.point.average + "%",
-          ].forEach(function (text) {
-            var cell = document.createElement("td");
-            cell.textContent = text;
-            row.appendChild(cell);
-          });
-          rowsOut.appendChild(row);
-        });
-      }
+    if (event.key === "ArrowDown" && event.target === summary) {
+      event.preventDefault();
+      filter.open = true;
+      choicesBySubject[subjectIndex()].focus();
     }
+  };
+  document.addEventListener("pointerdown", event => {
+    if (!filter.contains(event.target)) filter.open = false;
+  });
+  filter.addEventListener("focusout",event => {
+    if (event.relatedTarget && !filter.contains(event.relatedTarget)) filter.open = false;
+  });
+  get("share").onchange = () => {
+    sharing[subjectIndex()] = get("share").checked;
+    rank();
+  };
 
-    buttons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        buttons.forEach(function (other) {
-          other.setAttribute("aria-pressed", String(other === button));
-        });
-        render(button.getAttribute("data-range"));
-      });
-    });
-
-    render("all");
-
-  }
-
-  // ── Calendar ───────────────────────────────────────────────────────────────
-
-  function initCalendar() {
-    var buttons = Array.prototype.slice.call(document.querySelectorAll(".cal__task"));
-    var count = document.querySelector("[data-cal-count]");
-    var lastOut = document.querySelector("[data-cal-last]");
-    var loggedOut = document.querySelector("[data-cal-logged]");
-    var nextOut = document.querySelector("[data-cal-next]");
-    if (!buttons.length) return;
-
-    function shortDate(date, empty) {
-      if (!date) return empty;
-      var parts = date.split("-");
-      return new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2])).toLocaleDateString("en-AU", {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-      });
-    }
-
-    function update() {
-      var keys = {};
-      buttons.forEach(function (button) {
-        keys[button.getAttribute("data-key")] = button.getAttribute("aria-pressed") === "true";
-      });
-      var total = Object.keys(keys).length;
-      var logged = Object.keys(keys).filter(function (key) {
-        return keys[key];
-      }).length;
-      var left = total - logged;
-      if (count) count.textContent = left === 0 ? "All logged" : left + " due";
-      if (loggedOut) loggedOut.textContent = logged + " of " + total;
-
-      var nextDate = null;
-      var lastDate = null;
-      buttons.forEach(function (button) {
-        var date = String(button.getAttribute("data-key") || "").slice(0, 10);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-        if (button.getAttribute("aria-pressed") === "true") {
-          if (!lastDate || date > lastDate) lastDate = date;
-        } else if (!nextDate || date < nextDate) {
-          nextDate = date;
-        }
-      });
-      if (nextOut) nextOut.textContent = shortDate(nextDate, "None");
-      if (lastOut) lastOut.textContent = shortDate(lastDate, "None yet");
-      buttons.forEach(function (button) {
-        var day = button.closest(".cal__day");
-        if (day) day.classList.toggle("cal__day--logged", !day.querySelector('[aria-pressed="false"]'));
-      });
-    }
-
-    buttons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        var key = button.getAttribute("data-key");
-        var next = button.getAttribute("aria-pressed") !== "true";
-        buttons.forEach(function (other) {
-          if (other.getAttribute("data-key") === key) other.setAttribute("aria-pressed", String(next));
-        });
-        update();
-      });
-    });
-
+  const choices = document.querySelectorAll(".choices button");
+  choices.forEach(button => button.onclick = () => {
+    results[0].target = parseInt(button.textContent, 10);
+    choices.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
     update();
+  });
+
+  function update() {
+    const mark = get("mark").valueAsNumber;
+    const average = 100 * ((16 / 20) * 20 + (mark / 25) * 30) / 50;
+    results[0].average = average;
+    get("mark").style.setProperty("--fill", `${mark * 4}%`);
+    get("mark").setAttribute("aria-valuetext", `${mark} out of 25`);
+    get("english").textContent = `${average.toFixed(1)}%`;
+    get("points").textContent = `${mark} / 25`;
+    get("targets").innerHTML = results.map(row =>
+      `<div style="--tone:${colours[row.subject]}">${row.subject}<span>${row.average.toFixed(1)}% / ${row.target}% goal</span>
+        <i style="--value:${row.average}%;--target:${row.target}%"></i></div>`
+    ).join("");
+    const required = +(2 * results[0].target - average).toFixed(1);
+    get("need").textContent = required + "%";
+    get("need").parentElement.style.setProperty("--need", `${Math.min(100, required)}%`);
+    get("exam-label").textContent = required > 100 ? "Beyond the available marks" : "Needed on the final";
+    get("exam-note").textContent = required > 100
+      ? `A perfect exam score would take your average to ${(50 + average/2).toFixed(1)}%.`
+      : `Your exam counts for 50%. You’re averaging ${average.toFixed(1)}% so far.`;
+    rank();
   }
 
-  // ── Leaderboard ────────────────────────────────────────────────────────────
-  // The app's own board: a summary strip, a column head and rows of rank, avatar, name, grade and
-  // average. The demo adds the one thing a marketing page can: a request you can send and accept in
-  // place. Nothing but a username exists for a friend until they accept.
-
-  function initBoard() {
-    var card = document.querySelector("[data-board]");
-    if (!card || !data.students) return;
-    var list = card.querySelector("[data-board-list]");
-    var status = card.querySelector("[data-board-status]");
-    var summary = card.querySelector("[data-board-summary]");
-    var form = card.querySelector("[data-board-form]");
-    var input = card.querySelector("#board-handle");
-    var note = card.querySelector("[data-board-note]");
-    var select = card.querySelector("[data-board-subject]");
-    var pendingBox = card.querySelector("[data-board-pending]");
-    var pendingTitle = card.querySelector("[data-board-pending-title]");
-    var acceptButton = card.querySelector("[data-board-accept]");
-
-    var labels = {
-      english: "English",
-      maths: "Mathematics",
-      science: "Science",
-      history: "History",
-      geography: "Geography",
+  function analytics() {
+    const terms = maths.map(([term]) => term);
+    const last = terms.length - 1;
+    const series = [
+      ["Maths", colours.Maths, maths.map(([, , score]) => score)],
+      ["English", colours.English, [86,83,84,76]],
+      ["Science", colours.Science, [64,81,85,83]]
+    ];
+    get("axis").innerHTML = [100,90,80,70,60].map(n => `<span>${n}%</span>`).join("");
+    get("months").innerHTML = terms.map(m => `<span>${m}</span>`).join("");
+    const graph = get("series").querySelector("svg");
+    const slider = get("month");
+    const cursor = get("cursor");
+    let focus = -1;
+    const y = value => (100 - value) / 40;
+    function inspect(index) {
+      slider.value = index;
+      cursor.style.left = `${index / last * 100}%`;
+      slider.setAttribute("aria-valuetext", `${terms[index]}, ` +
+        series.map(([name,, values]) => `${name} ${values[index]}%`).join(", "));
+      series.forEach(([, , values], i) => {
+        const score = values[index];
+        cursor.children[i].style.top = `${100*y(score)}%`;
+        const button = get("legend").children[i];
+        button.querySelector("b").textContent = `${score}%`;
+        const change = score - values[0];
+        button.querySelector("small").textContent = index ? `${change > 0 ? "+" : ""}${change} pts vs T1` : "First exam";
+      });
+      get("months").querySelectorAll("span").forEach((item,i) => item.classList.toggle("active", i === index));
+    }
+    function highlight(index) {
+      focus = index;
+      get("compare").setAttribute("aria-pressed", String(focus === -1));
+      series.forEach((_,i) => {
+        const dim = i !== focus && focus !== -1;
+        graph.children[i].classList.toggle("dim",dim);
+        cursor.children[i].classList.toggle("dim",dim);
+        get("legend").children[i].setAttribute("aria-pressed",String(i === focus));
+      });
+    }
+    series.forEach(([name,color,values],i) => {
+      const pts = values.map(v => y(v)*260);
+      const d = curve(pts.map((py,j) => [j*300,py]));
+      graph.insertAdjacentHTML("beforeend",`<g stroke="${color}"><path d="${d}" vector-effect="non-scaling-stroke"/>
+        ${pts.map((py,j)=>`<path d="M${j*300} ${py}h.01" stroke-width="7" vector-effect="non-scaling-stroke"/>`).join("")}</g>`);
+      cursor.insertAdjacentHTML("beforeend",`<i style="color:${color}"></i>`);
+      const button = document.createElement("button");
+      button.style.setProperty("--key", color);
+      button.innerHTML = `${name}<b></b><small></small>`;
+      button.onclick = () => highlight(focus === i ? -1 : i);
+      get("legend").append(button);
+    });
+    get("compare").onclick = () => highlight(-1);
+    slider.oninput = () => inspect(slider.valueAsNumber);
+    slider.onpointermove = event => {
+      if (event.pointerType === "mouse" && !event.buttons) {
+        inspect(Math.max(0,Math.min(last,Math.round(last*event.offsetX / slider.clientWidth))));
+      }
     };
-    var you = null;
-    var accepted = [];
-    var candidates = [];
-    data.students.forEach(function (student) {
-      if (student.you) you = student;
-      else if (student.accepted) accepted.push(student);
-      else candidates.push(student);
-    });
-    if (!you || !list || !form) return;
-
-    var pending = null;
-    var subject = "all";
-
-    function initials(name) {
-      var parts = String(name || "").split(/[^A-Za-z0-9]+/).filter(Boolean);
-      if (!parts.length) return "?";
-      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-      return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
-    }
-
-    function valueFor(student) {
-      return subject === "all" ? student.overall : student.subjects[subject];
-    }
-
-    function members() {
-      return [you].concat(accepted);
-    }
-
-    function ranked() {
-      return members().sort(function (a, b) {
-        var difference = valueFor(b) - valueFor(a);
-        return difference !== 0 ? difference : a.name.localeCompare(b.name);
-      });
-    }
-
-    function ordinal(value) {
-      var rest = value % 100;
-      if (rest >= 11 && rest <= 13) return value + "th";
-      return value + (["th", "st", "nd", "rd"][value % 10] || "th");
-    }
-
-    function subjectLabel() {
-      return subject === "all" ? "all subjects" : labels[subject];
-    }
-
-    function rowFor(student, rank) {
-      var entry = document.createElement("li");
-      entry.className = "leaderboard-entry" + (student.you ? " leaderboard-entry--you" : "");
-      if (student.you) entry.setAttribute("aria-current", "true");
-
-      var row = document.createElement("div");
-      row.className = "leaderboard-entry-summary";
-
-      var rankCell = document.createElement("div");
-      rankCell.className = "lb-rank";
-      if (rank <= 3) {
-        var medal = document.createElement("span");
-        medal.className = "lb-medal v2-only";
-        medal.setAttribute("data-place", String(rank));
-        medal.textContent = String(rank);
-        rankCell.appendChild(medal);
-      } else {
-        var rankNumber = document.createElement("span");
-        rankNumber.className = "lb-rank-v2 v2-only";
-        rankNumber.textContent = String(rank);
-        rankCell.appendChild(rankNumber);
-      }
-
-      var avatar = document.createElement("span");
-      avatar.className = "lb-avatar v2-only";
-      avatar.setAttribute("aria-hidden", "true");
-      avatar.textContent = initials(student.name);
-
-      var info = document.createElement("div");
-      info.className = "lb-info";
-      var name = document.createElement("div");
-      name.className = "lb-name";
-      name.textContent = student.name;
-      if (student.you) {
-        name.appendChild(document.createTextNode(" "));
-        var badge = document.createElement("span");
-        badge.className = "badge";
-        badge.textContent = "You";
-        name.appendChild(badge);
-      }
-      var meta = document.createElement("div");
-      meta.className = "lb-meta";
-      var handle = document.createElement("span");
-      handle.className = "lb-handle";
-      handle.textContent = "@" + student.handle;
-      meta.appendChild(handle);
-      meta.appendChild(document.createTextNode(", " + Object.keys(student.subjects).length + " subjects"));
-      info.appendChild(name);
-      info.appendChild(meta);
-
-      var gradeCell = document.createElement("span");
-      gradeCell.className = "lb-grade v2-only";
-      var grade = letterGrade(valueFor(student));
-      if (grade) {
-        var pill = document.createElement("span");
-        pill.className = "v2-grade";
-        pill.setAttribute("data-grade", grade.charAt(0));
-        pill.textContent = grade;
-        gradeCell.appendChild(pill);
-      }
-
-      var score = document.createElement("div");
-      score.className = "lb-score";
-      var average = document.createElement("div");
-      average.className = "lb-average";
-      average.textContent = valueFor(student).toFixed(1) + "%";
-      score.appendChild(average);
-
-      row.appendChild(rankCell);
-      row.appendChild(avatar);
-      row.appendChild(info);
-      row.appendChild(gradeCell);
-      row.appendChild(score);
-      entry.appendChild(row);
-      return entry;
-    }
-
-    function titleCase(text) {
-      return text.charAt(0).toUpperCase() + text.slice(1);
-    }
-
-    // "4" with the app's quieter " people" beside it, the way the app's Sharing cell reads.
-    function sharing(count) {
-      var fragment = document.createDocumentFragment();
-      fragment.appendChild(document.createTextNode(String(count)));
-      var of = document.createElement("span");
-      of.className = "lb-stat-of";
-      of.textContent = count === 1 ? " person" : " people";
-      fragment.appendChild(of);
-      return fragment;
-    }
-
-    function stat(label, valueNode, subText) {
-      var cell = document.createElement("div");
-      cell.className = "lb-stat";
-      var labelNode = document.createElement("div");
-      labelNode.className = "lb-stat-label";
-      labelNode.textContent = label;
-      var value = document.createElement("div");
-      value.className = "lb-stat-value";
-      if (typeof valueNode === "string") value.textContent = valueNode;
-      else value.appendChild(valueNode);
-      var sub = document.createElement("div");
-      sub.className = "lb-stat-sub";
-      sub.textContent = subText;
-      cell.appendChild(labelNode);
-      cell.appendChild(value);
-      cell.appendChild(sub);
-      return cell;
-    }
-
-    function renderSummary(order) {
-      if (!summary) return;
-      var place = order.indexOf(you) + 1;
-      var top = order[0];
-      var mine = valueFor(you);
-      var grade = letterGrade(mine);
-      var gap = top ? valueFor(top) - mine : 0;
-      var mineValue = document.createDocumentFragment();
-      mineValue.appendChild(document.createTextNode(mine.toFixed(1) + "% "));
-      if (grade) {
-        var pill = document.createElement("span");
-        pill.className = "v2-grade";
-        pill.setAttribute("data-grade", grade.charAt(0));
-        pill.textContent = grade;
-        mineValue.appendChild(pill);
-      }
-
-      summary.textContent = "";
-      summary.appendChild(
-        stat("Your rank", "#" + place + " of " + order.length, place === 1 ? "Top of the board" : gap.toFixed(1) + "% behind #1")
-      );
-      summary.appendChild(stat("Your average", mineValue, "Over " + Object.keys(you.subjects).length + " subjects"));
-      summary.appendChild(stat("Top average", top ? valueFor(top).toFixed(1) + "%" : "—", top ? top.name : ""));
-      summary.appendChild(stat("Sharing", sharing(order.length), titleCase(subjectLabel())));
-      summary.hidden = false;
-    }
-
-    var positions = new Map();
-    function render(options) {
-      options = options || {};
-      var previous = new Map();
-      if (positions.size) list.classList.add("sorted");
-      if (!reduced.matches && list.animate) {
-        positions.forEach(function (entry, student) {
-          previous.set(student, entry.getBoundingClientRect().top - list.getBoundingClientRect().top);
-        });
-      }
-      list.textContent = "";
-      var order = ranked();
-      var place = order.indexOf(you) + 1;
-      order.forEach(function (student, index) {
-        var entry = rowFor(student, index + 1);
-        positions.set(student, entry);
-        if (options.focusHandle && student.handle === options.focusHandle) {
-          entry.tabIndex = -1;
-          entry.classList.add("is-new");
-          window.setTimeout(function () {
-            entry.classList.remove("is-new");
-          }, 1800);
-          list.appendChild(entry);
-          entry.focus();
-          return;
-        }
-        list.appendChild(entry);
-      });
-      renderSummary(order);
-      if (previous.size) {
-        var top = list.getBoundingClientRect().top;
-        previous.forEach(function (before, student) {
-          var entry = positions.get(student);
-          var distance = before - (entry.getBoundingClientRect().top - top);
-          if (distance) entry.animate([{ transform: "translateY(" + distance + "px)" }, { transform: "none" }],
-            { duration: 480, easing: "cubic-bezier(.2, .8, .2, 1)" });
-        });
-      }
-      status.textContent =
-        (options.message ? options.message + " " : "") +
-        "Ranked on " + subjectLabel() + ". You are " + ordinal(place) + " of " + order.length + ".";
-    }
-
-    function handleList() {
-      var handles = candidates.map(function (student) {
-        return "@" + student.handle;
-      });
-      if (!handles.length) return "";
-      if (handles.length === 1) return handles[0];
-      return handles.slice(0, -1).join(", ") + " or " + handles[handles.length - 1];
-    }
-
-    var defaultNote = "Usernames in this demo: " + handleList() + ".";
-
-    function handleFrom(raw) {
-      return String(raw || "").trim().replace(/^@+/, "").toLowerCase();
-    }
-
-    function onBoard(handle) {
-      return members().some(function (student) {
-        return student.handle === handle;
-      });
-    }
-
-    if (select) {
-      select.addEventListener("change", function () {
-        subject = select.value || "all";
-        render();
-      });
-    }
-
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      var handle = handleFrom(input.value);
-      if (!handle) {
-        note.textContent = "Type the username first.";
-        input.focus();
-        return;
-      }
-      if (pending && pending.handle === handle) {
-        note.textContent = "@" + handle + " has your request. Accept it to see what changes.";
-        return;
-      }
-      if (onBoard(handle)) {
-        note.textContent = "@" + handle + " is already on your board.";
-        return;
-      }
-      var candidate = null;
-      candidates.forEach(function (student) {
-        if (student.handle === handle) candidate = student;
-      });
-      if (!candidate) {
-        note.textContent = "No account @" + handle + " in this demo. " + defaultNote;
-        return;
-      }
-      pending = candidate;
-      input.value = "";
-      note.textContent = "They accept, then you both appear. Until then, nothing of theirs is on this list.";
-      pendingTitle.textContent = "Waiting on @" + handle;
-      acceptButton.textContent = "Accept as @" + handle;
-      pendingBox.hidden = false;
-      status.textContent = "Request sent to @" + handle + ". Your board has not changed.";
-      acceptButton.focus();
-    });
-
-    acceptButton.addEventListener("click", function () {
-      if (!pending) return;
-      var student = pending;
-      pending = null;
-      accepted.push(student);
-      pendingBox.hidden = true;
-      note.textContent = defaultNote;
-      render({ focusHandle: student.handle, message: student.name + " accepted." });
-    });
-
-    render();
-    form.hidden = false;
+    highlight(-1);
+    inspect(last);
   }
 
-  initTrace();
-  initTimetable();
-  initBoard();
-  initChart();
-  initCalendar();
-  initWeek();
+  function dailyView() {
+    const day = new Date();
+    const offset = (day.getDay()+6)%7;
+    const weekend = offset >= 5;
+    if (weekend) day.setDate(day.getDate()+7-offset);
+    const week = Math.floor((Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())-Date.UTC(2026,1,2))/604800000);
+    const date = day.toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"});
+    get("date").textContent = weekend ? `Next school day · ${date}` : date;
+    get("week-letter").textContent = `Week ${week % 2 ? "B" : "A"}`;
+    const courses = [
+      ["English","B12","Ms Li","book"],["Science","Lab 3","Mr Singh","flask"],
+      ["History","A08","Ms Jones","history"],["Maths","A14","Ms Ward","calc"],
+      ["Geography","C02","Mr Ali","pin"],["Music","D03","Ms Chen","music"]
+    ];
+    const slots = [[535,595],[595,655],[680,740],[740,800],[840,880],[880,915]];
+    const format = (t, clock = false) => {
+      const hour = Math.floor(t/60);
+      return `${clock ? hour%12 || 12 : hour}:${String(t%60).padStart(2,"0")}`;
+    };
+    const lessons = slots.map((_,i) => courses[(i + day.getDay()-1 + (week%2 ? 3 : 0)) % courses.length]);
+    const list = get("classes");
+    list.innerHTML = lessons.map(([name,room,teacher,icon], i) =>
+      `<li style="--tone:${colours[name]}"><button type="button">
+       <small><span>${i+1}</span>${format(slots[i][0])} – ${format(slots[i][1])}</small>
+       <b><i class="lucide ${icon}" aria-hidden="true"></i>${name}</b>
+       <span>${room} · ${teacher}</span></button></li>`).join("");
+    const slider = get("minute");
+    const track = document.querySelector(".track");
+    // Each period spans its own card, regardless of lesson duration.
+    // On smaller screens the six segments stay in timetable reading order.
+    let segments;
+    function layoutTrack() {
+      const width = track.getBoundingClientRect().width;
+      if (!width) return;
+      const gap = parseFloat(getComputedStyle(list).columnGap);
+      const stride = (width + gap) / slots.length;
+      segments = slots.map(([start,end],i) => ({
+        start, end, left: i*stride, right: (i+1)*stride-gap
+      }));
+      // Match timetable.js buildCardAlignedBlendGradient for equal-width cards.
+      // Centre each blend in the gutter between the corresponding cards.
+      const pad = Math.min(width * .022, stride * .28);
+      const stops = segments.map(({left,right},i) => {
+        const start = i === 0 ? 0 : left - gap/2 + pad;
+        const end = i === segments.length-1 ? width : right + gap/2 - pad;
+        return `${colours[lessons[i][0]]} ${start}px ${end}px`;
+      });
+      track.style.setProperty("--palette",`linear-gradient(to right, ${stops.join(",")})`);
+      showTime();
+    }
+    function position(t) {
+      const i = segments.findLastIndex(s => t >= s.start);
+      const {start,end,left,right} = segments[i];
+      if (t <= end) return left + (right-left)*(t-start)/(end-start);
+      const next = segments[i+1];
+      return right + (next.left-right)*(t-end)/(next.start-end);
+    }
+    // Invert the same geometry for dragging. Keyboard steps remain one minute.
+    function scrub(event) {
+      const bounds = track.getBoundingClientRect();
+      const x = Math.max(0, Math.min(bounds.width,event.clientX-bounds.left));
+      const i = segments.findLastIndex(s => x >= s.left);
+      const {start,end,left,right} = segments[i];
+      const next = segments[i+1];
+      const minute = x <= right || !next
+        ? start + (end-start)*(x-left)/(right-left)
+        : end + (next.start-end)*(x-right)/(next.left-right);
+      slider.value = Math.round(minute);
+      showTime();
+    }
+    track.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      slider.focus({preventScroll:true});
+      track.setPointerCapture(event.pointerId);
+      track.classList.add("dragging");
+      scrub(event);
+    };
+    track.onpointermove = event => {
+      if (track.hasPointerCapture(event.pointerId)) scrub(event);
+    };
+    track.onlostpointercapture = () => track.classList.remove("dragging");
+    list.querySelectorAll("button").forEach((button,i) => {
+      button.onclick = () => {
+        slider.value = slots[i][0];
+        showTime();
+      };
+    });
+    function showTime() {
+      const t = slider.valueAsNumber;
+      track.style.setProperty("--fill", `${position(t)}px`);
+      const time = `${format(t,true)} ${t<720 ? "am" : "pm"}`;
+      get("hour").textContent = time;
+      slider.setAttribute("aria-valuetext", time);
+      const current = slots.findIndex(([from,to]) => t>=from && t<to);
+      const next = slots.findIndex(([from]) => t<from);
+      [...list.children].forEach((card,i) => {
+        card.classList.toggle("current",i===current);
+        card.classList.toggle("past",slots[i][1]<=t);
+        card.firstElementChild.setAttribute("aria-pressed",String(i === current));
+      });
+      const active = current < 0 ? "var(--muted)" : colours[lessons[current][0]];
+      track.style.setProperty("--tone",active);
+      get("day-status").style.color = active;
+      get("day-status").textContent = current !== -1
+        ? `${lessons[current][0]} · ${t-slots[current][0]} min in · ${slots[current][1] - t} min left`
+        : next === -1 ? "School’s finished for today" :
+          `${next === 2 ? "Recess" : "Lunch"} · ${lessons[next][0]} in ${slots[next][0]-t} min`;
+    }
+    slider.oninput = showTime;
+    layoutTrack();
+    new ResizeObserver(layoutTrack).observe(track);
+  }
+
+  function syncDemo() {
+    const send = get("send");
+    send.onclick = () => {
+      const light = get("devices").classList.toggle("light-mode");
+      send.querySelector("span").textContent = light ? "Preview dark mode" : "Preview light mode";
+    };
+  }
+
+  get("mark").oninput = update;
+  update();
+  analytics();
+  dailyView();
+  syncDemo();
+  updateTimeline();
+  document.fonts.ready.then(updateTimeline);
 })();
