@@ -3,6 +3,109 @@
  * row, the settings block and the shared tokens; every rule is scoped to :root[data-ui="v2"].
  */
 
+:root[data-ui="v2"] :is(#assessment-picker, .assessment-invite) {
+  padding: 12px 14px;
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+:root[data-ui="v2"] #assessment-picker summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:root[data-ui="v2"] #assessment-picker summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-ui="v2"] #assessment-picker summary i {
+  font-size: 16px;
+}
+
+:root[data-ui="v2"] #assessment-picker[open] summary i {
+  transform: rotate(90deg);
+}
+
+:root[data-ui="v2"] #assessment-picker p {
+  margin: 8px 0;
+}
+
+:root[data-ui="v2"] #assessment-recipients {
+  max-height: 160px;
+  overflow-y: auto;
+  padding-inline: 4px;
+  margin-bottom: 8px;
+}
+
+:root[data-ui="v2"] :is(#assessment-recipients label, .invite-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  flex-wrap: wrap;
+}
+
+:root[data-ui="v2"] #assessment-recipients label {
+  position: relative;
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+
+:root[data-ui="v2"] #assessment-recipients input {
+  position: absolute;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  opacity: 0;
+  cursor: inherit;
+}
+
+:root[data-ui="v2"] #assessment-recipients .lu-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--text-tertiary);
+  border-radius: 5px;
+  color: transparent;
+  font-size: 14px;
+}
+
+:root[data-ui="v2"] #assessment-recipients input:checked + .lu-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+:root[data-ui="v2"] #assessment-recipients input:focus-visible + .lu-check {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root[data-ui="v2"] .assessment-invite {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+}
+
+:root[data-ui="v2"] .assessment-invite :is(.field, .invite-actions) {
+  margin-top: 6px;
+}
+
+:root[data-ui="v2"] #assessment-inbox {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 /* ── The @ field ──
    The prefix sits inside the control's border so the student reads the name as an account
    handle, not a display name. */

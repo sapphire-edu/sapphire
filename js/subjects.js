@@ -819,6 +819,7 @@ function openUpcomingModal(options = {}) {
   }
   const upcomingDeleteButton = document.getElementById('upcoming-delete');
   if (upcomingDeleteButton) upcomingDeleteButton.hidden = !editingItem;
+  setupAssessmentPicker(editingSubject, editingItem);
   updateUpcomingTypeFields();
   setUpcomingMessage('');
   openModal(elements.upcomingModal);
@@ -1352,6 +1353,7 @@ function renderAssessments() {
 }
 
 function renderUpcomingDashboard() {
+  renderInvitations();
   if (!elements.upcomingList) return;
   const upcoming = sortUpcoming(getVisibleUpcomingItems());
   // In V2 the next assessment's row is hidden under the exam countdown, so show one more.
