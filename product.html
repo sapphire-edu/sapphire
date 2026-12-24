@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="css/tokens.css?v=20261224d" />
     <link rel="stylesheet" href="css/v2/tokens.css?v=20261224d" />
     <link rel="stylesheet" href="css/v2/buttons.css?v=20261224d" />
-    <link rel="stylesheet" href="css/product.css?v=20261224e" />
+    <link rel="stylesheet" href="css/product.css?v=20261224f" />
     <script src="js/product.js?v=20261224e" defer></script>
   </head>
   <body id="home">
@@ -124,16 +124,20 @@
             </div>
             <div class="example due">
               <div class="cap"><i class="lucide tasks" aria-hidden="true"></i>Next assessments</div>
-              <section id="invite" aria-label="Shared deadline">
-                <small>Sam Lee shared a deadline</small>
-                <strong>Science practical report · Fri 27 Mar</strong>
-                <div class="actions">
-                  <button id="add" class="primary-button">Add to calendar</button>
-                  <button id="dismiss" class="ghost-button">Dismiss</button>
+              <div class="due-live">
+                <section id="invite" aria-label="Shared deadline">
+                  <small>Sam Lee shared a deadline</small>
+                  <strong>Science practical report · Fri 27 Mar</strong>
+                  <div class="actions">
+                    <button id="add" class="primary-button">Add to calendar</button>
+                    <button id="dismiss" class="ghost-button">Dismiss</button>
+                  </div>
+                </section>
+                <div class="outcome">
+                  <div id="decision" hidden><small role="status"></small><button id="replay">Replay</button></div>
+                  <div id="report" hidden><time datetime="2026-03-27">Fri<br><b>27</b></time><strong>Practical report<small>Science · 25% of grade</small></strong></div>
                 </div>
-              </section>
-              <div id="decision" hidden><small role="status"></small><button id="replay">Replay</button></div>
-              <div id="report" hidden><time datetime="2026-03-27">Fri<br><b>27</b></time><strong>Practical report<small>Science · 25% of grade</small></strong></div>
+              </div>
               <div id="analysis-task"><time datetime="2026-03-30">Mon<br><b>30</b></time><strong>Source analysis<small>History · 15% of grade</small></strong></div>
             </div>
           </article>
