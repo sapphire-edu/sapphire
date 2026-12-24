@@ -233,22 +233,29 @@ h3 { font-size: clamp(31px,3.1vw,45px); letter-spacing: -.05em; }
 .cap > .lucide { color: var(--bright); font-size: 20px; }
 #rotation { margin-left: auto; font-size: 14px; background: var(--bg-tertiary); border-radius: 8px; padding: 8px 12px; }
 #rotation i { color: var(--bright); margin-left: 5px; font-size: 16px; }
-.schedule li,.essay > div:not(.cap),.due > div:not(.cap) {
+.schedule li,.essay > div:not(.cap),.due .outcome > div {
   display: flex;
   align-items: center;
   gap: 16px;
   border-top: 1px solid var(--hairline);
   padding: 18px 0;
 }
-.schedule li:last-child,.due > div:last-child { padding-bottom: 0; }
+.schedule li:last-child,#analysis-task { padding-bottom: 0; }
 .schedule time,.example small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .schedule time { width: 48px; }
 .schedule b,.due strong { font-weight: 500; }
 .schedule small,.due small { display: block; margin-top: 2px; }
 .schedule li::before { content: ""; width: 3px; height: 37px; background: var(--tone); border-radius: 5px; }
 .essay,.forecast { --blue: var(--english); --bright: color-mix(in srgb,var(--english) 50%,var(--text-primary)); }
-#requirement { display: block; padding-top: 14px; font-size: 15px; text-wrap: pretty; }
+#requirement { display: block; padding-top: 14px; font-size: 15px; text-wrap: pretty; min-height: calc(2lh + 14px); }
 #invite { padding-bottom: 18px; }
+.due-live { display: grid; }
+.due-live > * { grid-area: 1 / 1; }
+.outcome { pointer-events: none; }
+.outcome > div { pointer-events: auto; }
+#decision small { min-height: 1lh; }
+#invite[hidden] { display: block !important; visibility: hidden; }
+.outcome > div[hidden] { display: flex !important; visibility: hidden; }
 #invite strong { display: block; margin: 4px 0 14px; }
 #decision { justify-content: space-between; }
 #replay { color: var(--tint); font-size: 14px; }
@@ -278,7 +285,8 @@ h3 { font-size: clamp(31px,3.1vw,45px); letter-spacing: -.05em; }
 .needed { margin-block: 28px 6px; display: flex; gap: 24px; align-items: center; }
 .dial { flex: none; display: grid; place-items: center; width: 32%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--blue) var(--need),var(--track) var(--need)); }
 .dial output { width: 91%; aspect-ratio: 1; background: var(--card-surface); border-radius: 50%; display: grid; place-items: center; font-size: clamp(18px,2.1vw,30px); letter-spacing: -.05em; }
-.needed p { color: var(--muted); font-size: 15px; margin: 7px 0 0; }
+.needed p { color: var(--muted); font-size: 15px; margin: 7px 0 0; min-height: 3lh; }
+#exam-label { display: block; min-height: 2lh; }
 .due time { border-radius: 10px; padding: 6px; width: 56px; font-size: 13px; text-align: center; }
 .due time b { font-size: 20px; }
 #targets div { margin-top: 18px; display: grid; grid-template-columns: 1fr auto; align-items: center; }
@@ -545,6 +553,7 @@ footer a:last-child { margin-left: auto; }
   .start { gap: 12px; }
   .tour { font-size: 13px; }
   nav .actions,#invite .actions { gap: 4px; }
+  #decision small { min-height: 2lh; }
   :root[data-ui="v2"] :is(.primary-button,.ghost-button) { padding-inline: 9px; font-size: 13px; }
   .essay small { font-size: 12px; }
   .example { padding: 14px; }
