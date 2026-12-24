@@ -8,7 +8,104 @@
     return;
   }
 
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  function letterGrade(value) {
+    if (value === null || !isFinite(value)) return null;
+    if (value >= 95) return "A+";
+    if (value >= 90) return "A";
+    if (value >= 85) return "A-";
+    if (value >= 80) return "B+";
+    if (value >= 75) return "B";
+    if (value >= 70) return "B-";
+    if (value >= 65) return "C+";
+    if (value >= 60) return "C";
+    if (value >= 55) return "C-";
+    if (value >= 50) return "D";
+    return "E";
+  }
+
+  function initWeek() {
+    var links = document.querySelectorAll(".days a");
+    var days = Array.from(links, function (link) { return document.querySelector(link.hash); });
+    var rail = document.querySelector(".days");
+    var current = -1;
+
+    function follow() {
+      var index = 0;
+      while (index < days.length - 1 && days[index + 1].getBoundingClientRect().top <= window.innerHeight * .42) {
+        index += 1;
+      }
+      if (index === current) return;
+      current = index;
+      links.forEach(function (link, i) {
+        if (i === index) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      });
+      rail.style.setProperty("--day", index);
+    }
+
+    follow();
+    window.addEventListener("scroll", follow, { passive: true });
+    window.addEventListener("resize", follow);
+
+    if (!("IntersectionObserver" in window)) return;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: .12 });
+    document.querySelectorAll(".tt, .chart__plot, .cal, .board__list, .duo__visual").forEach(function (demo) {
+      observer.observe(demo);
+    });
+  }
+
+  function initTrace() {
+    var graph = document.querySelector(".trace__graph");
+    if (!graph) return;
+    var marks = data.marks.filter(function (mark) { return mark.subject === "English"; });
+    var buttons = graph.querySelectorAll("button");
+    var tip = graph.querySelector(".trace__tip");
+    var average = document.querySelector("[data-average]");
+    var grade = average.nextElementSibling;
+    var total = 0;
+    var weight = 0;
+    buttons.forEach(function (button, index) {
+      var mark = marks[index];
+      weight += mark.weight;
+      total += mark.percent * mark.weight;
+      var weighted = total / weight;
+      button.setAttribute("aria-label", button.getAttribute("aria-label") + ", worth " + mark.weight + "%");
+      function show() {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        var from = tip.getBoundingClientRect();
+        buttons.forEach(function (other) {
+          other.setAttribute("aria-pressed", String(other === button));
+        });
+        tip.firstElementChild.textContent = mark.name;
+        tip.querySelector("strong").textContent = mark.percent + "%";
+        tip.lastElementChild.textContent = mark.weight + "% weight";
+        average.textContent = weighted.toFixed(1) + "%";
+        grade.textContent = letterGrade(weighted);
+        grade.dataset.grade = grade.textContent.charAt(0);
+        graph.dataset.point = index;
+        if (!reduced.matches && tip.animate) {
+          var to = tip.getBoundingClientRect();
+          tip.animate([{ translate: (from.left - to.left) + "px " + (from.top - to.top) + "px" }, { translate: "0 0" }],
+            { duration: 360, easing: "cubic-bezier(.16, 1, .3, 1)" });
+          average.animate([{ transform: "translateY(8px)", opacity: .45 }, { transform: "none", opacity: 1 }], 240);
+        }
+      }
+      button.addEventListener("click", show);
+      button.addEventListener("focus", show);
+      button.addEventListener("pointerenter", function (event) {
+        if (event.pointerType === "mouse") show();
+      });
+    });
+  }
 
   // ── Timetable ──────────────────────────────────────────────────────────────
 
@@ -47,7 +144,7 @@
           var brkItem = document.createElement("li");
           brkItem.className = "tt__listbreak";
           var brkText = document.createElement("span");
-          brkText.textContent = brk.label + " · " + brk.from + "–" + brk.to;
+          brkText.textContent = brk.label + ", " + brk.from + " to " + brk.to;
           brkItem.appendChild(brkText);
           list.appendChild(brkItem);
         }
@@ -56,7 +153,7 @@
         item.className = "tt__listrow";
         item.setAttribute("data-subject", subject);
         item.innerHTML = '<span class="tt__listtime">' + periods[p2].start + '<span class="tt__listperiod">P' + periods[p2].n + '</span></span>' +
-          '<span class="tt__listbody"><span class="tt__subject">' + subject + '</span><span class="tt__meta">' + data.timetable.rooms[subject] + " · " + data.timetable.teachers[subject] + "</span></span>";
+          '<span class="tt__listbody"><span class="tt__subject">' + subject + '</span><span class="tt__meta">' + data.timetable.rooms[subject] + ", " + data.timetable.teachers[subject] + "</span></span>";
         list.appendChild(item);
       }
       dayButtons.forEach(function (button, index) {
@@ -77,7 +174,6 @@
       chips.appendChild(button);
       dayButtons.push(button);
     });
-    renderDay(todayIndex);
     buildWeek("A");
     document.documentElement.classList.add("tt-ready");
 
@@ -101,7 +197,7 @@
       name.textContent = subject;
       var meta = document.createElement("span");
       meta.className = "tt__meta";
-      meta.textContent = room + " · " + teacher;
+      meta.textContent = room + ", " + teacher;
       cell.appendChild(name);
       cell.appendChild(meta);
       return cell;
@@ -110,7 +206,7 @@
     function describe(cell) {
       var dayIndex = Number(cell.getAttribute("data-day"));
       var periodIndex = Number(cell.getAttribute("data-period"));
-      return days[dayIndex] + ", period " + periods[periodIndex].n + " · " + cell.getAttribute("data-subject") + " · " + cell.getAttribute("data-room") + " · " + cell.getAttribute("data-teacher");
+      return days[dayIndex] + ", period " + periods[periodIndex].n + ", " + cell.getAttribute("data-subject") + ", " + cell.getAttribute("data-room") + ", " + cell.getAttribute("data-teacher");
     }
 
     function buildWeek(letter) {
@@ -156,6 +252,7 @@
       var first = body.querySelector(".tt__cell--today") || body.querySelector(".tt__cell");
       if (first) first.tabIndex = 0;
       updateReadout(first);
+      table.setAttribute("role", "grid");
     }
 
     function breakRow(brk) {
@@ -165,7 +262,7 @@
       cell.className = "tt__break";
       cell.colSpan = days.length + 1;
       var label = document.createElement("span");
-      label.textContent = brk.label + " · " + brk.from + "–" + brk.to;
+      label.textContent = brk.label + ", " + brk.from + " to " + brk.to;
       cell.appendChild(label);
       row.appendChild(cell);
       return row;
@@ -294,7 +391,7 @@
         if (seen[month]) return;
         seen[month] = true;
         var tickX = x(point.date);
-        if (tickX - lastTickX < 38) return;
+        if (tickX - lastTickX < 68) return;
         lastTickX = tickX;
         var label = new Date(point.date + "T00:00:00Z").toLocaleString("en-AU", { month: "short", timeZone: "UTC" });
         monthLabels += '<text class="chart__tick" x="' + tickX.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + label + "</text>";
@@ -311,7 +408,7 @@
         gridLines +
         monthLabels +
         '<path class="chart__area" d="' + area + '"/>' +
-        '<path class="chart__line" d="' + path + '"/>' +
+        '<path class="chart__line" pathLength="1" d="' + path + '"/>' +
         dots +
         "</svg>";
 
@@ -329,7 +426,7 @@
           var mark = entry.mark || {};
           [
             entry.point.date,
-            (mark.subject ? mark.subject + " · " : "") + (mark.name || ""),
+            (mark.subject ? mark.subject + ", " : "") + (mark.name || ""),
             (mark.percent !== undefined ? mark.percent + "%" : ""),
             entry.point.average + "%",
           ].forEach(function (text) {
@@ -353,23 +450,6 @@
 
     render("all");
 
-    if (!reduceMotion && "IntersectionObserver" in window) {
-      var line = plot.querySelector(".chart__line");
-      if (line) {
-        var length = line.getTotalLength();
-        line.style.strokeDasharray = length;
-        line.style.strokeDashoffset = length;
-        var observer = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            line.style.transition = "stroke-dashoffset 900ms ease";
-            line.style.strokeDashoffset = "0";
-            observer.disconnect();
-          });
-        }, { threshold: 0.3 });
-        observer.observe(plot);
-      }
-    }
   }
 
   // ── Calendar ───────────────────────────────────────────────────────────────
@@ -420,7 +500,7 @@
       if (lastOut) lastOut.textContent = shortDate(lastDate, "None yet");
       buttons.forEach(function (button) {
         var day = button.closest(".cal__day");
-        if (day) day.classList.toggle("cal__day--logged", button.getAttribute("aria-pressed") === "true");
+        if (day) day.classList.toggle("cal__day--logged", !day.querySelector('[aria-pressed="false"]'));
       });
     }
 
@@ -476,22 +556,6 @@
 
     var pending = null;
     var subject = "all";
-
-    // The app's letter grade, so a chip here means the same thing it does in the app.
-    function letterGrade(value) {
-      if (value === null || !isFinite(value)) return null;
-      if (value >= 95) return "A+";
-      if (value >= 90) return "A";
-      if (value >= 85) return "A-";
-      if (value >= 80) return "B+";
-      if (value >= 75) return "B";
-      if (value >= 70) return "B-";
-      if (value >= 65) return "C+";
-      if (value >= 60) return "C";
-      if (value >= 55) return "C-";
-      if (value >= 50) return "D";
-      return "E";
-    }
 
     function initials(name) {
       var parts = String(name || "").split(/[^A-Za-z0-9]+/).filter(Boolean);
@@ -571,7 +635,7 @@
       handle.className = "lb-handle";
       handle.textContent = "@" + student.handle;
       meta.appendChild(handle);
-      meta.appendChild(document.createTextNode(" · " + Object.keys(student.subjects).length + " subjects"));
+      meta.appendChild(document.createTextNode(", " + Object.keys(student.subjects).length + " subjects"));
       info.appendChild(name);
       info.appendChild(meta);
 
@@ -663,13 +727,22 @@
       summary.hidden = false;
     }
 
+    var positions = new Map();
     function render(options) {
       options = options || {};
+      var previous = new Map();
+      if (positions.size) list.classList.add("sorted");
+      if (!reduced.matches && list.animate) {
+        positions.forEach(function (entry, student) {
+          previous.set(student, entry.getBoundingClientRect().top - list.getBoundingClientRect().top);
+        });
+      }
       list.textContent = "";
       var order = ranked();
       var place = order.indexOf(you) + 1;
       order.forEach(function (student, index) {
         var entry = rowFor(student, index + 1);
+        positions.set(student, entry);
         if (options.focusHandle && student.handle === options.focusHandle) {
           entry.tabIndex = -1;
           entry.classList.add("is-new");
@@ -683,6 +756,15 @@
         list.appendChild(entry);
       });
       renderSummary(order);
+      if (previous.size) {
+        var top = list.getBoundingClientRect().top;
+        previous.forEach(function (before, student) {
+          var entry = positions.get(student);
+          var distance = before - (entry.getBoundingClientRect().top - top);
+          if (distance) entry.animate([{ transform: "translateY(" + distance + "px)" }, { transform: "none" }],
+            { duration: 480, easing: "cubic-bezier(.2, .8, .2, 1)" });
+        });
+      }
       status.textContent =
         (options.message ? options.message + " " : "") +
         "Ranked on " + subjectLabel() + ". You are " + ordinal(place) + " of " + order.length + ".";
@@ -725,7 +807,7 @@
         return;
       }
       if (pending && pending.handle === handle) {
-        note.textContent = "@" + handle + " has your request. Accept it below to see what changes.";
+        note.textContent = "@" + handle + " has your request. Accept it to see what changes.";
         return;
       }
       if (onBoard(handle)) {
@@ -761,10 +843,13 @@
     });
 
     render();
+    form.hidden = false;
   }
 
+  initTrace();
   initTimetable();
   initBoard();
   initChart();
   initCalendar();
+  initWeek();
 })();
