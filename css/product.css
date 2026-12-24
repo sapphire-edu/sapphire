@@ -233,7 +233,7 @@ h3 { font-size: clamp(31px,3.1vw,45px); letter-spacing: -.05em; }
 .cap > .lucide { color: var(--bright); font-size: 20px; }
 #rotation { margin-left: auto; font-size: 14px; background: var(--bg-tertiary); border-radius: 8px; padding: 8px 12px; }
 #rotation i { color: var(--bright); margin-left: 5px; font-size: 16px; }
-.schedule li,.essay > div:not(.cap),.due .outcome > div {
+.schedule li,.essay > div:not(.cap),.due .outcome > div,#analysis-task {
   display: flex;
   align-items: center;
   gap: 16px;
