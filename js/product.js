@@ -113,8 +113,8 @@
   });
 
   const colours = {
-    Maths: "#ce8c5a", English: "#e26a49", Science: "#c89b77",
-    History: "#d29086", Geography: "#9db18a", Music: "#e7ad57"
+    Maths: "#42b3ff", English: "#b49aff", Science: "#4fd4ad",
+    History: "#ff9874", Geography: "#d8c661", Music: "#f080bd"
   };
   for (const [subject, colour] of Object.entries(colours)) {
     document.documentElement.style.setProperty(`--${subject.toLowerCase()}`, colour);
@@ -345,7 +345,7 @@
       ["History","A08","Ms Jones","history"],["Maths","A14","Ms Ward","calc"],
       ["Geography","C02","Mr Ali","pin"],["Music","D03","Ms Chen","music"]
     ];
-    const slots = [[535,595],[595,655],[680,740],[740,800],[840,880],[880,915]];
+    const slots = [[535,615],[615,695],[720,800],[840,915]];
     const format = (t, clock = false) => {
       const hour = Math.floor(t/60);
       return `${clock ? hour%12 || 12 : hour}:${String(t%60).padStart(2,"0")}`;
@@ -371,7 +371,7 @@
     let minute;
     function updateTime() {
       const top = track.getBoundingClientRect().top;
-      const progress = Math.min(1, Math.max(0, (.85 - top / innerHeight) / .65));
+      const progress = Math.min(1, Math.max(0, (.88 - top / innerHeight) / .74));
       const now = slots[0][0] + progress * (slots.at(-1)[1] - slots[0][0]);
       const taught = slots.reduce((sum, [start, end]) => sum + Math.max(0, Math.min(now, end) - start), 0);
       track.style.setProperty("--fill", `${taught / teachingTime * 100}%`);

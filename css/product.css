@@ -246,7 +246,7 @@ h3 { font-size: clamp(31px,3.1vw,45px); letter-spacing: -.05em; }
 .schedule b,.due strong { font-weight: 500; }
 .schedule small,.due small { display: block; margin-top: 2px; }
 .schedule li::before { content: ""; width: 3px; height: 37px; background: var(--tone); border-radius: 5px; }
-.essay,.forecast { --blue: var(--english); --bright: color-mix(in srgb,var(--english) 64%,var(--text-primary)); }
+.essay,.forecast { --blue: var(--english); --bright: color-mix(in srgb,var(--english) 50%,var(--text-primary)); }
 #requirement { display: block; padding-top: 14px; font-size: 15px; text-wrap: pretty; }
 #invite { padding-bottom: 18px; }
 #invite strong { display: block; margin: 4px 0 14px; }
@@ -457,15 +457,8 @@ footer .identity { color: var(--text-primary); font-size: 18px; }
 footer .identity i { width: 25px; height: 25px; border-radius: 7px; }
 footer a:last-child { margin-left: auto; }
 
-@media (min-width: 1051px) and (max-width: 1260px) {
-  #classes li { padding-inline: 5px; }
-  #classes small,#classes span { font-size: 11px; }
-  #classes b { font-size: 14px; gap: 4px; }
-  #classes .lucide { display: none; }
-}
 @media (max-width: 1050px) {
   .friends,.sync { grid-template-columns: minmax(0,1fr); gap: 36px; }
-  #classes { --row: 180; }
   .standings { order: 0; width: min(100%,640px); justify-self: center; }
   .links { font-size: 14px; gap: 18px; }
 }
@@ -517,7 +510,7 @@ footer a:last-child { margin-left: auto; }
   #legend button::before { width: 7px; height: 7px; }
   .plot { font-size: 11px; margin: 30px 10px 28px 36px; }
   #axis span { text-indent: -36px; }
-  #classes { --row: 120; }
+  #classes { --row: 160; }
   .periods .cap { font-size: 15px; }
   #classes b { margin-top: 6px; font-size: 14px; }
   #classes span,#classes small { font-size: 11px; }
