@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-AU">
+<html lang="en-AU" data-ui="v2">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,9 +11,13 @@
     <meta property="og:image" content="docs/screenshots/dashboard-dark.webp" />
     <meta property="og:type" content="website" />
     <link rel="icon" href="favicon.png" />
+    <script src="js/product-theme.js?v=20261224c"></script>
     <link rel="stylesheet" href="css/vendor/webfonts.css" />
-    <link rel="stylesheet" href="css/product.css?v=20261224b" />
-    <script src="js/product.js?v=20261224b" defer></script>
+    <link rel="stylesheet" href="css/tokens.css?v=20261224c" />
+    <link rel="stylesheet" href="css/v2/tokens.css?v=20261224c" />
+    <link rel="stylesheet" href="css/v2/buttons.css?v=20261224c" />
+    <link rel="stylesheet" href="css/product.css?v=20261224c" />
+    <script src="js/product.js?v=20261224c" defer></script>
   </head>
   <body id="home">
     <a class="jump" href="#week">Skip to walkthrough</a>
@@ -27,7 +31,15 @@
           <a href="#friends">Friends</a>
           <a href="#sync">Sync</a>
         </div>
-        <a href="https://app.sapphire.neonxsl.dev/" class="open">Open app <i class="lucide external" aria-hidden="true"></i></a>
+        <div class="actions">
+          <button id="theme-toggle" aria-label="Switch theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+              <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+            </svg>
+          </button>
+          <a href="https://app.sapphire.neonxsl.dev/" class="open ghost-button">Open app <i class="lucide external" aria-hidden="true"></i></a>
+        </div>
       </nav>
     </header>
     <main>
@@ -36,23 +48,24 @@
           <h1 id="headline">Your grades, in focus.</h1>
           <p>A personal gradebook for NSW high school students. Track your weighted marks, timetable and deadlines in one place.</p>
           <div class="start">
-            <a class="primary" href="https://app.sapphire.neonxsl.dev/">Get started <i class="lucide arrow" aria-hidden="true"></i></a>
+            <a class="primary primary-button" href="https://app.sapphire.neonxsl.dev/">Get started <i class="lucide arrow" aria-hidden="true"></i></a>
             <a class="tour" href="#week"><i class="lucide down" aria-hidden="true"></i>See how it works</a>
           </div>
+          <small>Choose “Continue as guest” in the app. No sign-up needed.</small>
         </div>
         <div class="progression" role="group" aria-label="Explore four maths exams">
           <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="blue" x2="0" y2="1">
-                <stop stop-color="#219bff" stop-opacity=".64"/>
-                <stop offset=".6" stop-color="#006aff" stop-opacity=".23"/>
-                <stop offset="1" stop-color="#0649ff" stop-opacity="0"/>
+                <stop stop-color="var(--accent)" stop-opacity=".26"/>
+                <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
               </linearGradient>
             </defs>
             <path id="area" fill="url(#blue)" stroke="none"/>
-            <path id="line" pathLength="1" stroke="#36abff" vector-effect="non-scaling-stroke" stroke-width="3"/>
+            <path id="line" stroke="var(--accent)" vector-effect="non-scaling-stroke" stroke-width="3"/>
           </svg>
           <div id="results"></div>
+          <i id="marker" aria-hidden="true" hidden></i>
         </div>
       </section>
 
@@ -83,6 +96,7 @@
               <div><label for="mark">Essay</label> <small>30% weight</small><output for="mark" id="points"></output></div>
               <input type="range" min="0" max="25" value="21" id="mark" />
               <footer class="scale"><span>0</span><span>Drag to change score</span><span>25</span></footer>
+              <output id="requirement" for="mark"></output>
             </div>
           </article>
           <article id="wednesday">
@@ -107,12 +121,21 @@
             <div class="narrative">
               <time datetime="15:10">Thursday <span>3:10 pm</span></time>
               <h3>What’s due tomorrow?</h3>
-              <p>See which assessments are coming up and how much each one counts. Set a reminder on the device you’ll have with you.</p>
+              <p>Sam, an accepted friend, shared a deadline. You choose whether to add it to your calendar. Marks and notes stay private.</p>
             </div>
             <div class="example due">
               <div class="cap"><i class="lucide tasks" aria-hidden="true"></i>Next assessments</div>
-              <div><time datetime="2026-03-27">Fri<br><b>27</b></time><strong>Practical report<small>Science · 25% of grade</small></strong></div>
-              <div><time datetime="2026-03-30">Mon<br><b>30</b></time><strong>Source analysis<small>History · 15% of grade</small></strong></div>
+              <section id="invite" aria-label="Shared deadline">
+                <small>Sam Lee shared a deadline</small>
+                <strong>Science practical report · Fri 27 Mar</strong>
+                <div class="actions">
+                  <button id="add" class="primary-button">Add to calendar</button>
+                  <button id="dismiss" class="ghost-button">Dismiss</button>
+                </div>
+              </section>
+              <div id="decision" hidden><small role="status"></small><button id="replay">Replay</button></div>
+              <div id="report" hidden><time datetime="2026-03-27">Fri<br><b>27</b></time><strong>Practical report<small>Science · 25% of grade</small></strong></div>
+              <div id="analysis-task"><time datetime="2026-03-30">Mon<br><b>30</b></time><strong>Source analysis<small>History · 15% of grade</small></strong></div>
             </div>
           </article>
           <article id="friday">
@@ -161,11 +184,8 @@
             <span id="week-letter"></span>
           </div>
           <ol id="classes" aria-label="Sample daily timetable"></ol>
-          <div class="track">
-            <i aria-hidden="true"></i>
-            <input type="range" id="minute" min="535" max="915" value="571" aria-label="Explore a time during the school day" aria-describedby="day-status"/>
-          </div>
-          <div class="clock"><span id="day-status"></span><label for="minute">Demo time <output id="hour" for="minute"></output></label></div>
+          <div class="track" aria-hidden="true"><i></i></div>
+          <div class="clock"><span id="day-status"></span><span>Demo time <b id="hour"></b></span></div>
         </div>
       </section>
       <section class="bounds friends" id="friends">
@@ -197,7 +217,7 @@
         <div class="chapter">
           <h2>One gradebook. Both screens.</h2>
           <p>Log a result on your phone after class and find it on your laptop at home. Sign in with Google to sync your gradebook through your Sapphire account.</p>
-          <button class="simulate" id="send"><i class="lucide refresh" aria-hidden="true"></i><span>Preview light mode</span></button>
+          <button class="simulate ghost-button" id="send"><i class="lucide refresh" aria-hidden="true"></i><span class="sun">Switch to light mode</span><span class="moon">Switch to dark mode</span></button>
         </div>
         <!-- Frames: jamesjingyi/mockup-device-frames (MacBook Pro 14 Silver)
              and tryhoverify.com/tools/device-frames/iphone-17-pro (Silver).
@@ -212,7 +232,7 @@
       <section class="outro">
         <h2>Start with one subject.</h2>
         <p>Try Sapphire as a guest. Your marks stay in this browser until you sign in.</p>
-        <a class="primary" href="https://app.sapphire.neonxsl.dev/">Get started <i class="lucide arrow" aria-hidden="true"></i></a>
+        <a class="primary primary-button" href="https://app.sapphire.neonxsl.dev/">Get started <i class="lucide arrow" aria-hidden="true"></i></a>
       </section>
     </main>
     <footer class="bounds">

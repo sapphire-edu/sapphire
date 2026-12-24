@@ -13,6 +13,7 @@
   let scheduled = false;
   function updateTimeline() {
     scheduled = false;
+    updateDay();
     const box = scene.getBoundingClientRect();
     const at = innerHeight * .64;
     const progress = Math.min(1, Math.max(0, (at - box.top) / box.height));
@@ -52,11 +53,43 @@
   const line = curve([[0,214], ...coordinates, [1000,57]]);
   get("line").setAttribute("d", line);
   get("area").setAttribute("d", `${line} V300 H0 Z`);
+  const chart = get("results");
+  const marker = get("marker");
+  const path = get("line");
+  const pathLength = path.getTotalLength();
   function selectResult(index) {
-    [...get("results").children].forEach((item, i) => {
+    if (chart.children[index].getAttribute("aria-pressed") === "true" && get("month").valueAsNumber === index) return;
+    [...chart.children].forEach((item, i) => {
       item.setAttribute("aria-pressed", String(index === i));
     });
+    inspectTerm(index);
   }
+  function scrubResult(event) {
+    chart.parentElement.classList.add("explored");
+    const box = chart.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1000, (event.clientX - box.left) * 1000 / box.width));
+    let start = 0, end = pathLength;
+    while (end - start > .25) {
+      const middle = (start + end) / 2;
+      if (path.getPointAtLength(middle).x < x) start = middle;
+      else end = middle;
+    }
+    marker.hidden = false;
+    marker.style.left = `${x / 10}%`;
+    marker.style.top = `${path.getPointAtLength(start).y / 3}%`;
+    const closest = coordinates.reduce((best, [px], i) =>
+      Math.abs(px - x) < Math.abs(coordinates[best][0] - x) ? i : best, 0);
+    selectResult(closest);
+  }
+  chart.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    chart.setPointerCapture(event.pointerId);
+    scrubResult(event);
+  };
+  chart.onpointermove = event => {
+    if (chart.hasPointerCapture(event.pointerId) || (event.pointerType === "mouse" && !event.buttons)) scrubResult(event);
+  };
+  chart.onpointerleave = chart.onlostpointercapture = () => { marker.hidden = true; };
   maths.forEach(([date, task, score], index) => {
     const [x, y] = coordinates[index];
     const button = document.createElement("button");
@@ -65,15 +98,27 @@
     button.style.top = `${y / 3}%`;
     button.innerHTML = `<strong>${score}%</strong><span>${date}<em style="font-style:normal"> · ${task}</em></span>`;
     button.setAttribute("aria-label",`${date} maths exam, ${task}: ${score}%`);
-    button.onfocus = button.onpointerenter = button.onclick = () => selectResult(index);
-    get("results").append(button);
+    button.onfocus = button.onclick = () => {
+      chart.parentElement.classList.add("explored");
+      selectResult(index);
+    };
+    button.onkeydown = event => {
+      const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:maths.length-1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      marker.hidden = true;
+      chart.children[next]?.focus();
+    };
+    chart.append(button);
   });
-  selectResult(maths.length - 1);
 
   const colours = {
-    Maths: "#42b3ff", English: "#b49aff", Science: "#4fd4ad",
-    History: "#ff9874", Geography: "#d8c661", Music: "#f080bd"
+    Maths: "#ce8c5a", English: "#e26a49", Science: "#c89b77",
+    History: "#d29086", Geography: "#9db18a", Music: "#e7ad57"
   };
+  for (const [subject, colour] of Object.entries(colours)) {
+    document.documentElement.style.setProperty(`--${subject.toLowerCase()}`, colour);
+  }
   const timetable = {
     A: [["English", "B12 · Ms Li"], ["Science", "Lab 3 · Mr Singh"], ["History", "A08 · Ms Jones"]],
     B: [["Maths", "A14 · Ms Ward"], ["History", "A08 · Ms Jones"], ["English", "B12 · Ms Li"]]
@@ -118,7 +163,7 @@
   function rank() {
     const i = subjectIndex();
     summary.querySelector("span").textContent = choicesBySubject[i].value;
-    summary.style.color = colours[choicesBySubject[i].value] || "";
+    summary.style.setProperty("--tone", colours[choicesBySubject[i].value] || "var(--text-primary)");
     const board = get("ranking");
     const before = new Map([...board.children].map(row => [row.dataset.handle,row.offsetTop]));
     const students = [...classmates];
@@ -211,6 +256,9 @@
         <i style="--value:${row.average}%;--target:${row.target}%"></i></div>`
     ).join("");
     const required = +(2 * results[0].target - average).toFixed(1);
+    get("requirement").textContent = required > 100
+      ? `${results[0].target}% is out of reach. A perfect final would bring you to ${(50 + average/2).toFixed(1)}%.`
+      : `You’ll need ${required}% on the final to reach ${results[0].target}%.`;
     get("need").textContent = required + "%";
     get("need").parentElement.style.setProperty("--need", `${Math.min(100, required)}%`);
     get("exam-label").textContent = required > 100 ? "Beyond the available marks" : "Needed on the final";
@@ -280,7 +328,7 @@
       }
     };
     highlight(-1);
-    inspect(last);
+    return inspect;
   }
 
   function dailyView() {
@@ -303,113 +351,77 @@
       return `${clock ? hour%12 || 12 : hour}:${String(t%60).padStart(2,"0")}`;
     };
     const lessons = slots.map((_,i) => courses[(i + day.getDay()-1 + (week%2 ? 3 : 0)) % courses.length]);
+    const durations = slots.map(([start, end]) => end - start);
+    const teachingTime = durations.reduce((sum, duration) => sum + duration, 0);
     const list = get("classes");
     list.innerHTML = lessons.map(([name,room,teacher,icon], i) =>
-      `<li style="--tone:${colours[name]}"><button type="button">
+      `<li style="--tone:${colours[name]};--duration:${durations[i]}">
        <small><span>${i+1}</span>${format(slots[i][0])} – ${format(slots[i][1])}</small>
        <b><i class="lucide ${icon}" aria-hidden="true"></i>${name}</b>
-       <span>${room} · ${teacher}</span></button></li>`).join("");
-    const slider = get("minute");
+       <span>${room} · ${teacher}</span></li>`).join("");
     const track = document.querySelector(".track");
-    // Each period spans its own card, regardless of lesson duration.
-    // On smaller screens the six segments stay in timetable reading order.
-    let segments;
-    function layoutTrack() {
-      const width = track.getBoundingClientRect().width;
-      if (!width) return;
-      const gap = parseFloat(getComputedStyle(list).columnGap);
-      const stride = (width + gap) / slots.length;
-      segments = slots.map(([start,end],i) => ({
-        start, end, left: i*stride, right: (i+1)*stride-gap
-      }));
-      // Match timetable.js buildCardAlignedBlendGradient for equal-width cards.
-      // Centre each blend in the gutter between the corresponding cards.
-      const pad = Math.min(width * .022, stride * .28);
-      const stops = segments.map(({left,right},i) => {
-        const start = i === 0 ? 0 : left - gap/2 + pad;
-        const end = i === segments.length-1 ? width : right + gap/2 - pad;
-        return `${colours[lessons[i][0]]} ${start}px ${end}px`;
-      });
-      track.style.setProperty("--palette",`linear-gradient(to right, ${stops.join(",")})`);
-      showTime();
-    }
-    function position(t) {
-      const i = segments.findLastIndex(s => t >= s.start);
-      const {start,end,left,right} = segments[i];
-      if (t <= end) return left + (right-left)*(t-start)/(end-start);
-      const next = segments[i+1];
-      return right + (next.left-right)*(t-end)/(next.start-end);
-    }
-    // Invert the same geometry for dragging. Keyboard steps remain one minute.
-    function scrub(event) {
-      const bounds = track.getBoundingClientRect();
-      const x = Math.max(0, Math.min(bounds.width,event.clientX-bounds.left));
-      const i = segments.findLastIndex(s => x >= s.left);
-      const {start,end,left,right} = segments[i];
-      const next = segments[i+1];
-      const minute = x <= right || !next
-        ? start + (end-start)*(x-left)/(right-left)
-        : end + (next.start-end)*(x-right)/(next.left-right);
-      slider.value = Math.round(minute);
-      showTime();
-    }
-    track.onpointerdown = event => {
-      if (!event.isPrimary || event.button !== 0) return;
-      event.preventDefault();
-      slider.focus({preventScroll:true});
-      track.setPointerCapture(event.pointerId);
-      track.classList.add("dragging");
-      scrub(event);
-    };
-    track.onpointermove = event => {
-      if (track.hasPointerCapture(event.pointerId)) scrub(event);
-    };
-    track.onlostpointercapture = () => track.classList.remove("dragging");
-    list.querySelectorAll("button").forEach((button,i) => {
-      button.onclick = () => {
-        slider.value = slots[i][0];
-        showTime();
-      };
+    let elapsed = 0;
+    const stops = durations.map((duration, i) => {
+      const left = elapsed;
+      elapsed += duration;
+      const blend = i === durations.length - 1 ? 0 : 3;
+      return `${colours[lessons[i][0]]} ${(left + (i ? 3 : 0)) / teachingTime * 100}% ${(elapsed - blend) / teachingTime * 100}%`;
     });
-    function showTime() {
-      const t = slider.valueAsNumber;
-      track.style.setProperty("--fill", `${position(t)}px`);
+    track.style.setProperty("--palette", `linear-gradient(to right, ${stops.join(",")})`);
+    let minute;
+    function updateTime() {
+      const top = track.getBoundingClientRect().top;
+      const progress = Math.min(1, Math.max(0, (.85 - top / innerHeight) / .65));
+      const now = slots[0][0] + progress * (slots.at(-1)[1] - slots[0][0]);
+      const taught = slots.reduce((sum, [start, end]) => sum + Math.max(0, Math.min(now, end) - start), 0);
+      track.style.setProperty("--fill", `${taught / teachingTime * 100}%`);
+      const t = Math.floor(now);
+      if (t === minute) return;
+      minute = t;
       const time = `${format(t,true)} ${t<720 ? "am" : "pm"}`;
       get("hour").textContent = time;
-      slider.setAttribute("aria-valuetext", time);
       const current = slots.findIndex(([from,to]) => t>=from && t<to);
       const next = slots.findIndex(([from]) => t<from);
       [...list.children].forEach((card,i) => {
         card.classList.toggle("current",i===current);
         card.classList.toggle("past",slots[i][1]<=t);
-        card.firstElementChild.setAttribute("aria-pressed",String(i === current));
+        if (i === current) card.setAttribute("aria-current", "time");
+        else card.removeAttribute("aria-current");
       });
       const active = current < 0 ? "var(--muted)" : colours[lessons[current][0]];
       track.style.setProperty("--tone",active);
-      get("day-status").style.color = active;
+      get("day-status").style.setProperty("--tone", active);
       get("day-status").textContent = current !== -1
         ? `${lessons[current][0]} · ${t-slots[current][0]} min in · ${slots[current][1] - t} min left`
         : next === -1 ? "School’s finished for today" :
           `${next === 2 ? "Recess" : "Lunch"} · ${lessons[next][0]} in ${slots[next][0]-t} min`;
     }
-    slider.oninput = showTime;
-    layoutTrack();
-    new ResizeObserver(layoutTrack).observe(track);
+    return updateTime;
   }
 
-  function syncDemo() {
-    const send = get("send");
-    send.onclick = () => {
-      const light = get("devices").classList.toggle("light-mode");
-      send.querySelector("span").textContent = light ? "Preview dark mode" : "Preview light mode";
-    };
+  function decide(added) {
+    get("invite").hidden = true;
+    get("decision").hidden = false;
+    get("decision").querySelector("small").textContent = added ? "Added to your demo calendar" : "Invitation dismissed";
+    get("report").hidden = !added;
+    if (added) move(get("report"), {transform:["translateY(-16px)", "none"], opacity:[0,1]}, 350);
+    get("replay").focus({preventScroll:true});
+    scheduleTimeline();
   }
-
+  get("add").onclick = () => decide(true);
+  get("dismiss").onclick = () => decide(false);
+  get("replay").onclick = () => {
+    get("report").hidden = get("decision").hidden = true;
+    get("invite").hidden = false;
+    get("add").focus({preventScroll:true});
+    scheduleTimeline();
+  };
+  get("send").onclick = () => get("theme-toggle").click();
   get("mark").oninput = update;
   update();
-  analytics();
-  dailyView();
-  syncDemo();
+  const inspectTerm = analytics();
+  selectResult(maths.length - 1);
+  const updateDay = dailyView();
   updateTimeline();
   document.fonts.ready.then(updateTimeline);
 })();
