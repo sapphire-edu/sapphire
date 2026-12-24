@@ -1519,6 +1519,93 @@ impl TestApp {
 }
 
 #[tokio::test]
+async fn assessment_invitations_require_a_live_friendship_and_the_recipient() {
+    let app = TestApp::new();
+    let one = app.student("one", "one_student").await;
+    let two = app.student("two", "two_student").await;
+    let three = app.student("three", "third_student").await;
+    let path = "/assessment-shares";
+    let share = json!({"title":"Exam","subject":"English","date":"2099-05-02","weight":25,
+        "recipients":["two_student"]});
+    let send = |body| app.send(Request::post(path), &one, body);
+    assert_eq!(send(share.clone()).await.status(), StatusCode::NOT_FOUND);
+    app.befriend(&one, "one_student", &two, "two_student").await;
+    let mut private = share.clone();
+    private["notes"] = json!("private");
+    assert_eq!(
+        send(private).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let mut invalid = share.clone();
+    invalid["date"] = json!("2099-02-29");
+    assert_eq!(send(invalid).await.status(), StatusCode::BAD_REQUEST);
+    let mut batch = share.clone();
+    batch["recipients"] = json!(["two_student", "third_student"]);
+    assert_eq!(send(batch.clone()).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(app.get(path, &two).await, json!([]));
+    for _ in 0..2 {
+        assert_eq!(send(share.clone()).await.status(), StatusCode::NO_CONTENT);
+    }
+    assert_eq!(app.get(path, &one).await, json!([]));
+    assert_eq!(app.get(path, &three).await, json!([]));
+    let inbox = app.get(path, &two).await;
+    let id = inbox[0]["id"].as_str().unwrap();
+    assert_eq!(
+        inbox,
+        json!([{"id":id,"sender":"one_student","title":"Exam",
+        "subject":"English","date":"2099-05-02","weight":25.0}])
+    );
+    let resolve = || Request::delete(format!("{path}/{id}"));
+    for token in [&one, &three] {
+        assert_eq!(
+            app.send(resolve(), token, Value::Null).await.status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    assert_eq!(
+        app.send(resolve(), &two, Value::Null).await.status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.send(resolve(), &two, Value::Null).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    app.send(
+        Request::post("/friends"),
+        &three,
+        json!({"username":"one_student"}),
+    ).await;
+    assert_eq!(send(batch.clone()).await.status(), StatusCode::NOT_FOUND);
+    app.send(Request::post("/friends/third_student/accept"), &one, Value::Null).await;
+    assert_eq!(send(batch).await.status(), StatusCode::NO_CONTENT);
+    assert_eq!(app.get(path, &two).await.as_array().unwrap().len(), 1);
+    assert_eq!(app.get(path, &three).await.as_array().unwrap().len(), 1);
+    for action in [
+        Request::delete("/friends/two_student"),
+        Request::put("/friends/two_student/block"),
+    ] {
+        assert_eq!(send(share.clone()).await.status(), StatusCode::NO_CONTENT);
+        let inbox = app.get(path, &two).await;
+        let stale = Request::delete(format!("{path}/{}", inbox[0]["id"].as_str().unwrap()));
+        assert_eq!(
+            app.send(action, &one, Value::Null).await.status(),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(app.get(path, &two).await, json!([]));
+        assert_eq!(app.get(path, &three).await.as_array().unwrap().len(), 1);
+        assert_eq!(
+            app.send(stale, &two, Value::Null).await.status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(send(share.clone()).await.status(), StatusCode::NOT_FOUND);
+        if app.get("/friends", &one).await["blocked"] == json!([]) {
+            app.befriend(&one, "one_student", &two, "two_student").await;
+            assert_eq!(app.get(path, &two).await, json!([]));
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
     let app = TestApp::new();
     let one = app.student("one", "one_student").await;

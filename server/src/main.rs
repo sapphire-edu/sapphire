@@ -3,6 +3,7 @@ mod auth;
 mod db;
 mod flags;
 mod friends;
+mod invitations;
 mod limit;
 mod profile;
 
@@ -149,6 +150,8 @@ fn router(app: App, origin: HeaderValue) -> Router {
                 .delete(api::delete_mark),
         )
         .route("/friends", get(friends::list).post(friends::request))
+        .route("/assessment-shares", get(invitations::list).post(invitations::send))
+        .route("/assessment-shares/{id}", delete(invitations::resolve))
         .route("/friends/{username}", delete(friends::remove))
         .route("/friends/{username}/accept", post(friends::accept))
         .route("/friends/{username}/decline", post(friends::decline))

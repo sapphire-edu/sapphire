@@ -252,6 +252,7 @@
               id="upcoming-card"
             >
               <div class="section-eyebrow">Upcoming</div>
+              <div id="assessment-inbox" aria-live="polite" hidden></div>
               <div class="exam-countdown v2-only" id="exam-countdown" hidden></div>
               <div class="upcoming-list" id="upcoming-list"></div>
               <div class="upcoming-footer">
@@ -1179,6 +1180,13 @@
             <span>Notes (optional)</span>
             <input name="upcomingNotes" placeholder="e.g. Chapter 6 and 7" />
           </label>
+          <details id="assessment-picker" hidden>
+            <summary><i class="ph lu lu-chevron-right" aria-hidden="true"></i>Share with friends</summary>
+            <p class="muted">Only the title, subject, date and weighting are sent. No notes or marks.</p>
+            <div id="assessment-recipients"></div>
+            <button type="button" class="primary-button primary-button--small" disabled>Send assessment</button>
+            <span role="status" class="muted"></span>
+          </details>
           <div class="form-actions">
             <button
               class="danger-button with-icon upcoming-delete-button"
@@ -2731,6 +2739,7 @@
     <script defer src="js/presence.js"></script>
     <script defer src="js/social.js"></script>
     <script defer src="js/friends.js"></script>
+    <script defer src="js/invitations.js"></script>
     <script defer src="js/onboarding.js"></script>
     <script defer src="js/share.js"></script>
     <script defer src="js/state.js"></script>

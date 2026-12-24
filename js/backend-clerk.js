@@ -291,6 +291,11 @@ function createClerkBackend(apiBase) {
       save(_userId, fields) { return request('/me/data', { method: 'PUT', body: fields }); },
       remove() { return request('/me/data', { method: 'DELETE' }); },
     },
+    invitations: {
+      list() { return get('/assessment-shares'); },
+      send(body) { return request('/assessment-shares', { method: 'POST', body }); },
+      resolve(id) { return request(`/assessment-shares/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+    },
     friends: {
       list() { return get('/friends'); },
       async request(username) {

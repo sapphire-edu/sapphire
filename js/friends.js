@@ -174,6 +174,7 @@ async function loadFriends({ quiet = false } = {}) {
     return null;
   }
   const loadId = ++friendsLoadId;
+  refreshInvitations();
   try {
     const value = await backend.friends.list();
     if (loadId !== friendsLoadId) return null;
@@ -192,6 +193,8 @@ async function loadFriends({ quiet = false } = {}) {
 
 // Signing out must not leave the previous account's friends in memory on a shared computer.
 function clearFriends() {
+  friendsLoadId++;
+  clearInvitations();
   friends.loaded = false;
   friends.friends = [];
   friends.incoming = [];
