@@ -453,6 +453,7 @@ figcaption { margin-top: var(--space-md); font-size: .875rem; text-align: center
 .chart__data { margin-top: var(--space-md); font-size: .875rem; }
 .chart__data summary { cursor: pointer; color: var(--blue); padding-block: var(--space-sm); font-weight: 600; }
 .chart__data summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.chart__data:not([open]) .chart__table { display: none; }
 .chart__table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 .chart__table :is(td, th) { padding-block: var(--space-xs); border-top: 1px solid var(--card-border); }
 .chart__table :is(td, th):nth-child(n+3) { text-align: right; }
