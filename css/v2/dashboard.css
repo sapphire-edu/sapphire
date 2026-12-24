@@ -838,10 +838,6 @@
   padding-block: 10px;
 }
 
-:root[data-ui="v2"] #v2-stats .v2-stat:nth-child(-n+2) {
-  background: var(--accent-soft);
-}
-
 :root[data-ui="v2"] #v2-stats .v2-stat:not(.v2-stat--text) .v2-stat-value {
   font-size: 32px;
   line-height: 1.2;
