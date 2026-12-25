@@ -535,6 +535,11 @@ function bindUiEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    if (document.querySelector('dialog[open]')) return;
+    if (elements.friendsModal?.classList.contains('is-open')) {
+      closeModal(elements.friendsModal);
+      return;
+    }
     if (elements.quickAddMenu && !elements.quickAddMenu.hidden) {
       closeQuickAddMenu();
       elements.quickAddButton?.focus();

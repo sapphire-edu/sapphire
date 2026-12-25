@@ -811,11 +811,11 @@ function openUpcomingModal(options = {}) {
   }
   if (elements.upcomingModalMeta) {
     elements.upcomingModalMeta.textContent = editingItem
-      ? 'Click save after changing type, name, description, weighting, or due date.'
-      : 'Add a reminder for what is next.';
+      ? 'Changes only affect your planner.'
+      : 'Private unless you choose to share.';
   }
   if (elements.upcomingSubmit) {
-    elements.upcomingSubmit.textContent = editingItem ? 'Save Changes' : 'Save Upcoming';
+    elements.upcomingSubmit.textContent = editingItem ? 'Save' : 'Save upcoming';
   }
   const upcomingDeleteButton = document.getElementById('upcoming-delete');
   if (upcomingDeleteButton) upcomingDeleteButton.hidden = !editingItem;
@@ -1621,6 +1621,7 @@ function bindSubjectsEvents() {
       }
 
       const editContext = pendingUpcomingEdit;
+      const savedId = editContext?.upcomingId || cryptoRandomId();
       subject.upcoming = Array.isArray(subject.upcoming) ? subject.upcoming : [];
       if (editContext) {
         const sourceSubject = state.data.subjects.find((item) => item.id === editContext.subjectId);
@@ -1651,7 +1652,7 @@ function bindSubjectsEvents() {
         }
       } else {
         subject.upcoming.push({
-          id: cryptoRandomId(),
+          id: savedId,
           name: upcomingName,
           type: upcomingType,
           weight: upcomingType === 'assessment' ? upcomingWeight : null,
@@ -1663,6 +1664,14 @@ function bindSubjectsEvents() {
 
       saveData(state.data);
       render();
+      if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
+        openSubjectModal(activeSubjectId);
+      }
+      if (event.submitter?.id === 'save-to-share') {
+        openUpcomingEditor(subjectId, savedId);
+        shareAssessment(subject, subject.upcoming.find(item => item.id === savedId));
+        return;
+      }
       closeUpcomingModal();
     });
   }
@@ -2138,15 +2147,6 @@ function bindSubjectsEvents() {
         const index = parseInt(btn.dataset.index, 10);
         assessmentComponents.splice(index, 1);
         renderAssessmentComponents();
-      }
-    });
-  }
-
-  if (elements.upcomingForm) {
-    elements.upcomingForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId === subjectId) {
-        openSubjectModal(subjectId);
       }
     });
   }

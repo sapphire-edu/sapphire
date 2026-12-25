@@ -357,8 +357,9 @@ async function run({ chromium, debug, keep }) {
       const select = assessmentInbox.querySelector('select');
       const add = assessmentInbox.querySelector('[data-add]');
       if (!add.disabled) throw Error('Missing subject mapping guard');
-      select.value = 'benign-subject';
-      select.dispatchEvent(new Event('change'));
+      select.nextElementSibling.click();
+      document.querySelector('#choice-list [role=option]:last-child').click();
+      if (add.disabled || actions.length !== 2) throw Error('Choosing a subject resolved the invitation');
       add.click();
     })()`);
     await page.waitFor('mapped reminder', 'document.querySelector("#reminder-inbox button") && assessmentInbox.children.length === 1');
@@ -513,11 +514,12 @@ async function run({ chromium, debug, keep }) {
       showSharedDetail(await backend.calendars.detail());
       sharedContent.querySelector('[data-shared="people"]').click();
     })()`);
-    await page.waitFor('host friend picker', 'sharedContent.querySelector("select[name=friendship]")');
+    await page.waitFor('host people', 'sharedContent.querySelector("[data-shared=invite-friend]")');
+    await page.evaluate(`sharedContent.querySelector('[data-shared=invite-friend]').click()`);
+    await page.waitFor('host friend picker', 'peoplePicker.querySelector("[name=recipient]")');
     await page.evaluate(`(() => {
-      const select = sharedContent.querySelector('select[name=friendship]');
-      select.value = 'stable-edge';
-      select.form.requestSubmit();
+      peoplePicker.querySelector('[value="stable-edge"]').click();
+      peoplePicker.querySelector('footer .primary-button').click();
     })()`);
     await page.waitFor('renamed invitee', 'sharedContent.textContent.includes("@renamed") && sharedContent.querySelector("[data-permission]")');
     await page.evaluate(`(() => {
@@ -526,7 +528,52 @@ async function run({ chromium, debug, keep }) {
       select.dispatchEvent(new Event('change', {bubbles:true}));
     })()`);
     await page.waitFor('stale membership refresh', `sharedDialog.open && sharedStatus.textContent.includes('refreshed') &&
-      sharedContent.querySelector('select[name=friendship]') && !sharedContent.querySelector('[data-permission]')`);
+      sharedContent.querySelector('[data-shared=invite-friend]') && !sharedContent.querySelector('[data-permission]')`);
+
+    await page.evaluate(`(() => {
+      sharedDialog.close();
+      window.sent = [];
+      window.requested = [];
+      backend.friends.request = async handle => { requested.push(handle); return {state:'pending'}; };
+      backend.invitations.send = async payload => sent.push(payload);
+      backend.friends.list = async () => ({
+        friends: [{ username: 'alex' }, { username: 'li' }],
+        outgoing: [{ username: 'waiting' }], blocked: [{ username: 'blocked' }]
+      });
+      openUpcomingModal();
+      const form = elements.upcomingForm;
+      form.querySelector('#upcoming-subject-select + .choice-button').click();
+      document.querySelector('#choice-list [role=option]:last-child').click();
+      form.elements.upcomingName.value = 'Revision';
+      form.elements.upcomingNotes.value = 'Private';
+      form.elements.upcomingDate.value = '2099-04-05';
+      form.querySelector('#assessment-add').click();
+      peoplePicker.querySelector('#people-handle').value = '@casey';
+      peoplePicker.querySelector('form').requestSubmit();
+    })()`);
+    await page.waitFor('friend request without a share', 'requested.join() === "casey" && !friendsBusy');
+    await page.evaluate(`(() => {
+      peoplePicker.close();
+      const form = elements.upcomingForm;
+      if (sent.length || form.elements.upcomingNotes.value !== 'Private' || form.elements.upcomingName.value !== 'Revision')
+        throw Error('Request shared or lost the draft');
+      form.querySelector('#assessment-share').click();
+    })()`);
+    await page.waitFor('assessment recipients', 'peoplePicker.querySelectorAll("[name=recipient]").length === 2');
+    await page.evaluate(`(() => {
+      if (sent.length || peoplePicker.textContent.includes('waiting') || peoplePicker.textContent.includes('blocked'))
+        throw Error('Unexpected send or non-friend recipient');
+      peoplePicker.querySelector('[value="li"]').click();
+      peoplePicker.querySelector('footer .primary-button').click();
+    })()`);
+    await page.waitFor('explicit share', 'sent.length === 1');
+    await page.evaluate(`(() => {
+      const payload = sent[0];
+      if (Object.keys(payload).sort().join() !== 'date,recipients,subject,title,weight' ||
+          payload.title !== 'Revision' || payload.subject !== ${JSON.stringify(BENIGN)} ||
+          payload.date !== '2099-04-05' || payload.recipients.join() !== 'li')
+        throw Error('Unexpected assessment payload');
+    })()`);
 
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);

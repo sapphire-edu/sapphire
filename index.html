@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="css/v2/wrapped.css" />
     <link rel="stylesheet" href="css/v2/social.css" />
     <link rel="stylesheet" href="css/v2/school-year.css" />
+    <link rel="stylesheet" href="css/v2/pickers.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -573,11 +574,6 @@
                 <h2 class="calendar-v2-title" id="calendar-v2-title" aria-live="polite">Month</h2>
                 <p class="calendar-v2-summary" id="calendar-v2-summary"></p>
               </div>
-              <button type="button" id="shared-open" aria-haspopup="dialog" hidden>
-                <i class="ph lu lu-users" aria-hidden="true"></i>
-                <span>Shared calendars<small id="shared-summary"></small></span>
-                <i class="ph lu lu-chevron-right" aria-hidden="true"></i>
-              </button>
               <div class="calendar-header-actions">
                 <div
                   class="calendar-type-filter"
@@ -609,6 +605,10 @@
                     All
                   </button>
                 </div>
+                <button class="ghost-button with-icon" type="button" id="shared-open" aria-label="Shared calendars" aria-haspopup="dialog" hidden>
+                  <i class="ph lu lu-users" aria-hidden="true"></i>
+                  <span>Shared<span> calendars</span></span>
+                </button>
                 <button class="ghost-button ghost-button--small with-icon calendar-import-button" type="button" id="calendar-import" title="Import a school schedule" hidden>
                   <i class="ph ph-clipboard-text button-icon" aria-hidden="true"></i>
                   Import
@@ -852,13 +852,13 @@
                   <i class="ph ph-arrows-clockwise"></i>Resync
                 </button>
                 <label class="field">
-                  <select id="leaderboard-subject-select" style="min-width: 200px;">
+                  <select id="leaderboard-subject-select" aria-label="Subject">
                     <option value="all">All Subjects</option>
                     <option value="core">Main 6 Subjects</option>
                   </select>
                 </label>
                 <label class="field">
-                  <select id="leaderboard-assessment-select" style="min-width: 180px;" hidden>
+                  <select id="leaderboard-assessment-select" aria-label="Assessment" hidden>
                     <option value="all">All assessments</option>
                   </select>
                 </label>
@@ -882,7 +882,6 @@
 
     </div>
 
-    <datalist id="subject-list"> </datalist>
 
     <div class="modal" id="subject-modal" aria-hidden="true">
       <div class="modal-backdrop" data-action="close-subject"></div>
@@ -1208,13 +1207,10 @@
             <span>Notes (optional)</span>
             <input name="upcomingNotes" placeholder="e.g. Chapter 6 and 7" />
           </label>
-          <details id="assessment-picker" hidden>
-            <summary><i class="ph lu lu-chevron-right" aria-hidden="true"></i>Share with friends</summary>
-            <p class="muted">Only the title, subject, date and weighting are sent. No notes or marks.</p>
-            <div id="assessment-recipients"></div>
-            <button type="button" class="primary-button primary-button--small" disabled>Send assessment</button>
-            <span role="status" class="muted"></span>
-          </details>
+          <div id="assessment-picker" hidden>
+            <button type="button" class="ghost-button with-icon" id="assessment-add"><i class="lu lu-user-plus"></i>Add friend</button>
+            <button type="button" class="ghost-button with-icon" id="assessment-share"><i class="lu lu-send"></i><span>Share</span></button>
+          </div>
           <div class="form-actions">
             <button
               class="danger-button with-icon upcoming-delete-button"
@@ -1231,6 +1227,7 @@
             <button class="primary-button" id="upcoming-submit" type="submit">
               Save Upcoming
             </button>
+            <button type="submit" id="save-to-share" hidden>Save and choose friends</button>
             <span
               class="form-message"
               id="upcoming-message"
@@ -1397,6 +1394,7 @@
       </div>
     </div>
 
+    <dialog id="people-picker" aria-labelledby="people-title"></dialog>
     <dialog id="shared-calendars" aria-labelledby="shared-title">
       <header>
         <button type="button" class="icon-button" data-shared="back" aria-label="Back" hidden><i class="ph lu lu-chevron-left" aria-hidden="true"></i></button>
@@ -1826,7 +1824,7 @@
     <div class="modal" id="friends-modal" aria-hidden="true">
       <div class="modal-backdrop" data-action="close-friends"></div>
       <div
-        class="modal-panel friends-panel"
+        class="modal-panel modal-panel--small friends-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="friends-modal-title"
@@ -1834,9 +1832,7 @@
         <div class="modal-header friends-header">
           <div>
             <h2 class="section-title" id="friends-modal-title">Friends</h2>
-            <div class="modal-meta">
-              You and the friends you accept see each other's averages. Nobody else does.
-            </div>
+            <button type="button" class="handle-copy" hidden></button>
           </div>
           <button
             class="icon-button friends-close"
@@ -1860,7 +1856,7 @@
                   autocomplete="off"
                   autocapitalize="none"
                   spellcheck="false"
-                  placeholder="their username"
+                  placeholder="Username"
                   aria-label="Username to add"
                   aria-describedby="friends-message"
                 />
@@ -1874,6 +1870,7 @@
               Exact username. They accept before either of you shares anything.
             </p>
           </form>
+          <div id="friends-tabs" role="group" aria-label="Show people"></div>
           <div id="friends-list" class="friends-list" aria-live="polite"></div>
         </div>
       </div>
@@ -2012,7 +2009,6 @@
             <input
               id="add-subject-name"
               name="subjectName"
-              list="subject-list"
               placeholder="e.g. Mathematics Advanced"
               required
             />
@@ -2535,6 +2531,7 @@
     <script defer src="js/utils.js"></script>
     <script defer src="js/charts.js"></script>
     <script defer src="js/ui.js"></script>
+    <script defer src="js/pickers.js"></script>
     <script defer src="js/week-summary.js"></script>
     <script defer src="js/countdown.js"></script>
     <script defer src="js/theme.js"></script>

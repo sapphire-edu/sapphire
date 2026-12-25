@@ -57,7 +57,8 @@ function renderCalendarNotices() {
   const notices = sharedOpen.hidden ? [] : sharedList.filter(c => c.role === 'pending' || c.revision);
   const invites = sharedList.filter(c => c.role === 'pending').length;
   const count = sharedList.length - invites;
-  document.getElementById('shared-summary').textContent = [
+  sharedOpen.classList.toggle('has-invites', invites > 0);
+  sharedOpen.title = [
     count ? `${count} calendar${count === 1 ? '' : 's'}` : '',
     invites ? `${invites} invitation${invites === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' · ') || 'Plan with friends';
@@ -123,30 +124,29 @@ function showSharedCreate() {
     </form>`, 'list');
 }
 
-function showPeople() {
-  const members = sharedCurrent.members;
-  const available = friends.friends.filter(f => f.friendship && !members.some(m => m.friendship === f.friendship));
-  const options = role => Object.entries(sharedRoles).filter(([key]) => key !== 'host')
+function roleOptions(role) {
+  return Object.entries(sharedRoles).filter(([key]) => key !== 'host')
     .map(([key, label]) => `<option value="${key}" ${key === role ? 'selected' : ''}>${label}</option>`).join('');
+}
+
+function showPeople() {
+  const { name, members } = sharedCurrent;
   sharedScreen('People', `
-    <h3>${escapeHtml(sharedCurrent.name)}</h3>
-    <p>Only you can invite friends. Readers can copy assessments to their planner. Editors can also add, change and remove shared assessments.</p>
-    ${available.length ? `<form data-form="invite">
-      <label class="field">Friend<select name="friendship" required>
-        <option value="">Choose a friend</option>
-        ${available.map(f => `<option value="${escapeAttr(f.friendship)}">@${escapeHtml(f.username)}</option>`).join('')}
-      </select></label>
-      <label class="field">Access<select name="role">${options('reader')}</select></label>
-      <button class="primary-button primary-button--small">${iconHtml('lucide:user-plus')}Send invite</button>
-    </form>` : `<p>${friends.friends.length ? 'All your friends have been invited.' : 'Add friends on the Leaderboard to invite them here.'}</p>`}
-    <h3 class="shared-section">Members and invitations</h3>
-    <div class="shared-row"><strong>You</strong><small>Host</small></div>
-    ${members.map(m => `<div class="shared-row">
-      <span><strong>@${escapeHtml(m.username)}</strong><small>${m.joined ? 'Joined' : 'Invited'}</small></span>
-      <div class="invite-actions"><label class="field"><select data-permission="${escapeAttr(m.friendship)}" aria-label="Access for @${escapeAttr(m.username)}">
-        ${options(m.role)}</select></label>
-      ${sharedButton('remove', 'Remove', false, m.friendship)}</div>
-    </div>`).join('')}`, 'detail');
+    <div class="shared-tools"><h3>${escapeHtml(name)}</h3>
+      ${sharedButton('invite-friend', 'Invite friend', true, '', 'user-plus')}</div>
+    <p>Readers can copy assessments. Editors can also add, edit and remove them.</p>
+    <div class="shared-member"><span class="friend-avatar">${iconHtml('lucide:crown')}</span><strong>You</strong><small>Host</small></div>
+    ${members.map(m => {
+      const friend = friends.friends.find(f => f.friendship === m.friendship);
+      const display = friend?.name || `@${m.username}`;
+      return `<div class="shared-member">
+        <span class="friend-avatar" aria-hidden="true">${escapeHtml(usernameInitials(display))}</span>
+        <span class="friend-identity"><strong>${escapeHtml(display)}</strong>
+          <small>${friend?.name ? `@${escapeHtml(m.username)} · ` : ''}${m.joined ? 'Joined' : 'Pending'}</small></span>
+        <select data-permission="${escapeAttr(m.friendship)}" aria-label="Access for @${escapeAttr(m.username)}">${roleOptions(m.role)}</select>
+        <button type="button" class="icon-button" data-shared="remove" value="${escapeAttr(m.friendship)}" aria-label="Remove @${escapeAttr(m.username)}">${iconHtml('lucide:x')}</button>
+      </div>`;
+    }).join('')}`, 'detail');
 }
 
 function sharedSubjects(items) {
@@ -308,6 +308,7 @@ async function afterSharedChange(current, id, action) {
     if (['invite', 'permission', 'remove'].includes(action) && detail.role === 'host') {
       sharedCurrent = detail;
       showPeople();
+      if (action === 'invite') sharedStatus.textContent = 'Invitation sent.';
     } else showSharedDetail(detail);
   } catch {
     if (!current()) return;
@@ -380,6 +381,9 @@ function handleSharedClick(event) {
     if (current()) showSharedDetail(detail);
   });
   if (action === 'join' || action === 'decline') return changeShared({ action }, value);
+  if (action === 'invite-friend' && sharedCurrent?.role === 'host') {
+    return openPeoplePicker({ title: sharedCurrent.name, detail: 'Shared calendar', calendar: sharedCurrent });
+  }
   if (action === 'people') return sharedTask(async current => {
     const graph = await loadFriends({ quiet: true });
     if (!graph) throw new Error('Friends unavailable');
@@ -416,7 +420,7 @@ sharedContent.onchange = event => {
   const select = event.target;
   if (select.id === 'shared-filter') {
     showSharedDetail(sharedCurrent, select.value);
-    document.getElementById('shared-filter').focus();
+    queueMicrotask(() => document.querySelector('#shared-filter + .choice-button')?.focus());
     return;
   }
   if (select.dataset.permission) {

@@ -38,9 +38,10 @@ function renderNotices() {
   document.getElementById('notice-empty').hidden = keys.length > 0;
   const requestHtml = requests.map(({ username }) => `
     <div class="notice-row" data-username="${escapeAttr(username)}">
-      <i class="ph lu lu-user-plus" aria-hidden="true"></i>
+      <span class="friend-avatar" aria-hidden="true">${escapeHtml(usernameInitials(username))}</span>
       <div>
-        <strong>@${escapeHtml(username)}</strong> sent you a friend request
+        <strong>@${escapeHtml(username)}</strong>
+        <small>Friend request</small>
         <div class="invite-actions">
           <button type="button" class="primary-button primary-button--small" data-response="accept">Accept</button>
           <button type="button" class="ghost-button ghost-button--small" data-response="decline">Decline</button>

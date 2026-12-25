@@ -1,46 +1,30 @@
 #shared-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--accent-soft);
-  color: var(--text-primary);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-lg);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  padding: 10px 14px;
-  text-align: left;
-  min-height: 52px;
-  cursor: pointer;
-}
-
-#shared-open:hover {
-  background: var(--accent-soft-strong);
-}
-
-#shared-open i, .shared-link > i:first-child {
-  color: var(--accent);
-  font-size: 20px;
-}
-
-#shared-open i:last-child {
-  margin-left: auto;
-  font-size: 16px;
-}
-
-#shared-summary {
-  display: block;
-  color: var(--text-secondary);
+  position: relative;
+  height: 36px;
   font-size: 13px;
-  font-weight: 400;
+  padding: 0 10px;
 }
-
-@media (max-width: 1030px) {
-  #shared-open {
-    order: 9;
-    flex: 1 1 100%;
-  }
+#shared-open.has-invites::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-primary);
+}
+.shared-link > i:first-child { color: var(--accent); font-size: 20px; }
+@media (max-width: 1050px) {
+  #shared-open span span { display: none; }
+}
+@media (max-width: 700px) {
+  #shared-open { order: 11; }
+  :root[data-ui="v2"] .calendar-header:has(#shared-open:not([hidden])) .calendar-type-filter { flex: 1 1 60%; }
+}
+@media (max-width: 410px), (min-width: 701px) and (max-width: 900px) {
+  #shared-open span { display: none; }
 }
 
 body:has(#shared-calendars[open]) {
@@ -103,11 +87,6 @@ body:has(#shared-calendars[open]) {
   gap: 14px;
   grid-template-columns: minmax(0, 1fr);
   align-items: end;
-}
-
-#shared-content [data-form="invite"] {
-  grid-template-columns: minmax(0, 1fr) 120px auto;
-  gap: 10px;
 }
 
 .shared-fields .field:first-child {
@@ -364,14 +343,6 @@ details[open] > .shared-event > i {
 
   #shared-title {
     font-size: 18px;
-  }
-
-  #shared-content [data-form="invite"] {
-    grid-template-columns: minmax(0, 1fr) 114px;
-  }
-
-  [data-form="invite"] button {
-    grid-column: 1 / -1;
   }
 
   .shared-copy .field, .shared-row:not(.shared-link) > span {
