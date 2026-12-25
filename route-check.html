@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Connection check | Sapphire</title>
+    <link rel="stylesheet" href="css/vendor/webfonts.css" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/route-check.css" />
+  </head>
+  <body>
+    <main>
+      <a href="/"><img src="favicon.png" width="28" height="28" alt="" />Sapphire</a>
+      <h1>Connection check</h1>
+      <p>Compare three routes to Sapphire. This reads your saved data without changing it. Only results appear here.</p>
+      <table aria-label="Connection results">
+        <thead><tr><th>Route</th><th>Account</th><th>Sync</th><th>Live</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <button type="button" disabled>Run checks</button>
+      <p role="status">Checking sign-in…</p>
+      <noscript>Enable JavaScript to check your connection.</noscript>
+    </main>
+    <!-- clerk-sdk: replaced with the Clerk script tags by server/package_site.py -->
+    <script src="js/route-check.js"></script>
+  </body>
+</html>
