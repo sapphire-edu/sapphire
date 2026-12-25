@@ -66,7 +66,7 @@
     status.textContent = 'Could not load sign-in. Reload to retry.';
     return;
   }
-  if (!window.Clerk.session) {
+  function offerSignIn() {
     button.textContent = 'Sign in to Sapphire';
     status.textContent = 'Sign in first, then tap Run checks.';
     button.onclick = async () => {
@@ -77,9 +77,15 @@
         status.textContent = 'Sign in from the Sapphire home page, then reopen this link.';
       }
     };
+  }
+
+  if (window.Clerk.session?.status !== 'active') {
+    offerSignIn();
   } else {
     status.textContent = 'Live passes only when a refresh event arrives.';
     button.onclick = async () => {
+      const session = window.Clerk.session;
+      if (session?.status !== 'active') return offerSignIn();
       button.disabled = true;
       status.textContent = 'Checking all three routes…';
       for (const { cell } of checks) {
@@ -87,7 +93,7 @@
         delete cell.dataset.pass;
       }
       try {
-        const token = await window.Clerk.session?.getToken({ skipCache: true });
+        const token = await session.getToken({ skipCache: true });
         if (!token) throw new Error();
         await Promise.all(checks.map(async check => {
           const result = await probe(check, token);
