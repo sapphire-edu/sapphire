@@ -175,6 +175,7 @@
           </div>
         </header>
         <section class="view is-active" data-view="dashboard">
+          <section id="past-gradebook" hidden></section>
           <section class="v2-stats v2-only" id="v2-stats" aria-label="Overview"></section>
           <section class="week-summary v2-only" id="week-summary" aria-label="This week" hidden></section>
           <div class="dashboard-stack">
@@ -291,10 +292,11 @@
                   Import your timetable to see today&apos;s classes.
                 </div>
               </div>
-              <details id="year-review" class="year-review" hidden>
-                <summary><i class="ph lu lu-graduation-cap" aria-hidden="true"></i>Get ready for 2027 <span>Review subjects and electives</span><i class="ph lu lu-chevron-down" aria-hidden="true"></i></summary>
-                <form id="year-form"></form>
-              </details>
+              <button type="button" id="year-review" class="year-review" aria-haspopup="dialog" hidden>
+                <i class="ph lu lu-graduation-cap" aria-hidden="true"></i>
+                Get ready for 2027 <span>Set up subjects and electives</span>
+                <i class="ph lu lu-chevron-right" aria-hidden="true"></i>
+              </button>
             </section>
           </div>
 
@@ -1568,6 +1570,31 @@
       </div>
     </div>
 
+    <dialog id="year-setup" aria-labelledby="setup-title" aria-describedby="setup-description">
+      <header>
+        <div class="setup-top">
+          <span><i class="ph lu lu-graduation-cap" aria-hidden="true"></i> 2027 subjects</span>
+          <button type="button" class="icon-button" data-setup="close" aria-label="Close setup"><i class="ph lu lu-x" aria-hidden="true"></i></button>
+        </div>
+        <ol id="setup-progress"><li>Keep</li><li>Add</li><li>Review</li></ol>
+        <h2 id="setup-title" tabindex="-1"></h2>
+        <p id="setup-description"></p>
+      </header>
+      <div class="setup-body">
+        <form id="setup-search" hidden>
+          <i class="ph lu lu-search" aria-hidden="true"></i>
+          <input type="search" placeholder="Find or add a subject" aria-label="Find or add a subject" autocomplete="off" maxlength="70" />
+        </form>
+        <div id="setup-options"></div>
+        <p id="setup-note"></p>
+      </div>
+      <footer>
+        <span id="setup-count" role="status"></span>
+        <button type="button" class="ghost-button" data-setup="back">Back</button>
+        <button type="button" class="primary-button with-icon" data-setup="next"></button>
+      </footer>
+    </dialog>
+
     <div class="modal" id="settings-modal" aria-hidden="true">
       <div class="modal-backdrop" data-action="close-settings"></div>
       <div
@@ -1629,6 +1656,14 @@
                     ></span>
                   </div>
                 </form>
+              </section>
+              <section class="settings-block" id="year-setting">
+                <div class="settings-title">School year</div>
+                <div id="year-picker">
+                  <button type="button" id="year-trigger" aria-expanded="false" aria-controls="year-choices"></button>
+                  <div id="year-choices" hidden></div>
+                </div>
+                <div class="theme-control-meta">Past years are read-only. Only the current year can appear on the leaderboard.</div>
               </section>
               <section class="settings-block" id="settings-profile-block" hidden>
                 <div>
@@ -2729,6 +2764,7 @@
     <script defer src="js/backend.js"></script>
     <script defer src="js/storage.js"></script>
     <script defer src="js/school-year.js"></script>
+    <script defer src="js/year-setup.js"></script>
     <script defer src="js/utils.js"></script>
     <script defer src="js/charts.js"></script>
     <script defer src="js/ui.js"></script>

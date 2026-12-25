@@ -12,7 +12,7 @@ function app(instant) {
       constructor(...args) { super(...(args.length ? args : [instant])); }
     },
   });
-  for (const name of ['constants', 'storage', 'school-year', 'utils', 'ui', 'timetable', 'share', 'sync', 'wrapped', 'leaderboard', 'subjects', 'analytics', 'report']) {
+  for (const name of ['constants', 'storage', 'school-year', 'year-setup', 'utils', 'ui', 'timetable', 'share', 'sync', 'wrapped', 'leaderboard', 'subjects', 'analytics', 'report']) {
     runInContext(readFileSync(new URL(`../js/${name}.js`, import.meta.url), 'utf8'), context, { filename: name });
   }
   return context;
@@ -27,6 +27,39 @@ const legacy = {
     { name: 'Music', id: 'music', assessments: [mark('2026-12-12', 100, 0)] },
   ],
 };
+
+test('setup drafts are isolated, protect existing entries and restore saved selections', () => {
+  const a = app('2026-12-25T01:00:00Z');
+  const data = a.normalizeData(legacy);
+  data.subjects.push({ id: 'geo', name: 'Geography', assessments: [], upcoming: [{ date: '2027-03-15' }] });
+  const snapshot = JSON.stringify(data);
+  const choices = a.setupChoices(data);
+  const find = (name) => choices.find((item) => item.course.name === name);
+  assert.equal(find('English').locked, true);
+  assert.equal(find('Geography').locked, true);
+  assert.equal(find('Music').locked, false);
+  assert.equal(choices.filter((item) => item.course.name === 'Music').length, 1);
+  find('Music').selected = false;
+  find('Drama').selected = true;
+  assert.equal(JSON.stringify(data), snapshot);
+  data.otherYears[2027] = choices.filter((item) => item.selected).map((item) => item.course);
+  data.reviewedYear = 2027;
+  const reopened = a.setupChoices(a.normalizeData(data));
+  assert.equal(reopened.find((item) => item.course.name === 'Music').selected, false);
+  assert.equal(reopened.find((item) => item.course.name === 'Drama').selected, true);
+});
+
+test('year menu offers only saved prior years and does not change active sharing or exports', () => {
+  const a = app('2027-03-05T01:00:00Z');
+  a.state.data = a.normalizeData(legacy);
+  a.state.data.otherYears[2028] = [{ name: 'Future' }];
+  a.state.data.otherYears[2024] = [];
+  assert.equal(a.pastSchoolYears(a.state.data).join(), '2026,2025');
+  a.state.viewYear = 2026;
+  assert.equal(a.buildExportPayload('all').assessments.length, 1);
+  assert.equal(a.buildDesiredLeaderboardEntries().length, 0);
+  assert.equal(a.buildCloudPayload().schoolYear, 2027);
+});
 
 test('Sydney holiday and return boundaries do not assume a division', () => {
   const a = app('2026-12-17T13:00:00Z');

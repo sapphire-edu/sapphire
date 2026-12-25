@@ -115,46 +115,9 @@ function renderYearReview() {
   const data = state.data;
   const review = document.getElementById('year-review');
   review.hidden = today < '2026-12-18' || today > '2027-02-28';
-  if (review.hidden) return;
-  review.querySelector('summary span').textContent = data.reviewedYear === 2027
-    ? 'Subjects saved. Review again' : 'Review subjects and electives';
-  const courses = nextCourses(data);
-  const selected = yearSubjects(data, 2027);
-  document.getElementById('year-form').innerHTML = `
-    <p>${data.schoolYear === 2026 ? 'Your new subjects start on 1 January. ' : ''}Your 2026 marks stay in Analytics.</p>
-    <div class="year-options">${courses.map((course) => {
-      const locked = course.assessments.length || course.upcoming.length ||
-        data.subjects.find((s) => s.id === course.id)?.upcoming.some((item) => item.date >= '2027-01-01');
-      const checked = locked || data.reviewedYear !== 2027 || selected.includes(course);
-      return `<label><input type="checkbox" name="keep" value="${escapeAttr(course.id)}"
-        ${checked ? 'checked' : ''} ${locked ? 'disabled' : ''}>${escapeHtml(course.name)}${locked ? ' (has entries)' : ''}</label>`;
-    }).join('')}</div>
-    <label>New subjects or electives<input name="add" placeholder="Physics, Music" maxlength="300"></label>
-    <button type="submit" class="primary-button">Save 2027 subjects</button>
-    <span role="status"></span>`;
-}
-
-function saveYearReview(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const data = state.data;
-  const keep = new Set([...form.querySelectorAll('input:checked')].map((input) => input.value));
-  const courses = nextCourses(data).filter((course) => keep.has(course.id) || course.assessments.length || course.upcoming.length);
-  for (const name of form.elements.add.value.split(',').map((s) => s.trim()).filter(Boolean)) {
-    if (!courses.some((course) => normalizeSubjectNameKey(course.name) === normalizeSubjectNameKey(name))) {
-      courses.push(emptyCourse({ id: cryptoRandomId(), name, color: palette[courses.length % palette.length], icon: resolveSubjectIcon('', name) }));
-    }
-  }
-  if (!courses.length) {
-    form.querySelector('[role="status"]').textContent = 'Choose or add at least one subject.';
-    return;
-  }
-  if (data.schoolYear === 2027) data.subjects = courses;
-  else data.otherYears[2027] = courses;
-  data.reviewedYear = 2027;
-  saveData(data);
-  document.getElementById('year-review').open = false;
-  render();
+  review.querySelector('span').textContent = data.reviewedYear === 2027
+    ? `${yearSubjects(data, 2027).length} subjects saved. Review again` : 'Set up subjects and electives';
+  renderGradebookYear();
 }
 
 function previousCourse(data, subject) {
@@ -336,9 +299,8 @@ function renderSchoolYear() {
 }
 
 function bindSchoolYear() {
-  document.getElementById('year-form').addEventListener('submit', saveYearReview);
   const refresh = () => {
-    if (document.hidden || today === schoolDate() || document.querySelector('.modal.is-open, #year-review[open]')) return;
+    if (document.hidden || today === schoolDate() || document.querySelector('.modal.is-open, #year-setup[open]')) return;
     now = schoolClock();
     today = schoolDate(now);
     todayValue = dateStringValue(today);
