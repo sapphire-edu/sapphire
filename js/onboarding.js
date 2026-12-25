@@ -349,6 +349,11 @@ function bindOnboardingEvents() {
       }
       applyImportedProfile(payload);
       state.data = normalizeData(nextData);
+      state.data.leaderboardAutoShare = false;
+      state.data.subjects = state.data.subjects.map(privateImportSubject);
+      for (const year of Object.keys(state.data.otherYears)) {
+        state.data.otherYears[year] = state.data.otherYears[year].map(privateImportSubject);
+      }
       saveData(state.data);
       render();
       closeModal(elements.onboardingImportModal);

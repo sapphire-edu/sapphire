@@ -127,6 +127,56 @@ test('a fresh year with no comparable marks does not invent a delta', () => {
   assert.equal(a.compareYears(data, '2027-02-03').overall, null);
 });
 
+test('the newest sharing choice wins independently of device and reviewed roster', () => {
+  const a = app('2027-03-05T01:00:00Z');
+  for (const latestIsRemote of [true, false]) {
+    for (const reviewed of ['older', 'newer', 'both', 'neither']) {
+      for (const marker of [null, 'shared']) {
+        const older = a.normalizeData(legacy);
+        const newer = a.normalizeData(legacy);
+        older.lastUpdatedAt = 1;
+        newer.lastUpdatedAt = 2;
+        older.reviewedYear = ['older', 'both'].includes(reviewed) ? 2027 : null;
+        newer.reviewedYear = ['newer', 'both'].includes(reviewed) ? 2027 : null;
+        older.subjects[0].assessments[0].leaderboardDocId = marker ? null : 'stale';
+        newer.subjects[0].assessments[0].leaderboardDocId = marker;
+        newer.leaderboardPrivacy.averagesOnly = true;
+        a.state.data = latestIsRemote ? a.mergeLocalAndRemote(older, newer) : a.mergeLocalAndRemote(newer, older);
+        assert.equal(a.getAllAssessments().length, 1);
+        assert.equal(a.getAllAssessments()[0].leaderboardDocId, marker);
+        assert.equal(a.buildDesiredLeaderboardEntries().length, marker ? 1 : 0);
+        assert.equal(older.subjects[0].assessments[0].leaderboardDocId, marker ? null : 'stale');
+      }
+    }
+  }
+});
+
+test('share imports cannot set or clear leaderboard markers', () => {
+  const a = app('2027-03-05T01:00:00Z');
+  const local = a.normalizeData(legacy);
+  const imported = a.normalizeData(legacy);
+  local.subjects[0].assessments[0].leaderboardDocId = 'local';
+  imported.subjects[0].assessments.push({ ...mark('2027-03-03', 77), leaderboardDocId: 'foreign' });
+  a.state.data = a.mergeGradebooks(local, imported);
+  assert.equal(a.getAllAssessments()[0].leaderboardDocId, 'local');
+  assert.equal(a.getAllAssessments()[1].leaderboardDocId, null);
+});
+
+test('renaming and editing a mark while unsharing does not restore the old shared copy', () => {
+  const a = app('2027-03-05T01:00:00Z');
+  const older = a.normalizeData(legacy);
+  older.reviewedYear = 2027;
+  older.subjects[0].assessments[0].leaderboardDocId = 'old';
+  const newer = a.normalizeData(legacy);
+  newer.lastUpdatedAt = 2;
+  newer.subjects[0].name = 'Advanced English';
+  newer.subjects[0].assessments[0].score = 82;
+  a.state.data = a.mergeLocalAndRemote(older, newer);
+  assert.equal(a.getAllAssessments().length, 1);
+  assert.equal(a.getAllAssessments()[0].score, 82);
+  assert.equal(a.buildDesiredLeaderboardEntries().length, 0);
+});
+
 test('same-date, all-year and term comparisons use different real marks and never pair changed electives', () => {
   const a = app('2027-03-05T01:00:00Z');
   a.state.data = a.normalizeData(legacy);

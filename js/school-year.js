@@ -86,12 +86,11 @@ function mergeGradebooks(local, remote, preferRemote) {
     const first = yearSubjects(primary, year);
     const second = yearSubjects(secondary, year);
     const reviewed = !importing && Number(year) === reviewedYear;
-    const useSecond = reviewed && primary.reviewedYear !== reviewedYear;
-    const subjects = useSecond ? second : first;
-    const incoming = (useSecond ? first : second).filter((course) =>
-      !reviewed || course.assessments.length || course.upcoming.length
-    );
-    return mergeSubjects(subjects, incoming);
+    const keepEntries = (course) => course.assessments.length || course.upcoming.length;
+    const olderRoster = reviewed && primary.reviewedYear !== reviewedYear;
+    const subjects = olderRoster ? first.filter(keepEntries) : first;
+    const incoming = reviewed && !olderRoster ? second.filter(keepEntries) : second;
+    return mergeSubjects(subjects, incoming, { importing });
   };
   const otherYears = {};
   for (const year of new Set([...Object.keys(local.otherYears), ...Object.keys(remote.otherYears)])) {

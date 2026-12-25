@@ -454,13 +454,21 @@ async function resolveUpcomingImportMappings(incomingData) {
   return mapped;
 }
 
-function mergeSubjects(existing, incoming) {
+function privateImportSubject(subject) {
+  return {
+    ...subject,
+    assessments: subject.assessments.map((item) => ({ ...item, leaderboardDocId: null })),
+  };
+}
+
+function mergeSubjects(existing, incoming, { importing }) {
   const merged = existing.map((subject) => ({
     ...subject,
     assessments: [...subject.assessments],
     upcoming: [...subject.upcoming],
   }));
   const subjectIds = new Set(merged.map((subject) => subject.id));
+  const subjectsById = new Map(merged.map((subject) => [subject.id, subject]));
   const subjectsByName = new Map(
     merged.map((subject) => [subject.name.toLowerCase(), subject])
   );
@@ -509,7 +517,7 @@ function mergeSubjects(existing, incoming) {
 
     source.assessments.forEach((assessment) => {
       const signature = assessmentSignature(assessment);
-      if (assessmentSignatures.has(signature)) return;
+      if (assessmentSignatures.has(signature) || (!importing && assessmentIds.has(assessment.id))) return;
       const id = uniqueId(assessment.id, assessmentIds);
       assessmentSignatures.add(signature);
       target.assessments.push({
@@ -530,9 +538,10 @@ function mergeSubjects(existing, incoming) {
     });
   };
 
-  incoming.forEach((subject) => {
+  incoming.forEach((source) => {
+    const subject = importing ? privateImportSubject(source) : source;
     const key = subject.name.toLowerCase();
-    const existingSubject = subjectsByName.get(key);
+    const existingSubject = (!importing && subjectsById.get(subject.id)) || subjectsByName.get(key);
     if (!existingSubject) {
       const id = uniqueId(subject.id, subjectIds);
       const nextSubject = {
