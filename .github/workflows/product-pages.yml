@@ -38,7 +38,7 @@ jobs:
       - name: Test the packaging
         run: python3 server/test_product_package.py
       - name: Package the product page
-        run: python3 server/package_product.py _product_site --cname sapphire.neonxsl.dev
+        run: python3 server/package_product.py _product_site
       - name: Check publishing credentials
         env:
           PRODUCT_PAGES_TOKEN: ${{ secrets.PRODUCT_PAGES_TOKEN }}
