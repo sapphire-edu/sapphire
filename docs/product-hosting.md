@@ -1,7 +1,10 @@
 # Product page hosting
 
-`sapphire.neonxsl.dev` still reaches Caddy through the VPS tunnel. `product.yml` keeps
-that deployment current. GitHub Pages runs alongside it, not yet as the public origin.
+Keep `sapphire.neonxsl.dev` proxied to the existing tunnel. The `sapphire-product-proxy`
+Worker (`server/product-proxy.mjs`) on `sapphire.neonxsl.dev/*` serves static files from
+GitHub Pages over HTTPS. Until the route is attached, all requests reach Caddy. Once
+attached, `/api` and `/api/*` still pass to Caddy, as do requests on upstream network
+errors, redirects or unexpected statuses. `product.yml` keeps that fallback current.
 The app already uses this repository's Pages site, so the product has a separate
 [destination](https://github.com/sapphire-edu/sapphire-product-site) serving `main` at `/`.
 
@@ -20,17 +23,22 @@ Don't force-push. An unchanged package needs no new commit.
 
 ## Verify before cutover
 
-The standard github.io URL redirects to the custom domain, which would test the VPS.
-Instead, address Pages directly with the product Host header:
+Do not bind a custom domain to the Pages destination or publish a CNAME file:
+that redirects the project URL back to the Worker. Check that Pages reports no custom
+domain and compare the project URL without following redirects:
 
 ```sh
 python3 server/test_product_package.py
-python3 server/package_product.py _product_site --cname sapphire.neonxsl.dev
-curl -fsS -H 'Host: sapphire.neonxsl.dev' https://sapphire-edu.github.io/ | cmp - _product_site/index.html
+python3 server/package_product.py _product_site
+curl -fsS https://sapphire-edu.github.io/sapphire-product-site/ | cmp - _product_site/index.html
 ```
 
-Check `/product.html`, referenced assets, and the custom 404 too. This checks content,
-not a certificate for the product domain.
+Test the Worker on a narrow probe route before attaching the wildcard. Verify
+`X-Sapphire-Origin: github-pages`, CSP including frame-ancestors, HSTS, nosniff,
+framing and referrer headers, packaged asset bytes and a nested branded 404.
+Check anonymous `/api/me` and `https://api.sapphire.neonxsl.dev/me` both return 401.
+Remove only the product Worker route to roll back, then repeat those checks against
+Caddy (without the origin marker). Keep DNS, the tunnel and the API Worker intact.
 
 ## Stage the API origin
 
@@ -46,19 +54,3 @@ and a live `/events` SSE connection on both API bases. Never log tokens or user 
 Only then change the upstream hostname in `server/api-proxy.mjs`, deploy the Worker
 and repeat the API checks through `https://api.sapphire.neonxsl.dev` without `/api`.
 If checks fail, roll back to the previous Worker version while the old route is live.
-
-## Cutover gates and rollback
-
-- **Do not switch DNS yet.** The app calls `api.sapphire.neonxsl.dev`. Its Worker
-  (`server/api-proxy.mjs`) forwards to `sapphire-origin.neonxsl.dev/api/*`, where Caddy strips
-  `/api` and proxies to port 8080. Pages returns HTML 404s on the old product `/api/*`
-  paths. Preserve any direct `/api` callers and verify anonymous
-  `/me` returns 401 plus a signed-in app request before and after any switch.
-- Verify custom-domain TLS and HTTPS enforcement. Existing clients may enforce HSTS
-  even while Pages is waiting for its certificate. The packaged meta CSP cannot enforce
-  `frame-ancestors`; Pages also lacks Caddy's X-Frame-Options, HSTS, nosniff and
-  Referrer-Policy headers. Restore these at an edge or explicitly accept the difference.
-- Keep the tunnel, Caddy, VPS publisher and previous DNS/proxy settings available.
-  If a separately approved cutover fails, restore the prior tunnel record and proxy
-  settings, then check the product assets and app API again. Don't remove the API
-  ingress as part of retiring static hosting.
