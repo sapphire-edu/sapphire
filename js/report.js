@@ -25,8 +25,11 @@ function reportMarksInYear(subject, year) {
 }
 
 function reportLatestYear() {
-  const dated = getAllAssessments().filter((assessment) => assessment.total > 0 && assessmentDateValue(assessment));
-  return dated.length ? Math.max(...dated.map(reportYearOf)) : state.data.schoolYear;
+  const current = state.data.schoolYear;
+  const earlier = Object.keys(state.data.otherYears).map(Number).filter((year) => year < current);
+  return [current, ...earlier.sort((a, b) => b - a)].find((year) =>
+    yearSubjects(state.data, year).some((subject) => reportMarksInYear(subject, year).length)
+  ) ?? current;
 }
 
 function reportPeriodsFor(kind) {
@@ -55,12 +58,13 @@ function buildReportData(kind) {
   const periods = reportPeriodsFor(kind);
   const toPeriod = (term) => (kind === 'semester' ? Math.floor(term / 2) : kind === 'year' ? 0 : term);
   const now = schoolClock();
-  const yearSubjects = state.data.subjects
+  const courses = yearSubjects(state.data, year);
+  const marked = courses
     .map((subject) => ({ ...subject, assessments: reportMarksInYear(subject, year) }))
     .filter((subject) => subject.assessments.length);
-  const plans = termPlansBySubject(yearSubjects);
+  const plans = termPlansBySubject(marked);
 
-  const placedMarks = yearSubjects.flatMap((subject) => {
+  const placedMarks = marked.flatMap((subject) => {
     const placed = assignMarksToTerms(subject, plans.get(subject.id));
     return subject.assessments.map((assessment) => ({ subject, assessment, term: placed.get(assessment.id).term }));
   });
@@ -87,9 +91,9 @@ function buildReportData(kind) {
     overall: cellsFor(placedMarks),
     overallTerms: termCellsFor(placedMarks),
     overallLastYear: kind === 'year' ? lastYearCell(null) : null,
-    subjects: yearSubjects.map((subject) => {
+    subjects: marked.map((subject) => {
       const marks = placedMarks.filter((mark) => mark.subject.id === subject.id);
-      const live = state.data.subjects.find((item) => item.id === subject.id) || subject;
+      const live = courses.find((item) => item.id === subject.id) || subject;
       return {
         subject,
         // The full subject (every mark, any year) for the "now" figures: target and next grade.

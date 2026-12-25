@@ -34,6 +34,12 @@ test('Sydney holiday and return boundaries do not assume a division', () => {
   assert.equal(a.summerBreak('2026-12-17'), false);
   assert.equal(a.summerBreak(a.schoolDate()), true);
   assert.equal(a.summerBreak('2027-02-03'), true);
+  a.today = '2027-02-03';
+  const title = {};
+  const list = { classList: { add() {} } };
+  a.renderSummerBreak([{ title, list }]);
+  assert.equal(title.textContent, 'When does your school return?');
+  assert.match(list.innerHTML, /Choose division to resume/);
   a.safeSetItem('sapphire-nsw-division', 'Eastern');
   assert.equal(a.summerBreak('2027-02-02'), true);
   assert.equal(a.summerBreak('2027-02-03'), false);
@@ -125,6 +131,73 @@ test('a fresh year with no comparable marks does not invent a delta', () => {
   assert.equal(data.subjects[0].assessments.length, 0);
   assert.equal(a.compareYears(data, '2027-02-03').period, null);
   assert.equal(a.compareYears(data, '2027-02-03').overall, null);
+});
+
+test('reports open the latest marked school year until the first new mark', () => {
+  const a = app('2027-01-02T01:00:00Z');
+  a.state.data = a.normalizeData({
+    subjects: [{ id: 's1', name: 'Science', target: 80, assessments: [
+      mark('2025-04-01', 68), mark('2026-04-01', 78), mark('2028-04-01', 91),
+    ] }],
+  });
+  a.state.data.subjects = [];
+  const report = a.buildReportData('year');
+  assert.equal(report.year, 2026);
+  assert.equal(report.overall[0].average, 78);
+  assert.equal(report.overallLastYear.average, 68);
+  assert.equal(report.subjects[0].live.target, 80);
+  assert.equal(a.buildReportData('term').year, 2026);
+  a.state.data.subjects.push({ id: 's2', name: 'Art', assessments: [mark('2027-01-01', 83)] });
+  assert.equal(a.buildReportData('year').year, 2027);
+});
+
+function leaderboardApp() {
+  const a = app('2027-03-05T01:00:00Z');
+  a.state.data = a.normalizeData(legacy);
+  a.profileUsername = () => 'student';
+  a.usernameKey = (name) => name;
+  a.fetchLeaderboard = a.render = a.queueCloudSync = () => {};
+  a.elements = {};
+  const docs = new Map();
+  a.backend = { available: true, leaderboard: {
+    listAll: async () => [...docs.values()],
+    remove: async (id) => docs.delete(id),
+    update: async (id, payload) => docs.set(id, { ...docs.get(id), ...payload }),
+  } };
+  runInContext(`Object.assign(cloudState, { enabled: true, cloudReady: true, user: { id: 'account' } })`, a);
+  return { a, docs };
+}
+
+test('normal sync retires only the owner’s archived marks and preserves the private record', async () => {
+  const { a, docs } = leaderboardApp();
+  const [first, second] = a.state.data.otherYears[2026][0].assessments;
+  first.leaderboardDocId = 'old-doc';
+  const derived = a.leaderboardDocIdFor(second);
+  for (const id of ['old-doc', derived, 'unknown']) docs.set(id, { id, username: 'student', subjectName: 'English' });
+  const friend = a.leaderboardDocIdFor(a.state.data.otherYears[2026][1].assessments[0]);
+  docs.set(friend, { id: friend, username: 'friend' });
+  const result = await a.syncMyLeaderboardEntries();
+  assert.equal(result.removed, 2);
+  assert.deepEqual([...docs.keys()], ['unknown', friend]);
+  assert.equal(first.leaderboardDocId, null);
+  assert.equal(first.score, 70);
+  assert.equal((await a.syncMyLeaderboardEntries()).removed, 0);
+});
+
+test('averages-only sync retires dropped subjects but refreshes a reused summary with current marks', async () => {
+  const { a, docs } = leaderboardApp();
+  a.state.data.leaderboardPrivacy.averagesOnly = true;
+  a.state.data.subjects = a.state.data.subjects.filter((course) => course.id === 'english');
+  a.state.data.subjects[0].assessments[0].leaderboardDocId = 'shared';
+  const [english, music] = a.state.data.otherYears[2026];
+  const kept = a.leaderboardSummaryDocIdFor(english);
+  const dropped = a.leaderboardSummaryDocIdFor(music);
+  for (const id of [kept, dropped]) docs.set(id, { id, username: 'student', score: 90 });
+  const result = await a.syncMyLeaderboardEntries();
+  assert.equal(result.removed, 1);
+  assert.equal(result.updated, 1);
+  assert.equal(docs.has(dropped), false);
+  assert.equal(docs.get(kept).score, 75);
 });
 
 test('the newest sharing choice wins independently of device and reviewed roster', () => {

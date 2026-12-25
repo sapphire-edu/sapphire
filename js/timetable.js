@@ -986,7 +986,7 @@ function renderSummerBreak(targets) {
   const division = safeGetItem('sapphire-nsw-division');
   const choose = today >= '2027-02-03' && division !== 'Western';
   targets.forEach(({ list, title }) => {
-    title.textContent = choose ? 'Welcome back, Eastern division' : 'Happy holidays!';
+    title.textContent = choose ? 'When does your school return?' : 'Happy holidays!';
     list.classList.add('summer-break');
     list.innerHTML = `
       ${iconHtml('lucide:sunrise', 'summer-sun')}

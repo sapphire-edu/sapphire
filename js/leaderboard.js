@@ -299,6 +299,13 @@ function queueLeaderboardSync() {
   leaderboardSyncTimer = setTimeout(() => syncMyLeaderboardEntries(), 1500);
 }
 
+function archivedLeaderboardSubjects() {
+  return Object.entries(state.data.otherYears)
+    .filter(([year]) => Number(year) < state.data.schoolYear)
+    .flatMap(([, subjects]) => subjects)
+    .filter((subject) => subject.assessments.length);
+}
+
 // Brings this user's leaderboard entries in line with their local marks and privacy
 // settings: pushes edits, subject renames and name changes, shares new marks when
 // auto-share is on, removes entries the privacy settings rule out, and (when
@@ -316,7 +323,17 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
   try {
     const myName = usernameKey(profileUsername());
     const allDocs = await fetchAllLeaderboardDocs();
+    if (!myName || usernameKey(profileUsername()) !== myName || !cloudState.cloudReady) return null;
     const remote = new Map(allDocs.filter((d) => usernameKey(d.username) === myName).map((d) => [d.id, d]));
+    const archived = archivedLeaderboardSubjects();
+    const historicalIds = new Set();
+    for (const subject of archived) {
+      historicalIds.add(leaderboardSummaryDocIdFor(subject));
+      for (const assessment of subject.assessments) {
+        historicalIds.add(leaderboardDocIdFor(assessment));
+        if (assessment.leaderboardDocId) historicalIds.add(assessment.leaderboardDocId);
+      }
+    }
     const referenced = new Set();
     const autoShare = Boolean(state.data.leaderboardAutoShare);
     const privacy = getLeaderboardPrivacy();
@@ -343,7 +360,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
         }
         // Shared from another device before this one synced.
         const derivedId = leaderboardDocIdFor(assessment);
-        if (!assessment.leaderboardDocId && remote.has(derivedId)) {
+        if (!assessment.leaderboardDocId && remote.has(derivedId) && !historicalIds.has(derivedId)) {
           assessment.leaderboardDocId = derivedId;
           localChanged = true;
         }
@@ -395,13 +412,21 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
 
     for (const [docId, doc] of remote) {
       if (referenced.has(docId)) continue;
-      if (!removeOrphans && !isLeaderboardDocBlockedByPrivacy(doc)) continue;
+      if (!removeOrphans && !historicalIds.has(docId) && !isLeaderboardDocBlockedByPrivacy(doc)) continue;
       try {
         await backend.leaderboard.remove(docId);
+        remote.delete(docId);
         result.removed += 1;
       } catch (err) {
         console.error('Leaderboard orphan removal error:', err);
         result.failed += 1;
+      }
+    }
+    for (const subject of archived) {
+      for (const assessment of subject.assessments) {
+        if (!assessment.leaderboardDocId || remote.has(assessment.leaderboardDocId)) continue;
+        assessment.leaderboardDocId = null;
+        localChanged = true;
       }
     }
   } catch (err) {
@@ -531,7 +556,7 @@ async function unshareEverythingFromLeaderboard() {
   // Turn sharing off first so a queued sync can't put anything back.
   clearTimeout(leaderboardSyncTimer);
   state.data.leaderboardAutoShare = false;
-  state.data.subjects.forEach((subject) => {
+  [...state.data.subjects, ...archivedLeaderboardSubjects()].forEach((subject) => {
     subject.assessments.forEach((assessment) => {
       assessment.leaderboardDocId = null;
     });
