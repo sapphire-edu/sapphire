@@ -2082,6 +2082,9 @@ function bindSubjectsEvents() {
       } else {
         subject.assessments.push({
           id: cryptoRandomId(),
+          ...(pendingAssessmentConversion?.subjectId === subjectId &&
+            pendingAssessmentConversion.upcomingId?.startsWith('shared-')
+            ? { sharedSource: pendingAssessmentConversion.upcomingId } : {}),
           name: assessmentName,
           score,
           total,

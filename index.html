@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="css/v2/analytics.css" />
     <link rel="stylesheet" href="css/v2/report.css" />
     <link rel="stylesheet" href="css/v2/calendar.css" />
+    <link rel="stylesheet" href="css/v2/shared-calendars.css" />
     <link rel="stylesheet" href="css/v2/timetable.css" />
     <link rel="stylesheet" href="css/v2/leaderboard.css" />
     <link rel="stylesheet" href="css/v2/wrapped.css" />
@@ -106,6 +107,7 @@
               </button>
             </div>
             <div id="request-inbox"></div>
+            <div id="calendar-inbox"></div>
             <div id="assessment-inbox"></div>
             <div id="reminder-inbox"></div>
             <div id="notice-empty">You're all caught up.</div>
@@ -570,6 +572,9 @@
               <div class="calendar-v2-heading v2-only">
                 <h2 class="calendar-v2-title" id="calendar-v2-title" aria-live="polite">Month</h2>
                 <p class="calendar-v2-summary" id="calendar-v2-summary"></p>
+                <button type="button" id="shared-open" aria-haspopup="dialog" hidden>
+                  <i class="ph lu lu-users" aria-hidden="true"></i> Shared calendars
+                </button>
               </div>
               <div class="calendar-header-actions">
                 <div
@@ -1389,6 +1394,16 @@
         </form>
       </div>
     </div>
+
+    <dialog id="shared-calendars" aria-labelledby="shared-title">
+      <header>
+        <button type="button" class="icon-button" data-shared="back" aria-label="Back" hidden><i class="ph lu lu-chevron-left" aria-hidden="true"></i></button>
+        <h2 id="shared-title" tabindex="-1">Shared calendars</h2>
+        <button type="button" class="icon-button" data-shared="close" aria-label="Close"><i class="ph lu lu-x" aria-hidden="true"></i></button>
+      </header>
+      <div id="shared-content"></div>
+      <p id="shared-status" role="status"></p>
+    </dialog>
 
     <dialog id="year-setup" aria-labelledby="setup-title" aria-describedby="setup-description">
       <header>
@@ -2535,6 +2550,7 @@
     <script defer src="js/social.js"></script>
     <script defer src="js/friends.js"></script>
     <script defer src="js/invitations.js"></script>
+    <script defer src="js/shared-calendars.js"></script>
     <script defer src="js/onboarding.js"></script>
     <script defer src="js/state.js"></script>
     <script defer src="js/main.js"></script>

@@ -1519,6 +1519,238 @@ impl TestApp {
 }
 
 #[tokio::test]
+async fn shared_calendars_enforce_invites_roles_and_private_planners() {
+    let app = TestApp::new();
+    let host = app.student("host", "host_student").await;
+    let editor = app.student("editor", "edit_student").await;
+    let reader = app.student("reader", "read_student").await;
+    let outsider = app.student("other", "other_student").await;
+    let root = "/calendars";
+    let created = app
+        .send(Request::post(root), &host, json!({"name":"Science"}))
+        .await;
+    assert_eq!(created.status(), StatusCode::OK);
+    let id = app.get(root, &host).await[0]["id"].clone();
+    let path = format!("{root}/{}", id.as_str().unwrap());
+    let change = |who, body| app.send(Request::post(&path), who, body);
+    let invite = json!({"action":"invite","username":"edit_student","role":"editor"});
+    let add =
+        json!({"action":"save","subject":"Physics","title":"Exam","date":"2099-05-02","weight":25});
+    let ok = StatusCode::NO_CONTENT;
+    let denied = StatusCode::NOT_FOUND;
+    assert_eq!(
+        app.send(Request::get(root), "", Value::Null).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(change(&host, invite.clone()).await.status(), denied);
+    app.befriend(&host, "host_student", &editor, "edit_student")
+        .await;
+    app.befriend(&host, "host_student", &reader, "read_student")
+        .await;
+    assert_eq!(change(&host, invite.clone()).await.status(), ok);
+    assert_eq!(change(&host, add.clone()).await.status(), ok);
+    assert_eq!(app.get(root, &outsider).await, json!([]));
+    assert_eq!(app.get(root, &reader).await, json!([]));
+    assert_eq!(
+        app.get(root, &editor).await,
+        json!([{"id":id,"name":"Science","host":"host_student",
+        "role":"pending","access":"editor","revision":null,"title":null,"date":null}])
+    );
+    for who in [&editor, &reader, &outsider] {
+        assert_eq!(
+            app.send(Request::get(&path), who, Value::Null)
+                .await
+                .status(),
+            denied
+        );
+        assert_eq!(change(who, add.clone()).await.status(), denied);
+    }
+    assert_eq!(
+        change(&outsider, json!({"action":"join"})).await.status(),
+        denied
+    );
+    assert_eq!(
+        change(&editor, json!({"action":"decline"})).await.status(),
+        ok
+    );
+    assert_eq!(
+        change(&editor, json!({"action":"join"})).await.status(),
+        denied
+    );
+    assert_eq!(change(&host, invite.clone()).await.status(), ok);
+    assert_eq!(
+        change(
+            &host,
+            json!({"action":"invite","username":"read_student","role":"reader"})
+        )
+        .await
+        .status(),
+        ok
+    );
+    for who in [&reader, &editor] {
+        assert_eq!(change(who, json!({"action":"join"})).await.status(), ok);
+        assert_eq!(app.get(&path, who).await["members"], json!([]));
+        assert_eq!(change(who, invite.clone()).await.status(), denied);
+        assert_eq!(
+            change(who, json!({"action":"delete"})).await.status(),
+            denied
+        );
+        assert_eq!(
+            change(
+                who,
+                json!({"action":"permission","username":"read_student","role":"editor"})
+            )
+            .await
+            .status(),
+            denied
+        );
+    }
+    assert_eq!(change(&reader, add.clone()).await.status(), denied);
+    let mut private = add.clone();
+    private["notes"] = json!("secret");
+    assert_eq!(
+        change(&editor, private).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let mut edit = add.clone();
+    let item = app.get(&path, &editor).await["items"][0]["id"].clone();
+    edit["item"] = item.clone();
+    edit["title"] = json!("Test");
+    assert_eq!(change(&editor, edit.clone()).await.status(), ok);
+    assert_eq!(
+        app.get(&path, &reader).await["items"],
+        json!([{"id":item,"title":"Test",
+        "date":"2099-05-02","subject":"Physics","weight":25.0}])
+    );
+    assert_eq!(app.get(root, &reader).await[0]["revision"], 2);
+    assert_eq!(app.get(root, &reader).await[0]["title"], "Test");
+    assert_eq!(app.get(root, &editor).await[0]["revision"], Value::Null);
+    assert_eq!(change(&editor, add.clone()).await.status(), ok);
+    assert_eq!(
+        change(
+            &host,
+            json!({"action":"permission","username":"edit_student","role":"reader"})
+        )
+        .await
+        .status(),
+        ok
+    );
+    assert_eq!(change(&editor, edit.clone()).await.status(), denied);
+    let erase = json!({"action":"erase","item":item});
+    assert_eq!(change(&editor, erase.clone()).await.status(), denied);
+    assert_eq!(change(&host, erase).await.status(), ok);
+    assert_eq!(app.get(root, &reader).await[0]["revision"], 4);
+    assert_eq!(
+        app.get(&path, &reader).await["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        app.send(
+            Request::put("/friends/edit_student/block"),
+            &reader,
+            Value::Null
+        )
+        .await
+        .status(),
+        ok
+    );
+    assert_eq!(app.get(&path, &reader).await["items"], json!([]));
+    assert_eq!(
+        app.send(
+            Request::put("/friends/host_student/block"),
+            &reader,
+            Value::Null
+        )
+        .await
+        .status(),
+        ok
+    );
+    assert_eq!(app.get(root, &reader).await, json!([]));
+    assert_eq!(
+        app.send(Request::delete("/friends/edit_student"), &host, Value::Null)
+            .await
+            .status(),
+        ok
+    );
+    assert_eq!(app.get(root, &editor).await, json!([]));
+    app.befriend(&host, "host_student", &editor, "edit_student")
+        .await;
+    assert_eq!(app.get(root, &editor).await, json!([]));
+    assert_eq!(change(&host, json!({"action":"delete"})).await.status(), ok);
+    assert_eq!(app.get(root, &host).await, json!([]));
+    assert!(
+        app.rows("SELECT user_id FROM user_data", 1)
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn calendar_items_cannot_cross_calendars_and_leaving_revokes_access() {
+    let app = TestApp::new();
+    let host = app.student("host", "host_student").await;
+    let guest = app.student("guest", "guest_student").await;
+    app.befriend(&host, "host_student", &guest, "guest_student")
+        .await;
+    for name in ["A", "B"] {
+        app.send(Request::post("/calendars"), &host, json!({"name":name}))
+            .await;
+    }
+    let calendars = app.get("/calendars", &host).await;
+    let path = |index: usize| format!("/calendars/{}", calendars[index]["id"].as_str().unwrap());
+    let save = json!({"action":"save","title":"Exam","subject":"Physics","date":"2099-11-04"});
+    let ok = StatusCode::NO_CONTENT;
+    assert_eq!(
+        app.send(Request::post(path(0)), &host, save).await.status(),
+        ok
+    );
+    let item = app.get(&path(0), &host).await["items"][0]["id"].clone();
+    for exit in ["leave", "remove"] {
+        let invite = json!({"action":"invite","username":"guest_student","role":"editor"});
+        assert_eq!(
+            app.send(Request::post(path(1)), &host, invite)
+                .await
+                .status(),
+            ok
+        );
+        assert_eq!(
+            app.send(Request::post(path(1)), &guest, json!({"action":"join"}))
+                .await
+                .status(),
+            ok
+        );
+        assert_eq!(app.get(&path(1), &guest).await["items"], json!([]));
+        let erase = json!({"action":"erase","item":item});
+        assert_eq!(
+            app.send(Request::post(path(1)), &guest, erase)
+                .await
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        let (actor, body) = if exit == "leave" {
+            (&guest, json!({"action":"leave"}))
+        } else {
+            (&host, json!({"action":"remove","username":"guest_student"}))
+        };
+        assert_eq!(
+            app.send(Request::post(path(1)), actor, body).await.status(),
+            ok
+        );
+        assert_eq!(app.get("/calendars", &guest).await, json!([]));
+        assert_eq!(
+            app.send(Request::get(path(1)), &guest, Value::Null)
+                .await
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    assert_eq!(app.get(&path(0), &host).await["items"][0]["id"], item);
+}
+
+#[tokio::test]
 async fn assessment_invitations_require_a_live_friendship_and_the_recipient() {
     let app = TestApp::new();
     let one = app.student("one", "one_student").await;

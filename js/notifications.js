@@ -20,9 +20,11 @@ function clearNotices() {
 }
 
 function renderNotices() {
+  const calendarKeys = renderCalendarNotices();
   const requests = cloudState.cloudReady ? friends.incoming : [];
   const reminders = upcomingReminders(loadNotifySettings().leads, dateStringValue(schoolDate()));
   const keys = [
+    ...calendarKeys,
     ...requests.map(friend => `friend:${friend.username}:${friend.at}`),
     ...invitations.map(invite => `invite:${invite.id}`),
     ...reminders.map(({ key, reached }) => `due:${key}:${reached[0]}`),
