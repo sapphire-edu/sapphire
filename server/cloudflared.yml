@@ -4,6 +4,10 @@ protocol: http2
 metrics: 127.0.0.1:20241
 
 ingress:
+  - hostname: sapphire-origin.neonxsl.dev
+    service: http://127.0.0.1:8788
+    originRequest:
+      httpHostHeader: sapphire-origin.neonxsl.dev
   - hostname: sapphire.neonxsl.dev
     service: http://127.0.0.1:8788
     originRequest:
