@@ -12,7 +12,7 @@ The page is served by GitHub Pages, which cannot set response headers. There are
 
 ### Why it is tolerable now
 
-The stored XSS that motivated this hardening is fixed. Share strings are still unsigned, so anyone can hand-build one, but the import path escapes names and IDs before they reach the DOM. `server/test_share_import.py` drives a forged share string carrying `<img src=x onerror=…>` through the real Settings → Import path in headless Chromium and fails if the payload lands in the DOM as markup or runs; `server/test.sh` runs it as part of `test`.
+The share-code import path has been retired. `server/test_notifications.mjs` checks that stored subject names and shared assessment titles containing markup remain literal text on the dashboard and in notifications.
 
 What remains is clickjacking. It needs a signed-in student to be induced into framing the page and then interacting with it, on a page the attacker controls, and what is exposed is that student's own grades. That is a real risk rather than a harmless one, and it is the reason this section exists instead of the gap being closed.
 

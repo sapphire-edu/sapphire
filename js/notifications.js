@@ -1,11 +1,94 @@
-// Assessment reminder notifications.
-
-// ---- Local reminders (per device, no server) ----
 const NOTIFY_KEY = 'sapphire-notifications';
 
 const NOTIFY_SENT_KEY = 'sapphire-notifications-sent';
 
 const NOTIFY_DEFAULT_LEADS = [1, 0];
+
+const noticePanel = document.getElementById('notifications');
+const noticeBell = document.getElementById('notifications-open');
+const noticeStatus = document.getElementById('notice-status');
+const requestList = document.getElementById('request-inbox');
+const reminderList = document.getElementById('reminder-inbox');
+let seenNotices = new Set();
+
+function clearNotices() {
+  noticePanel.hidePopover();
+  requestList.replaceChildren();
+  reminderList.replaceChildren();
+  noticeStatus.textContent = '';
+  seenNotices.clear();
+}
+
+function renderNotices() {
+  const requests = cloudState.cloudReady ? friends.incoming : [];
+  const reminders = upcomingReminders(loadNotifySettings().leads, dateStringValue(schoolDate()));
+  const keys = [
+    ...requests.map(friend => `friend:${friend.username}:${friend.at}`),
+    ...invitations.map(invite => `invite:${invite.id}`),
+    ...reminders.map(({ key, reached }) => `due:${key}:${reached[0]}`),
+  ];
+  const open = noticePanel.matches(':popover-open');
+  const unread = !open && keys.some(key => !seenNotices.has(key));
+  noticeBell.classList.toggle('has-unread', unread);
+  noticeBell.setAttribute('aria-label', unread ? 'Notifications, unread' : 'Notifications');
+  if (!open) return;
+  seenNotices = new Set(keys);
+  document.getElementById('notice-empty').hidden = keys.length > 0;
+  const requestHtml = requests.map(({ username }) => `
+    <div class="notice-row" data-username="${escapeAttr(username)}">
+      <i class="ph lu lu-user-plus" aria-hidden="true"></i>
+      <div>
+        <strong>@${escapeHtml(username)}</strong> sent you a friend request
+        <div class="invite-actions">
+          <button type="button" class="primary-button primary-button--small" data-response="accept">Accept</button>
+          <button type="button" class="ghost-button ghost-button--small" data-response="decline">Decline</button>
+        </div>
+      </div>
+    </div>`).join('');
+  if (requestList.innerHTML !== requestHtml) requestList.innerHTML = requestHtml;
+  const reminderHtml = reminders.map(({ subject, item, days }) => `
+    <button type="button" class="notice-row" data-subject="${escapeAttr(subject.id)}" data-item="${escapeAttr(item.id)}">
+      <i class="ph lu lu-clock" aria-hidden="true"></i>
+      <span><strong>${escapeHtml(item.name || (item.type === 'homework' ? 'Homework' : 'Assessment'))}</strong>
+        <small>${escapeHtml(subject.name)} · Due ${describeNotifyDays(days)}</small>
+      </span>
+      <i class="ph lu lu-chevron-right" aria-hidden="true"></i>
+    </button>`).join('');
+  if (reminderList.innerHTML !== reminderHtml) reminderList.innerHTML = reminderHtml;
+}
+
+function initNoticePanel() {
+  noticePanel.addEventListener('toggle', () => {
+    if (!noticePanel.matches(':popover-open')) return;
+    noticeStatus.textContent = '';
+    noticePanel.scrollTop = 0;
+    renderNotices();
+    if (cloudState.cloudReady) loadFriends({ quiet: true });
+  });
+  noticePanel.addEventListener('click', async event => {
+    const reminder = event.target.closest('[data-item]');
+    if (reminder) {
+      noticePanel.hidePopover();
+      openUpcomingEditor(reminder.dataset.subject, reminder.dataset.item);
+      return;
+    }
+    const button = event.target.closest('[data-response]');
+    if (!button || friendsBusy || !cloudState.cloudReady) return;
+    const user = cloudState.user;
+    const row = button.closest('[data-username]');
+    row.querySelectorAll('button').forEach(control => { control.disabled = true; });
+    noticeStatus.textContent = '';
+    const error = await friendAction(button.dataset.response, row.dataset.username);
+    if (cloudState.user !== user) return;
+    row.querySelectorAll('button').forEach(control => { control.disabled = false; });
+    noticeStatus.textContent = error || '';
+    if (!row.isConnected && noticePanel.matches(':popover-open')) noticePanel.querySelector('.icon-button').focus();
+  });
+  window.addEventListener('focus', () => {
+    renderNotices();
+    if (cloudState.cloudReady) loadFriends({ quiet: true });
+  });
+}
 
 function loadNotifySettings() {
   try {
@@ -45,14 +128,7 @@ function describeNotifyDays(days) {
   return `in ${days} days`;
 }
 
-function checkReminders() {
-  if (!notificationsSupported() || Notification.permission !== 'granted') return;
-  const settings = loadNotifySettings();
-  if (!settings.enabled || !settings.leads.length) return;
-
-  const nowDate = new Date();
-  const todayUtc = Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
-  const sent = loadNotifySent();
+function upcomingReminders(leads, todayUtc) {
   const due = [];
 
   (state.data.subjects || []).forEach((subject) => {
@@ -62,18 +138,31 @@ function checkReminders() {
       const days = Math.round((dateValue - todayUtc) / 86400000);
       if (days < 0) return;
       // The nearest lead time that has been reached (e.g. 1 day beats 1 week).
-      const reached = settings.leads.filter((lead) => days <= lead).sort((a, b) => a - b);
+      const reached = leads.filter((lead) => days <= lead).sort((a, b) => a - b);
       if (!reached.length) return;
       const key = `${subject.id}:${item.id || item.name}:${item.date}`;
-      const already = new Set(sent[key] || []);
-      if (already.has(reached[0])) return;
-      reached.forEach((lead) => already.add(lead));
-      sent[key] = Array.from(already);
-      due.push({ subject, item, days });
+      due.push({ subject, item, days, key, reached });
     });
   });
 
-  // Drop sent-markers for dates that have passed so storage doesn't grow forever.
+  return due.sort((a, b) => a.days - b.days);
+}
+
+function checkReminders() {
+  renderNotices();
+  if (!notificationsSupported() || Notification.permission !== 'granted') return;
+  const settings = loadNotifySettings();
+  if (!settings.enabled || !settings.leads.length) return;
+  const nowDate = new Date();
+  const todayUtc = Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+  const sent = loadNotifySent();
+  const due = upcomingReminders(settings.leads, todayUtc).filter(({ key, reached }) => {
+    const already = new Set(sent[key] || []);
+    if (already.has(reached[0])) return false;
+    reached.forEach((lead) => already.add(lead));
+    sent[key] = Array.from(already);
+    return true;
+  });
   Object.keys(sent).forEach((key) => {
     const date = key.slice(key.lastIndexOf(':') + 1);
     if (dateStringValue(date) < todayUtc) delete sent[key];
@@ -81,7 +170,6 @@ function checkReminders() {
   safeSetItem(NOTIFY_SENT_KEY, JSON.stringify(sent));
   if (!due.length) return;
 
-  due.sort((a, b) => a.days - b.days);
   const label = (entry) => {
     const kind = normalizeUpcomingType(entry.item.type) === 'homework' ? 'Homework' : 'Assessment';
     return `${entry.subject.name}: ${entry.item.name || kind} (${describeNotifyDays(entry.days)})`;
@@ -124,6 +212,7 @@ function syncNotifyUI(message = '') {
 }
 
 function initNotifications() {
+  initNoticePanel();
   const toggle = document.getElementById('notify-enabled');
   const leadsBox = document.getElementById('notify-leads');
   if (!toggle || !leadsBox) return;
@@ -155,7 +244,10 @@ function initNotifications() {
 
   syncNotifyUI();
   checkReminders();
-  setInterval(checkReminders, 10 * 60 * 1000);
+  setInterval(() => {
+    checkReminders();
+    if (!document.hidden && cloudState.cloudReady) loadFriends({ quiet: true });
+  }, 10 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkReminders();
   });

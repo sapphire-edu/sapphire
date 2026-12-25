@@ -157,7 +157,7 @@
   background: var(--bg-secondary);
 }
 
-/* Schedules are selectable tiles, as in share.css: selected = accent border on --accent-control. */
+/* Schedules are selectable tiles, as in tiles.css: selected = accent border on --accent-control. */
 :root[data-ui="v2"] .import-source[aria-pressed="true"] {
   border-color: var(--accent-border);
   background: var(--accent-control);

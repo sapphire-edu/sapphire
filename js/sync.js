@@ -71,6 +71,7 @@ async function initCloud() {
       if (!active) {
         stopLeaderboardLive();
         stopPresence();
+        clearFriends();
       }
       if (checkingSession) sessionChanged = active;
       else checkCloudSession({ recheck: !active });
@@ -108,6 +109,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     await backend.auth.completeSignIn?.();
     const user = await backend.auth.currentUser({ recheck: recheck || returning });
     if (signingOut) return;
+    if (cloudState.user?.id !== user.id) clearProfile();
     cloudState.user = user;
     cloudState.ready = true;
     cloudState.error = null;

@@ -3,7 +3,7 @@
  * row, the settings block and the shared tokens; every rule is scoped to :root[data-ui="v2"].
  */
 
-:root[data-ui="v2"] :is(#assessment-picker, .assessment-invite) {
+:root[data-ui="v2"] #assessment-picker {
   padding: 12px 14px;
   background: var(--input-bg);
   border: 1px solid var(--card-border);
@@ -91,19 +91,114 @@
   outline-offset: 2px;
 }
 
-:root[data-ui="v2"] .assessment-invite {
+:root[data-ui="v2"] #notifications-open {
+  position: relative;
   display: grid;
-  gap: 4px;
-  margin: 10px 0;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  font-size: 16px;
 }
 
-:root[data-ui="v2"] .assessment-invite :is(.field, .invite-actions) {
-  margin-top: 6px;
+:root[data-ui="v2"] #notifications-open.has-unread::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-secondary);
 }
 
-:root[data-ui="v2"] #assessment-inbox {
-  max-height: 40vh;
-  overflow-y: auto;
+:root[data-ui="v2"] #notifications {
+  position: fixed;
+  inset: 50px max(12px, calc((100% - 1200px) / 2 + 24px)) auto auto;
+  width: min(364px, 100vw - 24px);
+  max-height: calc(100dvh - 66px);
+  margin: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+  border: 1px solid var(--popover-border);
+  border-radius: 14px;
+  color: var(--text-primary);
+  background: var(--popover-surface);
+  box-shadow: var(--shadow-popover);
+  font: 14px/1.45 var(--font-sans);
+}
+
+:root[data-ui="v2"] .notice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 18px;
+  position: sticky;
+  top: 0;
+  background: var(--popover-surface);
+  z-index: 1;
+}
+
+:root[data-ui="v2"] .notice-heading h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+:root[data-ui="v2"] .notice-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 16px 18px;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--card-border);
+  overflow-wrap: anywhere;
+}
+
+:root[data-ui="v2"] .notice-row > div {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-ui="v2"] .notice-row > i {
+  margin-top: 2px;
+  color: var(--accent);
+  font-size: 17px;
+}
+
+:root[data-ui="v2"] .notice-row .lu-chevron-right {
+  margin-left: auto;
+  align-self: center;
+  color: var(--text-secondary);
+}
+
+:root[data-ui="v2"] button.notice-row:hover {
+  background: var(--bg-hover);
+}
+
+:root[data-ui="v2"] button.notice-row:focus-visible {
+  outline-offset: -3px;
+}
+
+:root[data-ui="v2"] .notice-row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+:root[data-ui="v2"] .notice-row :is(.field, .invite-actions) {
+  margin-top: 8px;
+}
+
+:root[data-ui="v2"] :is(#notice-empty, #notice-status:not(:empty)) {
+  padding: 16px 18px;
+  border-top: 1px solid var(--card-border);
+  color: var(--text-secondary);
 }
 
 /* ── The @ field ──

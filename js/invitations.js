@@ -95,9 +95,8 @@ async function refreshInvitations() {
     invitations = next;
     renderInvitations();
   } catch {
-    if (load === inboxLoad) {
-      invitations = [];
-      renderInvitations();
+    if (load === inboxLoad && noticePanel.matches(':popover-open')) {
+      noticeStatus.textContent = 'Could not refresh shared assessments. Reopen to retry.';
     }
   }
 }
@@ -113,16 +112,20 @@ function alreadyScheduled(subject, invite) {
 }
 
 function renderInvitations() {
+  invitations = invitations.filter(invite => !isPastDate(invite.date));
+  renderNotices();
   assessmentInbox.hidden = !invitations.length;
   assessmentInbox.innerHTML = invitations.map(invite => {
     const subjects = state.data.subjects;
     const matches = subjects.filter(subject => invitationKey(subject.name) === invitationKey(invite.subject));
     const subject = matches.length === 1 ? matches[0] : null;
     const weight = invite.weight == null ? '' : ` · ${Number(invite.weight)}%`;
-    return `<div class="assessment-invite" data-id="${escapeAttr(invite.id)}">
-      <div class="upcoming-meta">From @${escapeHtml(invite.sender)}</div>
-      <div class="upcoming-name">${escapeHtml(invite.title)}</div>
-      <div class="upcoming-meta">${escapeHtml(invite.subject)} · ${escapeHtml(formatDate(invite.date))} ${escapeHtml(invite.date.slice(0, 4))}${weight}</div>
+    return `<div class="notice-row" data-id="${escapeAttr(invite.id)}">
+      <i class="ph lu lu-calendar-plus" aria-hidden="true"></i>
+      <div>
+      <strong>${escapeHtml(invite.title)}</strong>
+      <small>Shared by @${escapeHtml(invite.sender)}</small>
+      <small>${escapeHtml(invite.subject)} · ${escapeHtml(formatDate(invite.date))} ${escapeHtml(invite.date.slice(0, 4))}${weight}</small>
       ${subject ? '' : `<label class="field"><select aria-label="Your subject">
         <option value="">${subjects.length ? 'Choose your subject' : 'Create a subject first'}</option>
         ${subjects.map(s => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.name)}</option>`).join('')}
@@ -132,6 +135,7 @@ function renderInvitations() {
         <button type="button" class="ghost-button ghost-button--small">Dismiss</button>
       </div>
       <span role="status" class="muted"></span>
+      </div>
     </div>`;
   }).join('');
   for (const row of assessmentInbox.children) {
@@ -150,14 +154,19 @@ function renderInvitations() {
     update();
     row.onclick = async event => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button || !cloudState.cloudReady) return;
       const user = cloudState.user;
       const subject = target();
       row.querySelectorAll('button,select').forEach(control => { control.disabled = true; });
       try {
         await backend.invitations.resolve(invite.id);
       } catch (error) {
-        if (error.code === 404) return refreshInvitations();
+        if (user !== cloudState.user) return;
+        if (error.code === 404) {
+          invitations = invitations.filter(item => item.id !== invite.id);
+          renderInvitations();
+          return refreshInvitations();
+        }
         row.querySelector('[role="status"]').textContent = 'Could not update. Try again.';
         row.querySelectorAll('button,select').forEach(control => { control.disabled = false; });
         update();
@@ -176,8 +185,7 @@ function renderInvitations() {
       } else {
         renderInvitations();
       }
+      if (noticePanel.matches(':popover-open')) noticePanel.querySelector('.icon-button').focus();
     };
   }
 }
-
-window.addEventListener('focus', refreshInvitations);

@@ -962,25 +962,6 @@ body.modal-open {
   padding-right: 4px;
 }
 
-.export-grid {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-}
-
-.export-panel {
-  border: 1px solid var(--modal-border);
-  background: var(--modal-backdrop);
-  border-radius: 20px;
-  padding: 18px;
-  display: grid;
-  gap: 14px;
-}
-
-.export-panel .section-title {
-  font-size: 20px;
-}
-
 .checkbox-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -1122,11 +1103,6 @@ body.modal-open {
 .custom-elective-color::-moz-color-swatch {
   border: none;
   border-radius: 8px;
-}
-
-.export-textarea {
-  min-height: 110px;
-  resize: vertical;
 }
 
 .modal-actions {

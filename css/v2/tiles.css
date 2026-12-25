@@ -1,25 +1,4 @@
-/* V2 share/import and selectable tiles (electives, export subjects, themes). */
-
-/* ── Share / import ── */
-
-:root[data-ui="v2"] .export-grid {
-  gap: 16px;
-}
-
-:root[data-ui="v2"] .export-panel {
-  align-content: start;
-}
-
-:root[data-ui="v2"] .export-panel .section-title {
-  font-size: 15px;
-}
-
-/* The intro's last line keeps a bottom margin, which doubled the gap to the first field. */
-:root[data-ui="v2"] .export-panel > div:first-child > :last-child {
-  margin-bottom: 0;
-}
-
-/* ── Selectable tiles: electives, export subjects, themes ──
+/* ── Selectable tiles: electives, themes ──
    These are controls: --bg-secondary, hover --bg-hover, selected = accent border on
    --accent-control (never darker than unselected). */
 

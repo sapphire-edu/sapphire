@@ -12,7 +12,7 @@ function app(instant) {
       constructor(...args) { super(...(args.length ? args : [instant])); }
     },
   });
-  for (const name of ['constants', 'storage', 'school-year', 'year-setup', 'utils', 'ui', 'timetable', 'share', 'sync', 'wrapped', 'leaderboard', 'subjects', 'analytics', 'report']) {
+  for (const name of ['constants', 'storage', 'school-year', 'year-setup', 'utils', 'ui', 'timetable', 'sync', 'wrapped', 'leaderboard', 'subjects', 'analytics', 'report']) {
     runInContext(readFileSync(new URL(`../js/${name}.js`, import.meta.url), 'utf8'), context, { filename: name });
   }
   return context;
@@ -49,14 +49,14 @@ test('setup drafts are isolated, protect existing entries and restore saved sele
   assert.equal(reopened.find((item) => item.course.name === 'Drama').selected, true);
 });
 
-test('year menu offers only saved prior years and does not change active sharing or exports', () => {
+test('year menu offers only saved prior years and does not change active sharing or cloud saves', () => {
   const a = app('2027-03-05T01:00:00Z');
   a.state.data = a.normalizeData(legacy);
   a.state.data.otherYears[2028] = [{ name: 'Future' }];
   a.state.data.otherYears[2024] = [];
   assert.equal(a.pastSchoolYears(a.state.data).join(), '2026,2025');
   a.state.viewYear = 2026;
-  assert.equal(a.buildExportPayload('all').assessments.length, 1);
+  assert.equal(a.buildCloudPayload().subjects.flatMap(s => s.assessments).length, 1);
   assert.equal(a.buildDesiredLeaderboardEntries().length, 0);
   assert.equal(a.buildCloudPayload().schoolYear, 2027);
 });
@@ -157,7 +157,7 @@ test('reviewed roster survives stale cloud merge, reload, Wrapped and selective 
   assert.equal(a.wrappedYears().find(y => y.year === 2026).count, 3);
   const copy = a.normalizeData(JSON.parse(JSON.stringify(a.buildCloudPayload())));
   assert.equal(copy.otherYears[2026][1].assessments[0].score, 100);
-  assert.equal(a.buildExportPayload('all').assessments.length, 1);
+  assert.equal(a.buildCloudPayload().subjects.flatMap(s => s.assessments).length, 1);
   assert.equal(a.buildDesiredLeaderboardEntries().length, 1);
   assert.equal(a.buildDesiredLeaderboardEntries()[0].payload.score, 75);
   const report = a.buildReportData('year');
@@ -291,15 +291,15 @@ test('the newest sharing choice wins independently of device and reviewed roster
   }
 });
 
-test('share imports cannot set or clear leaderboard markers', () => {
+test('cloud merge preserves local and remote sharing markers', () => {
   const a = app('2027-03-05T01:00:00Z');
   const local = a.normalizeData(legacy);
-  const imported = a.normalizeData(legacy);
+  const remote = a.normalizeData(legacy);
   local.subjects[0].assessments[0].leaderboardDocId = 'local';
-  imported.subjects[0].assessments.push({ ...mark('2027-03-03', 77), leaderboardDocId: 'foreign' });
-  a.state.data = a.mergeGradebooks(local, imported);
+  remote.subjects[0].assessments.push({ ...mark('2027-03-03', 77), leaderboardDocId: 'foreign' });
+  a.state.data = a.mergeGradebooks(local, remote, false);
   assert.equal(a.getAllAssessments()[0].leaderboardDocId, 'local');
-  assert.equal(a.getAllAssessments()[1].leaderboardDocId, null);
+  assert.equal(a.getAllAssessments()[1].leaderboardDocId, 'foreign');
 });
 
 test('renaming and editing a mark while unsharing does not restore the old shared copy', () => {

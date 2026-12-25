@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="css/v2/modals.css" />
     <link rel="stylesheet" href="css/v2/subject-modal.css" />
     <link rel="stylesheet" href="css/v2/editors.css" />
-    <link rel="stylesheet" href="css/v2/share.css" />
+    <link rel="stylesheet" href="css/v2/tiles.css" />
     <link rel="stylesheet" href="css/v2/onboarding.css" />
     <link rel="stylesheet" href="css/v2/dashboard.css" />
     <link rel="stylesheet" href="css/v2/menus.css" />
@@ -95,10 +95,22 @@
             <i class="ph ph-sparkle button-icon" aria-hidden="true"></i>
             Wrapped
           </button>
-          <button id="export-open" class="ghost-button with-icon" type="button">
-            <i class="ph ph-share-network button-icon" aria-hidden="true"></i>
-            Share
+          <button id="notifications-open" class="ghost-button" type="button" aria-label="Notifications" popovertarget="notifications">
+            <i class="ph lu lu-bell" aria-hidden="true"></i>
           </button>
+          <section id="notifications" popover aria-labelledby="notifications-title">
+            <div class="notice-heading">
+              <h2 id="notifications-title">Notifications</h2>
+              <button class="icon-button" type="button" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications" autofocus>
+                <i class="ph lu lu-x" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div id="request-inbox"></div>
+            <div id="assessment-inbox"></div>
+            <div id="reminder-inbox"></div>
+            <div id="notice-empty">You're all caught up.</div>
+            <div id="notice-status" role="status"></div>
+          </section>
           <button
             id="settings-open"
             class="ghost-button with-icon"
@@ -254,7 +266,6 @@
               id="upcoming-card"
             >
               <div class="section-eyebrow">Upcoming</div>
-              <div id="assessment-inbox" aria-live="polite" hidden></div>
               <div class="exam-countdown v2-only" id="exam-countdown" hidden></div>
               <div class="upcoming-list" id="upcoming-list"></div>
               <div class="upcoming-footer">
@@ -1379,197 +1390,6 @@
       </div>
     </div>
 
-    <div class="modal" id="export-modal" aria-hidden="true">
-      <div class="modal-backdrop" data-action="close-export"></div>
-      <div
-        class="modal-panel modal-panel--large"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-modal-title"
-      >
-        <div class="modal-header">
-          <div>
-            <div class="section-eyebrow">Share</div>
-            <h2 class="section-title" id="export-modal-title">
-              Share or import data
-            </h2>
-            <div class="modal-meta">
-              Create a string to share or save, or paste one to merge data into
-              your gradebook.
-            </div>
-          </div>
-          <button class="icon-button" type="button" data-action="close-export" aria-label="Close">
-            <i class="ph ph-x" aria-hidden="true"></i>
-          </button>
-        </div>
-        <div class="modal-body export-grid">
-          <section class="export-panel">
-            <div>
-              <div class="section-eyebrow">Export</div>
-              <h3 class="section-title">Create a share string</h3>
-              <p class="muted">Choose the scope, then copy the string.</p>
-              <p class="form-note">Sharing includes your name.</p>
-            </div>
-            <label class="field">
-              <span>Scope</span>
-              <select id="export-preset">
-                <option value="all">Everything</option>
-                <option value="tasks">Tasks</option>
-              </select>
-            </label>
-            <label class="field" id="export-upcoming-type-field">
-              <span>Upcoming export type</span>
-              <select id="export-upcoming-type">
-                <option value="both">Assessments + Homework</option>
-                <option value="assessment">Assessments only</option>
-                <option value="homework">Homework only</option>
-              </select>
-              <small>Applies when scope is Everything.</small>
-            </label>
-            <div class="field" id="export-subjects-field">
-              <span>Subjects to include</span>
-              <div class="form-actions">
-                <button
-                  class="ghost-button ghost-button--small"
-                  id="export-subjects-all"
-                  type="button"
-                >
-                  Select all
-                </button>
-                <button
-                  class="ghost-button ghost-button--small"
-                  id="export-subjects-none"
-                  type="button"
-                >
-                  Clear
-                </button>
-              </div>
-              <div class="checkbox-grid" id="export-subjects-list"></div>
-              <small>Assessments and upcoming items are filtered by selected subjects.</small>
-            </div>
-            <div class="form-actions">
-              <button
-                class="primary-button with-icon"
-                type="button"
-                id="export-generate"
-              >
-                <i class="ph ph-link-simple button-icon" aria-hidden="true"></i>
-                Generate string
-              </button>
-              <span
-                class="form-message"
-                id="export-message"
-                aria-live="polite"
-              ></span>
-            </div>
-            <label class="field">
-              <span>Share string</span>
-              <textarea
-                id="export-output"
-                class="export-textarea"
-                placeholder="Your share string will appear here"
-                readonly
-              ></textarea>
-            </label>
-            <div class="form-actions">
-              <button
-                class="ghost-button ghost-button--small with-icon"
-                type="button"
-                id="export-copy"
-              >
-                <i class="ph ph-copy button-icon" aria-hidden="true"></i>
-                Copy
-              </button>
-            </div>
-          </section>
-
-          <section class="export-panel">
-            <div>
-              <div class="section-eyebrow">Import</div>
-              <h3 class="section-title">Import from a string</h3>
-              <p class="muted">
-                Paste a string from someone else or your own backup. This adds
-                to your current data.
-              </p>
-            </div>
-            <label class="field">
-              <span>Paste share string</span>
-              <textarea
-                id="import-input"
-                class="export-textarea"
-                placeholder="Paste a shared string here"
-              ></textarea>
-            </label>
-            <div class="form-actions">
-              <button
-                class="primary-button with-icon"
-                type="button"
-                id="import-restore"
-              >
-                <i
-                  class="ph ph-download-simple button-icon"
-                  aria-hidden="true"
-                ></i>
-                Import data
-              </button>
-              <span
-                class="form-message"
-                id="import-message"
-                aria-live="polite"
-              ></span>
-            </div>
-          </section>
-        </div>
-      </div>
-    </div>
-
-    <div class="modal" id="import-upcoming-map-modal" aria-hidden="true">
-      <div class="modal-backdrop" data-action="close-import-upcoming-map"></div>
-      <div
-        class="modal-panel modal-panel--small"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="import-upcoming-map-title"
-      >
-        <div class="modal-header">
-          <div>
-            <div class="section-eyebrow">Import mapping</div>
-            <h2 class="section-title" id="import-upcoming-map-title">
-              Match upcoming items
-            </h2>
-            <div class="modal-meta" id="import-upcoming-map-meta">
-              Choose where unmatched imported upcoming items should merge.
-            </div>
-          </div>
-          <button
-            class="icon-button"
-            type="button"
-            data-action="close-import-upcoming-map" aria-label="Close"
-          >
-            <i class="ph ph-x" aria-hidden="true"></i>
-          </button>
-        </div>
-        <form id="import-upcoming-map-form" class="modal-body" autocomplete="off">
-          <div class="import-map-list" id="import-upcoming-map-list"></div>
-          <div class="form-actions">
-            <button class="primary-button" type="submit">Continue import</button>
-            <button
-              class="ghost-button ghost-button--small"
-              type="button"
-              data-action="close-import-upcoming-map"
-            >
-              Cancel
-            </button>
-            <span
-              class="form-message"
-              id="import-upcoming-map-message"
-              aria-live="polite"
-            ></span>
-          </div>
-        </form>
-      </div>
-    </div>
-
     <dialog id="year-setup" aria-labelledby="setup-title" aria-describedby="setup-description">
       <header>
         <div class="setup-top">
@@ -2310,14 +2130,6 @@
                   ></i>
                   Continue as guest
                 </button>
-                <button
-                  class="ghost-button ghost-button--small mini-button with-icon"
-                  type="button"
-                  id="onboarding-import-open"
-                >
-                  <i class="ph ph-qr-code button-icon" aria-hidden="true"></i>
-                  Enter share code
-                </button>
               </div>
             </div>
           </div>
@@ -2550,68 +2362,6 @@
       </div>
     </div>
 
-    <div class="modal" id="onboarding-import-modal" aria-hidden="true">
-      <div class="modal-backdrop" data-action="close-onboarding-import"></div>
-      <div
-        class="modal-panel modal-panel--small"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="onboarding-import-title"
-      >
-        <div class="modal-header">
-          <div>
-            <div class="section-eyebrow">Share code</div>
-            <h2 class="section-title" id="onboarding-import-title">
-              Paste your code
-            </h2>
-            <div class="modal-meta">Only full-share codes can skip setup.</div>
-          </div>
-          <button
-            class="icon-button"
-            type="button"
-            data-action="close-onboarding-import" aria-label="Close"
-          >
-            <i class="ph ph-x" aria-hidden="true"></i>
-          </button>
-        </div>
-        <div class="modal-body">
-          <label class="field">
-            <span>Share or backup code</span>
-            <textarea
-              id="onboarding-import-input"
-              class="export-textarea"
-              placeholder="Paste your share code here"
-            ></textarea>
-          </label>
-          <div class="form-actions">
-            <button
-              class="ghost-button v2-only"
-              type="button"
-              data-action="close-onboarding-import"
-            >
-              Cancel
-            </button>
-            <button
-              class="primary-button with-icon"
-              type="button"
-              id="onboarding-import-apply"
-            >
-              <i
-                class="ph ph-arrow-bend-up-right button-icon"
-                aria-hidden="true"
-              ></i>
-              Use code and skip
-            </button>
-            <span
-              class="form-message"
-              id="onboarding-import-message"
-              aria-live="polite"
-            ></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div
       id="chart-tooltip"
       class="chart-tooltip"
@@ -2786,7 +2536,6 @@
     <script defer src="js/friends.js"></script>
     <script defer src="js/invitations.js"></script>
     <script defer src="js/onboarding.js"></script>
-    <script defer src="js/share.js"></script>
     <script defer src="js/state.js"></script>
     <script defer src="js/main.js"></script>
   </body>
