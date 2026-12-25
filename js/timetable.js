@@ -34,8 +34,8 @@ function stopTimetableTodayProgressTicker() {
 
 function syncTimetableTodayProgressTicker() {
   if (!elements.timetableTodayList) return;
-  const hasLessons = normalizeTimetableData(state.data.timetable).lessons.length > 0;
-  if (document.hidden || !isDashboardTabActive() || !hasLessons) {
+  const hasLessons = state.data.timetable.lessons.length > 0;
+  if (document.hidden || !isDashboardTabActive() || !hasLessons || templatesOnly(state.data.timetable)) {
     stopTimetableTodayProgressTicker();
     return;
   }
@@ -47,7 +47,7 @@ function renderTodayTimetablePanelFromState() {
   if (!elements.timetableTodayList) return;
   const timetable = normalizeTimetableData(state.data.timetable);
   const currentWeekType = getCurrentTimetableWeekType(timetable);
-  renderTodayTimetablePanel(timetable, currentWeekType, new Date());
+  renderTodayTimetablePanel(timetable, currentWeekType, schoolClock());
 }
 
 function setTimetableClassMessage(message) {
@@ -643,11 +643,16 @@ function getMondayOfWeek(date) {
 function getCurrentTimetableWeekType(timetable) {
   const anchor = parseDateKeyLocal(timetable?.anchorMonday || '');
   if (!anchor || Number.isNaN(anchor.getTime())) return 'A';
-  const nowDate = new Date();
+  const nowDate = schoolClock();
   const todayDate = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0);
-  const diffDays = Math.floor((todayDate.getTime() - anchor.getTime()) / (24 * 60 * 60 * 1000));
+  const diffDays = Math.round((todayDate.getTime() - anchor.getTime()) / (24 * 60 * 60 * 1000));
   const weekIndex = Math.floor(diffDays / 7);
   return ((weekIndex % 2) + 2) % 2 === 0 ? 'A' : 'B';
+}
+
+function templatesOnly(timetable) {
+  return summerBreak(today) || (state.data.schoolYear >= 2027 && timetable.lessons.length > 0 &&
+    !timetable.lessons.some((lesson) => lesson.dateKey.startsWith(`${state.data.schoolYear}-`)));
 }
 
 function buildTimetableTemplates(timetable) {
@@ -663,7 +668,9 @@ function buildTimetableTemplates(timetable) {
   };
   const slotMap = new Map();
 
-  (timetable?.lessons || []).forEach((lesson) => {
+  const lessons = timetable?.lessons || [];
+  const current = lessons.filter((lesson) => lesson.dateKey.startsWith(`${state.data.schoolYear}-`));
+  (current.length ? current : lessons).forEach((lesson) => {
     if (lesson.dayIndex < 0 || lesson.dayIndex > 4) return;
     const weekType = lesson.weekType === 'B' ? 'B' : 'A';
     if (!templates.dayDateSamples[weekType][lesson.dayIndex]
@@ -722,6 +729,7 @@ function renderTimetable() {
   state.data.timetable = timetable;
 
   const hasLessons = timetable.lessons.length > 0;
+  const preview = templatesOnly(timetable);
   const sourceName = timetable.sourceName || 'Uploaded file';
   const importedLabel = timetable.importedAt
     ? `Imported ${new Date(timetable.importedAt).toLocaleString('en-AU')}`
@@ -737,8 +745,10 @@ function renderTimetable() {
   }
   updateTimetableImportPlacement(hasLessons);
   if (elements.timetableTabTodayCard) {
-    elements.timetableTabTodayCard.hidden = !hasLessons;
+    elements.timetableTabTodayCard.hidden = !hasLessons && !summerBreak(today);
   }
+  const divisionSetting = document.getElementById('division-setting');
+  divisionSetting.hidden = today < '2027-02-03' || today >= '2027-02-10' || summerBreak(today);
   if (elements.timetableSwapWeeks) {
     elements.timetableSwapWeeks.hidden = !hasLessons;
   }
@@ -757,7 +767,7 @@ function renderTimetable() {
     });
   }
 
-  const nowDate = new Date();
+  const nowDate = schoolClock();
   const currentWeekMonday = getMondayOfWeek(nowDate);
   const selectedWeekMonday = getDisplayWeekMonday(currentWeekMonday, selectedWeekType, timetable);
   const selectedWeekDates = buildWeekDateKeys(selectedWeekMonday);
@@ -783,6 +793,7 @@ function renderTimetable() {
   }
 
   renderTimetableV2WeekHeader({
+      preview,
       hasLessons,
       currentWeekType,
       selectedWeekType,
@@ -801,7 +812,8 @@ function renderTimetable() {
     timetable,
     weekLessons,
     selectedWeekDates,
-    isThisWeek: selectedWeekMonday.getTime() === currentWeekMonday.getTime(),
+    preview,
+    isThisWeek: !preview && selectedWeekMonday.getTime() === currentWeekMonday.getTime(),
     nowDate,
   });
   renderTimetableMapList(timetable);
@@ -839,6 +851,7 @@ function renderTimetableV2ImportCard(hasLessons, sourceMeta) {
 }
 
 function renderTimetableV2WeekHeader({
+  preview,
   hasLessons,
   currentWeekType,
   selectedWeekType,
@@ -850,7 +863,7 @@ function renderTimetableV2WeekHeader({
   elements.timetableWeekSwitch?.querySelectorAll('[data-timetable-week="A"], [data-timetable-week="B"]')
     .forEach((button) => {
       const week = button.dataset.timetableWeek;
-      const isCurrent = hasLessons && week === currentWeekType;
+      const isCurrent = hasLessons && !preview && week === currentWeekType;
       button.innerHTML = `Week ${week}${isCurrent ? ' <span class="tt-week-current">(current)</span>' : ''}`;
       button.classList.toggle('is-active', week === selectedWeekType);
       button.setAttribute('aria-pressed', week === selectedWeekType ? 'true' : 'false');
@@ -860,7 +873,7 @@ function renderTimetableV2WeekHeader({
   }
   if (elements.timetableWeekRange) {
     elements.timetableWeekRange.textContent = hasLessons
-      ? `${formatShortDate(selectedWeekDates[0])} – ${formatShortDate(selectedWeekDates[4])}`
+      ? preview ? 'Saved template' : `${formatShortDate(selectedWeekDates[0])} – ${formatShortDate(selectedWeekDates[4])}`
       : 'No timetable imported yet';
   }
   const badge = document.getElementById('tt-week-badge');
@@ -874,11 +887,11 @@ function renderTimetableV2WeekHeader({
       ? 'Next week'
       : `In ${weeksAhead} weeks`;
     badge.classList.toggle('is-current', weeksAhead <= 0);
-    badge.hidden = !hasLessons;
+    badge.hidden = !hasLessons || preview;
   }
 }
 
-function renderTimetableV2Grid({ timetable, weekLessons, selectedWeekDates, isThisWeek, nowDate }) {
+function renderTimetableV2Grid({ timetable, weekLessons, selectedWeekDates, isThisWeek, nowDate, preview }) {
   const grid = elements.timetableWeekGrid;
   const todayKey = dateKeyFromParts(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
   const nowMinutes = getTimeMinutesWithSeconds(nowDate);
@@ -925,7 +938,7 @@ function renderTimetableV2Grid({ timetable, weekLessons, selectedWeekDates, isTh
       <section class="${columnClass}" data-day-index="${dayIndex}" aria-label="${dayName}">
         <div class="timetable-grid-head">
           <span class="tt-day-name">${dayName.slice(0, 3)}</span>
-          <span class="sub">${formatShortDate(dayDate)}</span>
+          ${preview ? '' : `<span class="sub">${formatShortDate(dayDate)}</span>`}
           ${isToday ? '<span class="tt-today-tag">Today</span>' : ''}
         </div>
         <div class="timetable-day-list">${listHtml}</div>
@@ -945,7 +958,7 @@ function renderTimetableV2Grid({ timetable, weekLessons, selectedWeekDates, isTh
       data-day-index="${dayIndex}"
     >
       <span class="tt-day-tab-name">${dayName.slice(0, 3)}</span>
-      <span class="tt-day-tab-date">${formatShortDate(selectedWeekDates[dayIndex])}</span>
+      ${preview ? '' : `<span class="tt-day-tab-date">${formatShortDate(selectedWeekDates[dayIndex])}</span>`}
     </button>
   `).join('');
   tabs.onclick = (event) => {
@@ -964,10 +977,35 @@ function renderTimetableV2Grid({ timetable, weekLessons, selectedWeekDates, isTh
   };
 }
 
+function summerBreak(date) {
+  const eastern = safeGetItem('sapphire-nsw-division') === 'Eastern';
+  return date >= '2026-12-18' && date < (eastern ? '2027-02-03' : '2027-02-10');
+}
+
+function renderSummerBreak(targets) {
+  const division = safeGetItem('sapphire-nsw-division');
+  const choose = today >= '2027-02-03' && division !== 'Western';
+  targets.forEach(({ list, title }) => {
+    title.textContent = choose ? 'When does your school return?' : 'Happy holidays!';
+    list.classList.add('summer-break');
+    list.innerHTML = `
+      ${iconHtml('lucide:sunrise', 'summer-sun')}
+      <div><a href="https://education.nsw.gov.au/schooling/calendars/2027" target="_blank" rel="noopener">NSW public school students return</a>
+        <div class="return-dates"><span class="${division === 'Eastern' ? 'chosen' : ''}">Eastern: Wed 3 Feb 2027</span>
+        <span class="${division === 'Western' ? 'chosen' : ''}">Western: Wed 10 Feb 2027</span></div>
+      </div>
+      <select aria-label="NSW school division" data-division>
+        <option value="">${choose ? 'Choose division to resume' : 'School division'}</option>
+        <option ${division === 'Eastern' ? 'selected' : ''}>Eastern</option>
+        <option ${division === 'Western' ? 'selected' : ''}>Western</option>
+      </select>`;
+  });
+}
+
 function renderTodayTimetablePanel(
   timetable,
   currentWeekType,
-  nowDate = new Date(),
+  nowDate = schoolClock(),
   templates = null
 ) {
   const targets = getTodayPanelTargets();
@@ -978,6 +1016,18 @@ function renderTodayTimetablePanel(
     ? addDays(nowDate, 1)
     : new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0);
   const panelDateKey = dateKeyFromParts(panelDate.getFullYear(), panelDate.getMonth(), panelDate.getDate());
+  if (summerBreak(schoolDate(nowDate)) || summerBreak(panelDateKey)) {
+    if (!targets.every(({ list }) => list.classList.contains('summer-break'))) renderSummerBreak(targets);
+    return;
+  }
+  targets.forEach(({ list }) => list.classList.remove('summer-break'));
+  if (templatesOnly(timetable)) {
+    targets.forEach(({ list, title }) => {
+      title.textContent = `Ready for ${state.data.schoolYear}`;
+      list.innerHTML = `<div class="muted">Your saved weeks are still in Timetable. Import this year’s file to see live classes.</div>`;
+    });
+    return;
+  }
   const panelLabel = panelDate.toLocaleDateString('en-AU', {
     weekday: 'long',
     day: 'numeric',
@@ -1542,6 +1592,18 @@ function formatDurationLabel(totalMinutes) {
 }
 
 function bindTimetableEvents() {
+  document.getElementById('division-setting').addEventListener('click', () => {
+    safeRemoveItem('sapphire-nsw-division');
+    renderTimetable();
+    syncTimetableTodayProgressTicker();
+  });
+  document.addEventListener('change', (event) => {
+    if (!event.target.matches('[data-division]')) return;
+    safeSetItem('sapphire-nsw-division', event.target.value);
+    getTodayPanelTargets().forEach(({ list }) => list.classList.remove('summer-break'));
+    renderTimetable();
+    syncTimetableTodayProgressTicker();
+  });
   if (elements.timetableUpload) {
     elements.timetableUpload.addEventListener('change', async (event) => {
       handleTimetableUploadInput(event.target, 'timetable');

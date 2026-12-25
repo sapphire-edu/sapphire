@@ -30,3 +30,4 @@ bindCalendarEvents();
 bindTimetableEvents();
 bindLeaderboardEvents();
 bindChartsEvents();
+bindSchoolYear();

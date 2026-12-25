@@ -387,6 +387,9 @@ function buildCloudPayload() {
   });
   const payload = {
     subjects,
+    schoolYear: state.data.schoolYear,
+    otherYears: state.data.otherYears,
+    reviewedYear: state.data.reviewedYear,
     timetable: normalizeTimetableData(state.data.timetable),
     lastUpdatedAt: Number.isFinite(state.data.lastUpdatedAt)
       ? state.data.lastUpdatedAt
@@ -503,7 +506,7 @@ async function pullOrSeedCloudData(userId) {
   }
   const remoteData = normalizeData(remotePayload);
   const localSnapshot = normalizeData(loadData());
-  const hasData = (data) => data.subjects.length || data.timetable?.lessons?.length || data.userName;
+  const hasData = (data) => data.subjects.length || Object.keys(data.otherYears).length || data.timetable?.lessons?.length || data.userName;
   if (hasData(localSnapshot) && hasData(remoteData)) {
     applyMergedData(mergeLocalAndRemote(localSnapshot, remoteData));
     return true;
@@ -553,7 +556,7 @@ function applyRemoteData(remoteData) {
 function mergeLocalAndRemote(localData, remoteData) {
   const localUpdated = Number.isFinite(localData.lastUpdatedAt) ? localData.lastUpdatedAt : 0;
   const remoteUpdated = Number.isFinite(remoteData.lastUpdatedAt) ? remoteData.lastUpdatedAt : 0;
-  const merged = mergeData(localData, remoteData, { useIncomingSharing: remoteUpdated >= localUpdated });
+  const merged = mergeGradebooks(localData, remoteData, remoteUpdated >= localUpdated);
   merged.lastUpdatedAt = Math.max(localUpdated, remoteUpdated);
   merged.userName = localData.userName || remoteData.userName || '';
   if (remoteUpdated >= localUpdated) {

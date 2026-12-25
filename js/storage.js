@@ -46,7 +46,7 @@ function loadData() {
     const parsed = JSON.parse(raw);
     const normalized = normalizeData(parsed);
     if (normalized.userName && !loadUserName()) {
-      setUserName(normalized.userName, { skipSync: true });
+      safeSetItem(USER_NAME_KEY, normalized.userName.trim());
     }
     return normalized;
   } catch (error) {
@@ -87,6 +87,7 @@ function clearAllStoredData() {
     LEADERBOARD_RANKS_KEY,
     LEADERBOARD_CACHE_KEY,
     UI_VERSION_KEY,
+    'sapphire-nsw-division',
   ].forEach((key) => safeRemoveItem(key));
 }
 
@@ -103,17 +104,15 @@ function createEmptyTimetableData() {
 
 function createEmptyData() {
   return {
+    schoolYear: schoolClock().getFullYear(),
+    otherYears: {},
     subjects: [],
     timetable: createEmptyTimetableData(),
   };
 }
 
-function normalizeData(parsed) {
-  if (!parsed || typeof parsed !== 'object') return createEmptyData();
-  const now = new Date();
-  const todayValue = dateKeyFromParts(now.getFullYear(), now.getMonth(), now.getDate());
-  const sourceSubjects = Array.isArray(parsed.subjects) ? parsed.subjects : [];
-  const subjects = sourceSubjects.map((subject, index) => {
+function normalizeSubjects(sourceSubjects, todayValue) {
+  return sourceSubjects.map((subject, index) => {
     const assessments = Array.isArray(subject.assessments) ? subject.assessments : [];
     const upcoming = Array.isArray(subject.upcoming) ? subject.upcoming : [];
     const name = subject.name || 'Untitled Subject';
@@ -177,6 +176,10 @@ function normalizeData(parsed) {
       }),
     };
   });
+}
+
+function normalizeData(parsed) {
+  if (!parsed || typeof parsed !== 'object') return createEmptyData();
   const lastUpdatedAt = Number.isFinite(parsed.lastUpdatedAt) ? parsed.lastUpdatedAt : 0;
   const userName = typeof parsed.userName === 'string' ? parsed.userName : '';
   const graphSmoothness = Number.isFinite(parsed.graphSmoothness) ? parsed.graphSmoothness : null;
@@ -184,7 +187,7 @@ function normalizeData(parsed) {
   const leaderboardAutoShare = parsed.leaderboardAutoShare === true;
   const leaderboardPrivacy = normalizeLeaderboardPrivacy(parsed.leaderboardPrivacy);
   return {
-    subjects,
+    ...normalizeSchoolYears(parsed),
     timetable,
     lastUpdatedAt,
     userName,
@@ -210,6 +213,7 @@ function normalizeLeaderboardPrivacy(value) {
 }
 
 function saveData(data, options = {}) {
+  partitionSchoolYears(data);
   const { skipSync = false, skipTimestamp = false, syncNow = false, skipLeaderboardSync = false } = options;
   if (!skipTimestamp) {
     data.lastUpdatedAt = Date.now();
