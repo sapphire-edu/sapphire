@@ -39,7 +39,7 @@ jobs:
         run: python3 server/test_product_package.py
       - name: Package the product page
         run: python3 server/package_product.py _product_site --cname sapphire.neonxsl.dev
-      - name: Publish to sapphire-edu/sapphire-product-site
+      - name: Check publishing credentials
         env:
           PRODUCT_PAGES_TOKEN: ${{ secrets.PRODUCT_PAGES_TOKEN }}
         run: |
@@ -48,13 +48,25 @@ jobs:
             echo 'Missing the PRODUCT_PAGES_TOKEN secret: a fine-grained token with Contents: write on sapphire-edu/sapphire-product-site.' >&2
             exit 1
           fi
-          # GitHub Pages serves one site per repository, so the product page has its own repository
-          # and this job only ever pushes the files server/package_product.py produced.
-          cd _product_site
-          git init -q -b main
+      - name: Check out the published site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sapphire-edu/sapphire-product-site
+          ref: main
+          path: _published
+          token: ${{ secrets.PRODUCT_PAGES_TOKEN }}
+      - name: Publish to sapphire-edu/sapphire-product-site
+        working-directory: _published
+        run: |
+          set -euo pipefail
+          if [[ $(git rev-parse HEAD) != 122a2412d0efdbbcbef98fcf3f11328957c631b0 &&
+                $(git log -1 --format=%b) != "Package tree: $(git rev-parse HEAD^{tree})" ]]; then
+            echo 'Unrecognized site changes. Review the destination before publishing.' >&2
+            exit 1
+          fi
+          git --work-tree="$GITHUB_WORKSPACE/_product_site" add -f -A
+          if git diff --cached --quiet; then exit 0; fi
           git config user.name neonxsl
           git config user.email 122333061+neonxsl@users.noreply.github.com
-          git add -A
-          git commit -q -m "Publish the product page from sapphire-edu/sapphire@${GITHUB_SHA::7}"
-          git remote add origin "https://x-access-token:${PRODUCT_PAGES_TOKEN}@github.com/sapphire-edu/sapphire-product-site.git"
-          git push --quiet --force origin main
+          git commit -q -m "Publish product site from ${GITHUB_SHA::7}" -m "Package tree: $(git write-tree)"
+          git push --quiet origin HEAD:main
