@@ -77,20 +77,126 @@ function normalizeSchoolYears(parsed) {
   return data;
 }
 
+function mergeSubjects(existing, incoming) {
+  const merged = existing.map((subject) => ({
+    ...subject,
+    assessments: [...subject.assessments],
+    upcoming: [...subject.upcoming],
+  }));
+  const subjectIds = new Set(merged.map((subject) => subject.id));
+  const subjectsById = new Map(merged.map((subject) => [subject.id, subject]));
+  const subjectsByName = new Map(
+    merged.map((subject) => [subject.name.toLowerCase(), subject])
+  );
+
+  const uniqueId = (candidate, used) => {
+    let id = candidate || cryptoRandomId();
+    while (used.has(id)) {
+      id = cryptoRandomId();
+    }
+    used.add(id);
+    return id;
+  };
+
+  const normalizeText = (value) => String(value || '').trim().toLowerCase();
+  const assessmentSignature = (assessment) =>
+    [
+      normalizeText(assessment.name),
+      String(assessment.score),
+      String(assessment.total),
+      String(assessment.weight ?? 'null'),
+      String(assessment.date),
+    ].join('|');
+  const upcomingSignature = (item) =>
+    [
+      normalizeText(item.name),
+      normalizeUpcomingType(item.type),
+      String(item.weight ?? 'null'),
+      String(item.date),
+      normalizeText(item.notes),
+    ].join('|');
+
+  const mergeSubjectItems = (target, source) => {
+    if (!target.color && source.color) {
+      target.color = source.color;
+    }
+    if (!target.icon && source.icon) {
+      target.icon = resolveSubjectIcon(source.icon, source.name);
+    }
+    if (target.target == null && source.target != null) {
+      target.target = source.target;
+    }
+    const assessmentIds = new Set(target.assessments.map((item) => item.id));
+    const upcomingIds = new Set(target.upcoming.map((item) => item.id));
+    const assessmentSignatures = new Set(target.assessments.map(assessmentSignature));
+    const upcomingSignatures = new Set(target.upcoming.map(upcomingSignature));
+
+    source.assessments.forEach((assessment) => {
+      const signature = assessmentSignature(assessment);
+      if (assessmentSignatures.has(signature) || assessmentIds.has(assessment.id)) return;
+      const id = uniqueId(assessment.id, assessmentIds);
+      assessmentSignatures.add(signature);
+      target.assessments.push({
+        ...assessment,
+        id,
+      });
+    });
+
+    source.upcoming.forEach((item) => {
+      const signature = upcomingSignature(item);
+      if (upcomingSignatures.has(signature)) return;
+      const id = uniqueId(item.id, upcomingIds);
+      target.upcoming.push({
+        ...item,
+        id,
+      });
+      upcomingSignatures.add(signature);
+    });
+  };
+
+  incoming.forEach((subject) => {
+    const key = subject.name.toLowerCase();
+    const existingSubject = subjectsById.get(subject.id) || subjectsByName.get(key);
+    if (!existingSubject) {
+      const id = uniqueId(subject.id, subjectIds);
+      const nextSubject = {
+        ...subject,
+        id,
+        assessments: [...subject.assessments],
+        upcoming: [...subject.upcoming],
+      };
+      merged.push(nextSubject);
+      subjectsByName.set(key, nextSubject);
+      return;
+    }
+    mergeSubjectItems(existingSubject, subject);
+  });
+
+  return merged;
+}
+
+function mergeTimetableData(existing, incoming) {
+  const current = normalizeTimetableData(existing);
+  const next = normalizeTimetableData(incoming);
+  if (!next.lessons.length) return current;
+  if (!current.lessons.length) return next;
+  if (next.importedAt >= current.importedAt) return next;
+  return current;
+}
+
 function mergeGradebooks(local, remote, preferRemote) {
-  const importing = preferRemote === undefined;
   const primary = preferRemote ? remote : local;
   const secondary = preferRemote ? local : remote;
-  const reviewedYear = importing ? local.reviewedYear : primary.reviewedYear || secondary.reviewedYear;
+  const reviewedYear = primary.reviewedYear || secondary.reviewedYear;
   const mergeYear = (year) => {
     const first = yearSubjects(primary, year);
     const second = yearSubjects(secondary, year);
-    const reviewed = !importing && Number(year) === reviewedYear;
+    const reviewed = Number(year) === reviewedYear;
     const keepEntries = (course) => course.assessments.length || course.upcoming.length;
     const olderRoster = reviewed && primary.reviewedYear !== reviewedYear;
     const subjects = olderRoster ? first.filter(keepEntries) : first;
     const incoming = reviewed && !olderRoster ? second.filter(keepEntries) : second;
-    return mergeSubjects(subjects, incoming, { importing });
+    return mergeSubjects(subjects, incoming);
   };
   const otherYears = {};
   for (const year of new Set([...Object.keys(local.otherYears), ...Object.keys(remote.otherYears)])) {

@@ -1,12 +1,6 @@
 #!/usr/bin/env node
-// Regression test: a forged share string must not run script in the app's origin.
-//
-// Share strings are unsigned, so anyone can hand-build one. This drives the real import path
-// (paste into Settings -> Import, confirm) in a headless Chromium against the checkout, with a
-// subject name carrying an `<img onerror>` payload, and fails if the payload lands in the DOM
-// as markup, runs, or is silently dropped.
-//
-//     node server/test_share_import.mjs [--keep] [--debug]
+// Exercise the bell and verify saved subjects and incoming titles stay literal text.
+//     node server/test_notifications.mjs [--keep] [--debug]
 //
 // The app is served from this checkout on an ephemeral loopback port. No packages are needed:
 // the browser is driven over the DevTools protocol with Node's own HTTP and WebSocket clients,
@@ -43,16 +37,14 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 
-function shareString() {
-  const payload = {
-    schema: 1,
-    profile: { name: 'QA' },
+function gradebook() {
+  return {
+    userName: 'QA',
     subjects: [
       { id: 'xss-subject', name: PAYLOAD, color: '#123456', icon: '', assessments: [], upcoming: [] },
       { id: 'benign-subject', name: BENIGN, color: '#abcdef', icon: '', assessments: [], upcoming: [] },
     ],
   };
-  return `SAPPHIRE::${Buffer.from(JSON.stringify(payload), 'utf8').toString('base64')}`;
 }
 
 function startServer() {
@@ -296,7 +288,7 @@ async function run({ chromium, debug, keep }) {
   const server = await startServer();
   const { port } = server.address();
   const origin = `http://127.0.0.1:${port}`;
-  const profile = await mkdtemp(join(tmpdir(), 'sapphire-share-test-'));
+  const profile = await mkdtemp(join(tmpdir(), 'sapphire-notifications-test-'));
   let browser = null;
   let page = null;
   try {
@@ -308,30 +300,80 @@ async function run({ chromium, debug, keep }) {
     await page.waitFor('seed page', 'document.readyState === "complete" && typeof localStorage !== "undefined"');
     await page.evaluate(
       `localStorage.setItem(${JSON.stringify(STORAGE_KEY)}, ${JSON.stringify(
-        JSON.stringify({ subjects: [], userName: 'QA' }),
+        JSON.stringify(gradebook()),
       )})`,
     );
 
     await page.navigate(`${origin}/index.html`);
-    await page.waitFor(
-      'app boot',
-      'document.readyState === "complete" && typeof window.bindShareEvents === "function"'
-        + ' && !!document.getElementById("import-input") && !!document.getElementById("import-restore")',
-    );
-    await page.evaluate(
-      `(() => { const input = document.getElementById("import-input");
-        input.value = ${JSON.stringify(shareString())};
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        return input.value.length; })()`,
-    );
-    await page.evaluate('document.getElementById("import-restore").click(), true');
-    await page.waitFor('confirm dialog', '!!document.querySelector("#confirm-modal.is-open #confirm-accept")');
-    await page.evaluate('document.querySelector("#confirm-modal.is-open #confirm-accept").click(), true');
-    await page.waitFor(
-      'imported subject',
-      `Array.from(document.querySelectorAll("#subjects-grid .v2-subject-name"))
-        .some((node) => node.textContent.trim() === ${JSON.stringify(BENIGN)})`,
-    );
+    await page.waitFor('app boot', 'document.readyState === "complete" && typeof initNotifications === "function"');
+    await page.evaluate(`(() => {
+      if (document.querySelector('#export-open, #import-input, #onboarding-import-open') ||
+          typeof decodeExportString !== 'undefined') throw Error('Share codes still available');
+      noticeBell.click();
+    })()`);
+    await page.waitFor('guest empty state', 'noticePanel.matches(":popover-open") && !document.getElementById("notice-empty").hidden');
+    await page.evaluate(`(async () => {
+      noticePanel.hidePopover();
+      window.actions = [];
+      window.requests = [{ username: 'river', name: 'Not public' }, { username: 'alex' }];
+      window.offers = ['first', 'second'].map(id => ({
+        id, sender: 'morgan', title: ${JSON.stringify(PAYLOAD)}, subject: 'Science', date: schoolDate(), weight: 20,
+      }));
+      backend.available = true;
+      backend.friends.list = async () => ({ incoming: requests });
+      for (const action of ['accept', 'decline']) {
+        backend.friends[action] = async username => {
+          actions.push(action + ':' + username);
+          requests = requests.filter(friend => friend.username !== username);
+        };
+      }
+      backend.invitations.list = async () => offers;
+      backend.invitations.resolve = async id => {
+        actions.push(id);
+        offers = offers.filter(offer => offer.id !== id);
+      };
+      cloudState.user = { id: 'first-user' };
+      cloudState.cloudReady = true;
+      await loadFriends();
+      if (!noticeBell.classList.contains('has-unread')) throw Error('Missing unread indicator');
+      noticeBell.click();
+    })()`);
+    await page.waitFor('requests and invitations', 'noticePanel.querySelectorAll(".notice-row").length === 4 && !noticeBell.classList.contains("has-unread")');
+    await page.evaluate(`(() => {
+      if (noticePanel.textContent.includes('Not public')) throw Error('Pending name exposed');
+      if (!assessmentInbox.textContent.includes(${JSON.stringify(PAYLOAD)})) throw Error('Missing literal title');
+      noticePanel.hidePopover();
+      renderNotices();
+      if (noticeBell.classList.contains('has-unread')) throw Error('Read items marked unread again');
+      noticeBell.click();
+    })()`);
+    await page.waitFor('unresolved requests remain', 'noticePanel.matches(":popover-open") && !friendsBusy');
+    for (const action of ['accept', 'decline']) {
+      await page.evaluate(`noticePanel.querySelector('[data-response="${action}"]').click()`);
+      await page.waitFor(action, '!friendsBusy');
+    }
+    await page.evaluate(`(() => {
+      const select = assessmentInbox.querySelector('select');
+      const add = assessmentInbox.querySelector('[data-add]');
+      if (!add.disabled) throw Error('Missing subject mapping guard');
+      select.value = 'benign-subject';
+      select.dispatchEvent(new Event('change'));
+      add.click();
+    })()`);
+    await page.waitFor('mapped reminder', 'document.querySelector("#reminder-inbox button") && assessmentInbox.children.length === 1');
+    await page.evaluate(`(() => {
+      const select = assessmentInbox.querySelector('select');
+      select.value = 'benign-subject';
+      select.dispatchEvent(new Event('change'));
+      if (!assessmentInbox.querySelector('[data-add]').disabled) throw Error('Duplicate not guarded');
+      assessmentInbox.querySelector('.ghost-button').click();
+    })()`);
+    await page.waitFor('dismissed invitation', 'assessmentInbox.hidden');
+    await page.evaluate(`(() => {
+      if (actions.join() !== 'accept:river,decline:alex,first,second') throw Error('Wrong actions: ' + actions);
+      if (state.data.subjects[1].upcoming.length !== 1) throw Error('Incorrect mapping');
+      if (!document.getElementById('reminder-inbox').textContent.includes(${JSON.stringify(PAYLOAD)})) throw Error('Missing reminder');
+    })()`);
 
     // If the payload did land as markup, its element has to finish loading before "did it run?"
     // means anything, so wait for every injected image to settle rather than on a clock.
@@ -353,14 +395,12 @@ async function run({ chromium, debug, keep }) {
 
     const state = await page.evaluate(`(() => {
       const grid = document.getElementById("subjects-grid");
-      const message = document.getElementById("import-message");
       return {
         ran: Boolean(window.__xss),
         injected: grid ? grid.querySelectorAll("img, script").length : -1,
         elsewhere: document.querySelectorAll('img[src="x"], [onerror], [onload]').length,
         names: Array.from(document.querySelectorAll("#subjects-grid .v2-subject-name")).map((node) => node.textContent.trim()),
         stored: localStorage.getItem(${JSON.stringify(STORAGE_KEY)}) || "",
-        importMessage: message ? message.textContent : null,
       };
     })()`);
 
@@ -371,19 +411,48 @@ async function run({ chromium, debug, keep }) {
     if (state.elsewhere !== 0) problems.push(`payload became ${state.elsewhere} element(s) elsewhere in the page`);
     if (!state.names.includes(PAYLOAD)) problems.push('payload name did not render as literal text');
     if (!state.names.includes(BENIGN)) problems.push('benign subject missing');
-    if (!storedSubjects.includes(PAYLOAD)) problems.push('payload was not the imported name');
+    if (!storedSubjects.includes(PAYLOAD)) problems.push('payload was not the stored name');
     if (state.names.length !== 2 || storedSubjects.length !== 2) {
-      problems.push(`expected 2 imported subjects, rendered ${state.names.length} and stored ${storedSubjects.length}`);
+      problems.push(`expected 2 saved subjects, rendered ${state.names.length} and stored ${storedSubjects.length}`);
     }
+
+    await page.evaluate(`(async () => {
+      requests = [{ username: 'casey' }];
+      offers = [{ id: 'late', sender: 'jordan', title: 'Private invite', subject: 'Science', date: schoolDate() }];
+      await loadFriends();
+      if (!noticePanel.textContent.includes('@casey') || !noticePanel.textContent.includes('Private invite')) {
+        throw Error('Missing updates while open');
+      }
+      let finishFriends, finishInvites;
+      backend.friends.list = () => new Promise(resolve => { finishFriends = resolve; });
+      backend.invitations.list = () => new Promise(resolve => { finishInvites = resolve; });
+      const pending = loadFriends();
+      cloudState.user = null;
+      cloudState.cloudReady = false;
+      updateAuthUI();
+      finishFriends({ incoming: requests });
+      finishInvites(offers);
+      await pending;
+      if (noticePanel.matches(':popover-open') || noticePanel.textContent.includes('@casey') ||
+          noticePanel.textContent.includes('Private invite') || friends.incoming.length || invitations.length) {
+        throw Error('Signed-out session retained a private notification');
+      }
+      backend.friends.list = async () => ({ incoming: requests });
+      backend.invitations.list = async () => [];
+      cloudState.user = { id: 'second-user' };
+      cloudState.cloudReady = true;
+      state.data.subjects[1].upcoming = [];
+      await loadFriends();
+      if (!noticeBell.classList.contains('has-unread')) throw Error('Read state crossed accounts');
+    })()`);
 
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);
       process.stderr.write(`  stored:   ${JSON.stringify(storedSubjects)}\n`);
-      process.stderr.write(`  import message: ${JSON.stringify(state.importMessage)}\n`);
       for (const line of page.console.slice(-10)) process.stderr.write(`  console ${line}\n`);
       return { code: 1, detail: problems.join('; ') };
     }
-    return { code: 0, detail: `imported ${state.names.length} subjects, payload stayed text` };
+    return { code: 0, detail: `notification actions passed, payload stayed text` };
   } catch (error) {
     for (const line of page?.console.slice(-10) ?? []) process.stderr.write(`  console ${line}\n`);
     return { code: 1, detail: `harness error: ${error.message}` };
@@ -410,8 +479,8 @@ const { code, detail } = await run({ chromium, debug, keep }).catch((error) => (
   detail: `harness error: ${error.message}`,
 }));
 if (code === 0) {
-  process.stdout.write(`Share-import XSS regression: PASS (${detail})\n`);
+  process.stdout.write(`Notification and XSS regression: PASS (${detail})\n`);
 } else {
-  process.stderr.write(`Share-import XSS regression: FAIL (${detail})\n`);
+  process.stderr.write(`Notification and XSS regression: FAIL (${detail})\n`);
 }
 process.exit(code);

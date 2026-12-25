@@ -572,10 +572,6 @@ function bindUiEvents() {
       closeUpcomingModal();
       return;
     }
-    if (elements.importUpcomingMapModal?.classList.contains('is-open')) {
-      dismissImportUpcomingMapping(null);
-      return;
-    }
     const scheduleImportModal = document.getElementById('schedule-import-modal');
     if (scheduleImportModal?.classList.contains('is-open')) {
       closeModal(scheduleImportModal);

@@ -684,7 +684,7 @@ body:has(#year-setup[open]) {
   display: block;
 }
 
-:root[data-ui="v2"] body.past-year :is(.page-header, #export-open, .view[data-view="dashboard"] > :not(#past-gradebook)) {
+:root[data-ui="v2"] body.past-year :is(.page-header, .view[data-view="dashboard"] > :not(#past-gradebook)) {
   display: none;
 }
 

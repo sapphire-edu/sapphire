@@ -9,7 +9,7 @@
                     bar under a hairline, message on the left, Cancel then the primary
                     action on the right. Sticks to the bottom.
    Elevation: the panel is a base surface (same background as the page) with a hairline
-   border and a shadow. Nested panels (.export-panel, .target-strip, .what-if, lists…) are
+   border and a shadow. Nested panels (.target-strip, .what-if, lists…) are
    base surfaces too, separated by hairlines, 12px radius, --panel-padding. Only controls
    are lighter (--bg-secondary → --bg-hover), and menus (--popover-surface) above those.
    Widths: --modal-width (default), --modal-width-small, --modal-width-large; set the
@@ -240,7 +240,6 @@
 
 /* Nested panels: base surface, hairline border, 12px radius, same padding. */
 :root[data-ui="v2"] .subject-color-panel,
-:root[data-ui="v2"] .export-panel,
 :root[data-ui="v2"] .theme-controls,
 :root[data-ui="v2"] .modal-panel .theme-controls,
 :root[data-ui="v2"] .target-strip,
@@ -254,7 +253,6 @@
 }
 
 :root[data-ui="v2"] .subject-color-panel,
-:root[data-ui="v2"] .export-panel,
 :root[data-ui="v2"] .theme-controls,
 :root[data-ui="v2"] .target-strip {
   padding: var(--panel-padding);
@@ -267,7 +265,7 @@
 }
 
 /* Empty lists in popups: one dashed placeholder style everywhere. */
-:root[data-ui="v2"] :is(.history-list, .order-list, .import-map-list) > .empty-state,
+:root[data-ui="v2"] :is(.history-list, .order-list) > .empty-state,
 :root[data-ui="v2"] .modal-body .upcoming-list > .empty-state,
 :root[data-ui="v2"] .assessment-components-list > .muted {
   display: block;
@@ -280,9 +278,9 @@
   color: var(--text-tertiary);
 }
 
-/* Lists in popups (marks, upcoming, subject order, import mapping): one bordered list
+/* Lists in popups (marks, upcoming, subject order): one bordered list
    with hairline dividers, like the dashboard's subject list. */
-:root[data-ui="v2"] :is(.history-list, .order-list, .import-map-list),
+:root[data-ui="v2"] :is(.history-list, .order-list),
 :root[data-ui="v2"] .modal-body .upcoming-list {
   display: grid;
   gap: 0;
@@ -292,7 +290,7 @@
   overflow-x: hidden;
 }
 
-:root[data-ui="v2"] :is(.history-list, .order-list, .import-map-list):has(> .empty-state),
+:root[data-ui="v2"] :is(.history-list, .order-list):has(> .empty-state),
 :root[data-ui="v2"] .modal-body .upcoming-list:has(> .empty-state) {
   border: none;
   background: none;
@@ -304,7 +302,6 @@
 
 :root[data-ui="v2"] .history-item,
 :root[data-ui="v2"] .order-item,
-:root[data-ui="v2"] .import-map-item,
 :root[data-ui="v2"] .modal-body .upcoming-item {
   margin: 0;
   padding: 10px 14px;
@@ -315,7 +312,7 @@
   box-shadow: none;
 }
 
-:root[data-ui="v2"] :is(.history-item, .order-item, .import-map-item, .modal-body .upcoming-item):first-child {
+:root[data-ui="v2"] :is(.history-item, .order-item, .modal-body .upcoming-item):first-child {
   border-top: none;
 }
 
@@ -397,9 +394,4 @@
 :root[data-ui="v2"] .order-handle {
   font-size: 16px;
   color: var(--text-tertiary);
-}
-
-/* Import mapping: each unmatched subject is a row with its select. */
-:root[data-ui="v2"] .import-map-item {
-  padding: 12px 14px;
 }

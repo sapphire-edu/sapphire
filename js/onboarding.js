@@ -100,10 +100,6 @@ function setOnboardingMessage(message) {
   setInlineMessage(elements.onboardingMessage, message);
 }
 
-function setOnboardingImportMessage(message) {
-  setInlineMessage(elements.onboardingImportMessage, message);
-}
-
 function updateGreeting() {
   if (!elements.pageGreeting) return;
   const name = loadUserName();
@@ -290,12 +286,6 @@ function bindOnboardingEvents() {
     });
   }
 
-  if (elements.onboardingImportOpen) {
-    elements.onboardingImportOpen.addEventListener('click', () => {
-      openModal(elements.onboardingImportModal);
-    });
-  }
-
   if (elements.onboardingAuth) {
     elements.onboardingAuth.addEventListener('click', () => {
       handleAuthAction();
@@ -317,48 +307,6 @@ function bindOnboardingEvents() {
   if (elements.onboardingNext) {
     elements.onboardingNext.addEventListener('click', () => {
       advanceOnboardingStep();
-    });
-  }
-
-  if (elements.onboardingImportModal) {
-    elements.onboardingImportModal.addEventListener('click', (event) => {
-      const actionTarget = event.target.closest('[data-action]');
-      if (!actionTarget) return;
-      if (actionTarget.dataset.action === 'close-onboarding-import') {
-        closeModal(elements.onboardingImportModal);
-      }
-    });
-  }
-
-  if (elements.onboardingImportApply) {
-    elements.onboardingImportApply.addEventListener('click', () => {
-      const raw = elements.onboardingImportInput ? elements.onboardingImportInput.value.trim() : '';
-      if (!raw) {
-        return setOnboardingImportMessage('Paste a share code to continue.');
-      }
-      const payload = decodeExportString(raw);
-      if (!payload) {
-        return setOnboardingImportMessage('That code could not be read.');
-      }
-      if (payload.selection?.scope !== 'all') {
-        return setOnboardingImportMessage('Only full-share codes can skip setup.');
-      }
-      const nextData = buildDataFromExportPayload(payload);
-      if (!nextData) {
-        return setOnboardingImportMessage('No data found in that code.');
-      }
-      applyImportedProfile(payload);
-      state.data = normalizeData(nextData);
-      state.data.leaderboardAutoShare = false;
-      state.data.subjects = state.data.subjects.map(privateImportSubject);
-      for (const year of Object.keys(state.data.otherYears)) {
-        state.data.otherYears[year] = state.data.otherYears[year].map(privateImportSubject);
-      }
-      saveData(state.data);
-      render();
-      closeModal(elements.onboardingImportModal);
-      closeModal(elements.onboardingModal);
-      setOnboardingImportMessage('');
     });
   }
 

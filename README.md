@@ -16,7 +16,7 @@ Access it here: https://app.sapphire.neonxsl.dev/
 - Calendar for upcoming assessments and reminders.
 - Analytics with weighted average trend and per-subject score lines (canvas charts).
 - Sapphire Wrapped: a full-screen year in review, 16 slides computed from your own marks, in your theme's light or dark palette and accent, ending in a report card you can save as an image or copy as text.
-- Share/export strings (subjects-only or everything). Exports include your name.
+- In-app notifications for friend requests, shared assessments and upcoming work.
 - Settings panel to update name, theme, graph smoothing, and reset data (local + cloud).
 
 **Preview**
@@ -49,7 +49,7 @@ On a phone:
 - Use the "Upcoming" panel to schedule reminders for future assessments.
 - Visit the Analytics tab to see your weighted trend and per-subject lines.
 - Use the Settings panel to update your name, pick a theme, and adjust graph smoothing.
-- Use Share to export a string (subjects-only or everything) and import strings from peers.
+- Open the bell to answer friend requests, add or dismiss shared assessments, or review due work. Opening it clears the unread dot without dismissing anything. Browser notifications are optional.
 - Open Wrapped from the header (it appears once you have marks) to see the year in review, or add `?wrapped=1` to the URL.
 
 **Contributing**
@@ -58,7 +58,7 @@ On a phone:
 
 **Tests**
 
-- `bash server/test.sh` (the project's `test` command) runs the API's Rust tests, then a headless-browser regression test that imports a forged share string and fails if its payload reaches the page.
+- `bash server/test.sh` runs the API, packaging and school-year tests, then checks notification actions and safe rendering of untrusted names and titles in Chromium.
 - The browser test uses Chromium or Chrome; set `CHROME=/path/to/browser` if it is not in a usual place.
 
 **License**

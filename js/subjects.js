@@ -1081,7 +1081,6 @@ function render() {
   renderAssessments();
   renderUpcomingDashboard();
   renderUpcomingSubjectSelect();
-  renderExportSubjectFilters();
   renderCharts();
   renderCalendar();
   renderTimetable();

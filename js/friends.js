@@ -130,6 +130,7 @@ function renderFriends() {
 }
 
 function renderFriendSummary() {
+  renderNotices();
   const counts = friendCounts();
   if (elements.settingsFriendsSummary) {
     const parts = [];
@@ -186,6 +187,9 @@ async function loadFriends({ quiet = false } = {}) {
     renderFriends();
     return friends;
   } catch (error) {
+    if (loadId === friendsLoadId && noticePanel.matches(':popover-open')) {
+      noticeStatus.textContent = 'Could not refresh friend requests. Reopen to retry.';
+    }
     if (!quiet) console.error('Friends fetch failed:', error);
     return null;
   }
@@ -194,6 +198,7 @@ async function loadFriends({ quiet = false } = {}) {
 // Signing out must not leave the previous account's friends in memory on a shared computer.
 function clearFriends() {
   friendsLoadId++;
+  clearNotices();
   clearInvitations();
   friends.loaded = false;
   friends.friends = [];
@@ -262,6 +267,7 @@ function friendErrorMessage(error) {
 
 async function friendAction(action, username) {
   if (!username || friendsBusy) return;
+  const user = cloudState.user;
   friendsBusy = true;
   try {
     if (action === 'accept') await backend.friends.accept(username);
@@ -271,7 +277,13 @@ async function friendAction(action, username) {
     else if (action === 'block') await backend.friends.block(username);
     else if (action === 'unblock') await backend.friends.unblock(username);
     else return;
+    if (user !== cloudState.user) return;
+    if (action === 'accept' || action === 'decline') {
+      friends.incoming = friends.incoming.filter(friend => friend.username !== username);
+      renderFriends();
+    }
     await loadFriends({ quiet: true });
+    if (user !== cloudState.user) return;
     onFriendsChanged();
     setFriendsMessage(
       action === 'accept'
@@ -281,7 +293,9 @@ async function friendAction(action, username) {
           : '',
     );
   } catch (error) {
+    if (user !== cloudState.user) return;
     setFriendsMessage(friendErrorMessage(error), { error: true });
+    return friendErrorMessage(error);
   } finally {
     friendsBusy = false;
   }

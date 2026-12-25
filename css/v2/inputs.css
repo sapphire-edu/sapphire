@@ -1,4 +1,4 @@
-/* V2 inputs, share-string fields, colour pickers, swatches and range slider. */
+/* V2 inputs, colour pickers, swatches and range slider. */
 
 /* ── Inputs ── */
 /* Inputs are controls: --input-bg (= --bg-secondary in dark), hairline border, 8px radius,
@@ -23,7 +23,6 @@
 :root[data-ui="v2"] .modal-panel .field input,
 :root[data-ui="v2"] .modal-panel .field textarea,
 :root[data-ui="v2"] .modal-panel .field select,
-:root[data-ui="v2"] .modal-panel .export-textarea,
 :root[data-ui="v2"] .what-if-row input,
 :root[data-ui="v2"] .custom-elective-name,
 :root[data-ui="v2"] .custom-elective-color {
@@ -52,18 +51,9 @@
   background-size: 5px 5px, 5px 5px;
 }
 
-:root[data-ui="v2"] .field textarea,
-:root[data-ui="v2"] .modal-panel .export-textarea {
+:root[data-ui="v2"] .field textarea {
   padding: 8px 12px;
   line-height: 1.5;
-}
-
-/* Share strings are code, not prose. */
-:root[data-ui="v2"] .modal-panel .export-textarea {
-  min-height: 96px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  word-break: break-all;
 }
 
 :root[data-ui="v2"] .field input::placeholder,
