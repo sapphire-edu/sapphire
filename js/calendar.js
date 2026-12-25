@@ -362,6 +362,10 @@ function formatMonthYear(year, month) {
   return date.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
 }
 
+function calendarSubjectName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
 function buildCalendarEvents() {
   const eventsByDate = {};
   const addEvent = (date, event) => {
@@ -376,7 +380,7 @@ function buildCalendarEvents() {
     addEvent(item.date, {
       type: 'upcoming',
       name: item.name,
-      subject: item.subjectName,
+      subject: calendarSubjectName(item.subjectName),
       color: item.subjectColor || 'var(--accent)',
       icon: item.subjectIcon,
       subjectId: item.subjectId,
@@ -392,7 +396,7 @@ function buildCalendarEvents() {
     addEvent(assessment.date, {
       type: 'completed',
       name: assessment.name,
-      subject: assessment.subjectName,
+      subject: calendarSubjectName(assessment.subjectName),
       color: assessment.subjectColor || 'var(--accent)',
       icon: assessment.subjectIcon,
       subjectId: assessment.subjectId,
