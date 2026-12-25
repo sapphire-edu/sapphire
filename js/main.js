@@ -31,3 +31,5 @@ bindTimetableEvents();
 bindLeaderboardEvents();
 bindChartsEvents();
 bindSchoolYear();
+bindYearSetup();
+bindGradebookYear();

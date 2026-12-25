@@ -55,6 +55,10 @@ function revealNavItem(button) {
 }
 
 function setActiveTab(tab) {
+  if (state.viewYear && tab !== 'dashboard') {
+    state.viewYear = null;
+    renderGradebookYear();
+  }
   elements.navItems.forEach((button) => {
     const isActive = button.dataset.tab === tab;
     button.classList.toggle('is-active', isActive);
