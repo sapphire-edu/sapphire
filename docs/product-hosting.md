@@ -50,9 +50,9 @@ If checks fail, roll back to the previous Worker version while the old route is 
 ## Cutover gates and rollback
 
 - **Do not switch DNS yet.** The app calls `api.sapphire.neonxsl.dev`. Its Worker
-  (`server/api-proxy.mjs`) forwards to `sapphire.neonxsl.dev/api/*`, where Caddy strips
-  `/api` and proxies to port 8080. Pages returns HTML 404s there. Give the Worker an
-  independent API origin first, preserve any direct `/api` callers, and verify anonymous
+  (`server/api-proxy.mjs`) forwards to `sapphire-origin.neonxsl.dev/api/*`, where Caddy strips
+  `/api` and proxies to port 8080. Pages returns HTML 404s on the old product `/api/*`
+  paths. Preserve any direct `/api` callers and verify anonymous
   `/me` returns 401 plus a signed-in app request before and after any switch.
 - Verify custom-domain TLS and HTTPS enforcement. Existing clients may enforce HSTS
   even while Pages is waiting for its certificate. The packaged meta CSP cannot enforce

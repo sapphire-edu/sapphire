@@ -2,7 +2,7 @@
 export default {
   fetch(request) {
     const url = new URL(request.url);
-    const upstream = new URL('https://sapphire.neonxsl.dev');
+    const upstream = new URL('https://sapphire-origin.neonxsl.dev');
     upstream.pathname = `/api${url.pathname}`;
     upstream.search = url.search;
     const forwarded = new Request(upstream, request);
