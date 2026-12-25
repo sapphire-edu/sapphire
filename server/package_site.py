@@ -88,6 +88,13 @@ def package(destination, key, api_base):
     # Vendored fonts and their stylesheets are referenced from CSS, so they are copied whole.
     shutil.copytree(ROOT / "css" / "vendor", destination / "css" / "vendor", dirs_exist_ok=True)
     (destination / "index.html").write_text(html.replace(CLERK_PLACEHOLDER, sdk), encoding="utf-8")
+    if api_base == "https://api.sapphire.neonxsl.dev" and decoded == "clerk.sapphire.neonxsl.dev$":
+        check = (ROOT / "route-check.html").read_text(encoding="utf-8")
+        origins = "https://sapphire.neonxsl.dev https://sapphire-origin.neonxsl.dev"
+        check_policy = policy.replace("connect-src ", f"connect-src {origins} ")
+        check = CSP_META.sub(f'<meta http-equiv="Content-Security-Policy" content="{escape(check_policy)}" />', check)
+        check = LOCAL_ASSET.sub(copy_asset, check)
+        (destination / "route-check.html").write_text(check.replace(CLERK_PLACEHOLDER, sdk), encoding="utf-8")
 
 
 if __name__ == "__main__":
