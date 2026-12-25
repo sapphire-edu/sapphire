@@ -74,6 +74,40 @@ test('guest rollover keeps older and future marks, separates weights and uses th
   assert.deepEqual(structuredClone(jan.loadData()), structuredClone(next));
 });
 
+test('automatic rollover persists the new school year and queues cloud sync', () => {
+  const a = app('2026-12-31T12:00:00Z');
+  let instant = '2026-12-31T12:00:00Z';
+  const NativeDate = a.Date;
+  a.Date = class extends NativeDate {
+    constructor(...args) { super(...(args.length ? args : [instant])); }
+  };
+  a.state.data = a.normalizeData(legacy);
+  a.now = a.schoolClock();
+  a.today = a.schoolDate(a.now);
+  a.todayValue = a.dateStringValue(a.today);
+  let refresh;
+  let cloudSyncs = 0;
+  let leaderboardSyncs = 0;
+  a.document.hidden = false;
+  a.document.getElementById = () => ({ addEventListener() {} });
+  a.document.querySelector = () => null;
+  a.document.addEventListener = () => {};
+  a.window.setInterval = callback => { refresh = callback; };
+  a.getTodayPanelTargets = () => [];
+  a.render = () => {};
+  a.queueCloudSync = () => { cloudSyncs++; };
+  a.queueLeaderboardSync = () => { leaderboardSyncs++; };
+  a.bindSchoolYear();
+
+  instant = '2026-12-31T13:00:00Z';
+  refresh();
+
+  assert.equal(a.state.data.schoolYear, 2027);
+  assert.equal(JSON.parse(a.localStorage.getItem('nsw-grade-tracker-v1')).schoolYear, 2027);
+  assert.equal(cloudSyncs, 1);
+  assert.equal(leaderboardSyncs, 1);
+});
+
 test('reviewed roster survives stale cloud merge, reload, Wrapped and selective sharing', () => {
   const a = app('2027-03-01T01:00:00Z');
   const old = a.normalizeData(legacy);

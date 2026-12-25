@@ -344,7 +344,7 @@ function bindSchoolYear() {
     todayValue = dateStringValue(today);
     if (state.data.schoolYear !== now.getFullYear()) {
       state.data = normalizeData(state.data);
-      queueLeaderboardSync();
+      saveData(state.data);
     }
     getTodayPanelTargets().forEach(({ list }) => list.classList.remove('summer-break'));
     render();
