@@ -105,24 +105,24 @@ function showSharedList() {
 
 function showPeople() {
   const members = sharedCurrent.members;
-  const available = friends.friends.filter(f => !members.some(m => m.username === f.username));
+  const available = friends.friends.filter(f => f.friendship && !members.some(m => m.friendship === f.friendship));
   const options = role => Object.entries(sharedRoles).filter(([key]) => key !== 'host')
     .map(([key, label]) => `<option value="${key}" ${key === role ? 'selected' : ''}>${label}</option>`).join('');
   sharedScreen('People', `
     <p>Editors can add, change and remove assessments. Only you can manage access.</p>
     ${available.length ? `<form data-form="invite">
-      <label class="field">Friend<select name="username" required>
+      <label class="field">Friend<select name="friendship" required>
         <option value="">Choose a friend</option>
-        ${available.map(f => `<option value="${escapeAttr(f.username)}">@${escapeHtml(f.username)}</option>`).join('')}
+        ${available.map(f => `<option value="${escapeAttr(f.friendship)}">@${escapeHtml(f.username)}</option>`).join('')}
       </select></label>
       <label class="field">Access<select name="role">${options('reader')}</select></label>
       <button class="primary-button primary-button--small">Send invite</button>
     </form>` : '<p>Add friends on the Leaderboard to invite more people.</p>'}
     ${members.map(m => `<div class="shared-row">
       <span><strong>@${escapeHtml(m.username)}</strong><small>${m.joined ? 'Joined' : 'Invited'}</small></span>
-      <label class="field"><select data-permission="${escapeAttr(m.username)}" aria-label="Access for @${escapeAttr(m.username)}">
+      <label class="field"><select data-permission="${escapeAttr(m.friendship)}" aria-label="Access for @${escapeAttr(m.username)}">
         ${options(m.role)}</select></label>
-      ${sharedButton('remove', 'Remove', false, m.username)}
+      ${sharedButton('remove', 'Remove', false, m.friendship)}
     </div>`).join('')}`, 'detail');
 }
 
@@ -243,7 +243,18 @@ async function afterSharedChange(current, id, action) {
 
 function changeShared(body, id = sharedCurrent.id) {
   sharedTask(async current => {
-    await backend.calendars.change(id, body);
+    try {
+      await backend.calendars.change(id, body);
+    } catch (error) {
+      if (!current() || error.code !== 404 || !body.friendship) throw error;
+      const [detail, graph] = await Promise.all([backend.calendars.detail(id), loadFriends({ quiet: true })]);
+      if (!current()) return;
+      if (!graph || detail.role !== 'host') throw error;
+      sharedCurrent = detail;
+      showPeople();
+      sharedStatus.textContent = 'The people on this calendar changed. Check the refreshed list.';
+      return;
+    }
     await afterSharedChange(current, id, body.action);
   });
 }
@@ -292,11 +303,11 @@ function handleSharedClick(event) {
   const prompts = {
     delete: 'Delete this calendar for everyone? Personal copies will stay.',
     leave: 'Leave this calendar? Your personal copies will stay.',
-    remove: `Remove @${value} from this calendar?`,
+    remove: `Remove @${sharedCurrent.members.find(m => m.friendship === value)?.username} from this calendar?`,
     erase: 'Remove this shared assessment? Personal copies will stay.',
   };
   if (prompts[action] && window.confirm(prompts[action])) {
-    changeShared({ action, ...(action === 'remove' ? { username: value } : action === 'erase' ? { item: value } : {}) });
+    changeShared({ action, ...(action === 'remove' ? { friendship: value } : action === 'erase' ? { item: value } : {}) });
   }
 }
 
@@ -317,10 +328,10 @@ sharedDialog.onclick = calendarInbox.onclick = handleSharedClick;
 sharedContent.onchange = event => {
   const select = event.target;
   if (select.dataset.permission) {
-    const username = select.dataset.permission;
+    const friendship = select.dataset.permission;
     const role = select.value;
-    select.value = sharedCurrent.members.find(m => m.username === username).role;
-    changeShared({ action: 'permission', username, role });
+    select.value = sharedCurrent.members.find(m => m.friendship === friendship).role;
+    changeShared({ action: 'permission', friendship, role });
   }
   else if (select.closest('[data-entry]')) updateCopyButton(select);
 };

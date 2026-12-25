@@ -495,6 +495,39 @@ async function run({ chromium, debug, keep }) {
       if (!noticeBell.classList.contains('has-unread')) throw Error('Read state crossed accounts');
     })()`);
 
+    await page.evaluate(`(async () => {
+      window.hostCalendar = {id:'class', name:'Science', role:'host', items:[], members:[]};
+      backend.calendars.list = async () => [hostCalendar];
+      backend.calendars.detail = async () => structuredClone(hostCalendar);
+      backend.friends.list = async () => ({friends:[{username:'alex', friendship:'stable-edge'}]});
+      backend.calendars.change = async (id, body) => {
+        if (id !== 'class' || body.friendship !== 'stable-edge' || 'username' in body)
+          throw Error('Calendar action did not use a stable friendship');
+        if (body.action === 'invite') {
+          hostCalendar.members = [{username:'renamed', friendship:body.friendship, role:body.role, joined:true}];
+        } else if (body.action === 'permission') {
+          hostCalendar.members = [];
+          throw Object.assign(Error('No longer a member'), {code:404});
+        }
+      };
+      showSharedDetail(await backend.calendars.detail());
+      sharedContent.querySelector('[data-shared="people"]').click();
+    })()`);
+    await page.waitFor('host friend picker', 'sharedContent.querySelector("select[name=friendship]")');
+    await page.evaluate(`(() => {
+      const select = sharedContent.querySelector('select[name=friendship]');
+      select.value = 'stable-edge';
+      select.form.requestSubmit();
+    })()`);
+    await page.waitFor('renamed invitee', 'sharedContent.textContent.includes("@renamed") && sharedContent.querySelector("[data-permission]")');
+    await page.evaluate(`(() => {
+      const select = sharedContent.querySelector('[data-permission]');
+      select.value = 'editor';
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    await page.waitFor('stale membership refresh', `sharedDialog.open && sharedStatus.textContent.includes('refreshed') &&
+      sharedContent.querySelector('select[name=friendship]') && !sharedContent.querySelector('[data-permission]')`);
+
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);
       process.stderr.write(`  stored:   ${JSON.stringify(storedSubjects)}\n`);

@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{App, Error, Result, auth::User, profile};
+use crate::{App, Error, Result, auth::User};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,15 +35,15 @@ impl Role {
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub(crate) enum Change {
     Invite {
-        username: String,
+        friendship: String,
         role: Role,
     },
     Permission {
-        username: String,
+        friendship: String,
         role: Role,
     },
     Remove {
-        username: String,
+        friendship: String,
     },
     Join {},
     Decline {},
@@ -131,10 +131,11 @@ pub(crate) async fn detail(
         let mut members = Vec::new();
         if access == "host" {
             let mut query = tx.prepare(
-                "SELECT p.username,m.role,m.joined FROM calendar_members m
+                "SELECT p.username,m.role,m.joined,m.friendship FROM calendar_members m
                  JOIN profiles p ON p.user_id=m.member WHERE m.calendar=?1 ORDER BY p.username_key")?;
             members = query.query_map([&id], |r| Ok(json!({
-                "username":r.get::<_,String>(0)?, "role":r.get::<_,String>(1)?, "joined":r.get::<_,bool>(2)?
+                "username":r.get::<_,String>(0)?, "role":r.get::<_,String>(1)?, "joined":r.get::<_,bool>(2)?,
+                "friendship":r.get::<_,String>(3)?
             })))?.collect::<rusqlite::Result<_>>()?;
         }
         let mut query = tx.prepare(
@@ -160,22 +161,19 @@ pub(crate) async fn change(
         let host = access == "host";
         let edit = host || access == "editor";
         let count = match action {
-            Change::Invite { username, role } if host => tx.execute(
+            Change::Invite { friendship, role } if host => tx.execute(
                 "INSERT INTO calendar_members(calendar,member,friendship,role)
-                 SELECT ?1,p.user_id,f.id,?4 FROM profiles p JOIN friendships f
-                 ON min(f.requester,f.addressee)=min(?2,p.user_id)
-                 AND max(f.requester,f.addressee)=max(?2,p.user_id)
-                 WHERE f.state='accepted' AND p.username_key=?3
+                 SELECT ?1,p.user_id,f.id,?4 FROM friendships f JOIN profiles p
+                 ON p.user_id=CASE WHEN f.requester=?2 THEN f.addressee ELSE f.requester END
+                 WHERE f.state='accepted' AND ?2 IN (f.requester,f.addressee) AND f.id=?3
                  ON CONFLICT(calendar,member) DO NOTHING",
-                params![id,user.id,profile::key(&username),role.name()])?,
-            Change::Permission { username, role } if host => tx.execute(
-                "UPDATE calendar_members SET role=?3 WHERE calendar=?1
-                 AND member=(SELECT user_id FROM profiles WHERE username_key=?2)",
-                params![id,profile::key(&username),role.name()])?,
-            Change::Remove { username } if host => tx.execute(
-                "DELETE FROM calendar_members WHERE calendar=?1
-                 AND member=(SELECT user_id FROM profiles WHERE username_key=?2)",
-                params![id,profile::key(&username)])?,
+                params![id,user.id,friendship,role.name()])?,
+            Change::Permission { friendship, role } if host => tx.execute(
+                "UPDATE calendar_members SET role=?3 WHERE calendar=?1 AND friendship=?2",
+                params![id,friendship,role.name()])?,
+            Change::Remove { friendship } if host => tx.execute(
+                "DELETE FROM calendar_members WHERE calendar=?1 AND friendship=?2",
+                params![id,friendship])?,
             Change::Join {} if access=="pending" => tx.execute(
                 "UPDATE calendar_members SET joined=1 WHERE calendar=?1 AND member=?2",[&id,&user.id])?,
             Change::Decline {} if access=="pending" => tx.execute(

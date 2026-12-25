@@ -1533,7 +1533,7 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
     let id = app.get(root, &host).await[0]["id"].clone();
     let path = format!("{root}/{}", id.as_str().unwrap());
     let change = |who, body| app.send(Request::post(&path), who, body);
-    let invite = json!({"action":"invite","username":"edit_student","role":"editor"});
+    let mut invite = json!({"action":"invite","friendship":"missing","role":"editor"});
     let add =
         json!({"action":"save","subject":"Physics","title":"Exam","date":"2099-05-02","weight":25});
     let ok = StatusCode::NO_CONTENT;
@@ -1547,6 +1547,10 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
         .await;
     app.befriend(&host, "host_student", &reader, "read_student")
         .await;
+    let friends = app.get("/friends", &host).await;
+    let editor_edge = &friends["friends"][0]["friendship"];
+    let reader_edge = &friends["friends"][1]["friendship"];
+    invite["friendship"] = editor_edge.clone();
     assert_eq!(change(&host, invite.clone()).await.status(), ok);
     assert_eq!(change(&host, add.clone()).await.status(), ok);
     assert_eq!(app.get(root, &outsider).await, json!([]));
@@ -1581,7 +1585,7 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
     assert_eq!(
         change(
             &host,
-            json!({"action":"invite","username":"read_student","role":"reader"})
+            json!({"action":"invite","friendship":reader_edge,"role":"reader"})
         )
         .await
         .status(),
@@ -1598,7 +1602,7 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
         assert_eq!(
             change(
                 who,
-                json!({"action":"permission","username":"read_student","role":"editor"})
+                json!({"action":"permission","friendship":reader_edge,"role":"editor"})
             )
             .await
             .status(),
@@ -1629,7 +1633,7 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
     assert_eq!(
         change(
             &host,
-            json!({"action":"permission","username":"edit_student","role":"reader"})
+            json!({"action":"permission","friendship":editor_edge,"role":"reader"})
         )
         .await
         .status(),
@@ -1689,6 +1693,79 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
 }
 
 #[tokio::test]
+async fn stale_calendar_controls_follow_the_friendship_not_a_reassigned_username() {
+    let app = TestApp::new();
+    let host = app.student("host", "host_student").await;
+    let first = app.student("one", "first_student").await;
+    let second = app.student("two", "second_student").await;
+    app.befriend(&first, "first_student", &host, "host_student")
+        .await;
+    app.befriend(&host, "host_student", &second, "second_student")
+        .await;
+    let friends = app.get("/friends", &host).await;
+    let original = &friends["friends"][0]["friendship"];
+    let other = &friends["friends"][1]["friendship"];
+    app.send(Request::post("/calendars"), &host, json!({"name":"Class"}))
+        .await;
+    let calendars = app.get("/calendars", &host).await;
+    let path = format!("/calendars/{}", calendars[0]["id"].as_str().unwrap());
+    let change = |body| app.send(Request::post(&path), &host, body);
+    let invite = |edge: &Value| json!({"action":"invite","friendship":edge,"role":"reader"});
+    let ok = StatusCode::NO_CONTENT;
+    for (student, name) in [(&first, "changed_student"), (&second, "first_student")] {
+        assert_eq!(
+            app.send(
+                Request::put("/me/profile"),
+                student,
+                json!({"username":name})
+            )
+            .await
+            .status(),
+            StatusCode::OK
+        );
+    }
+    assert_eq!(
+        change(json!({"action":"invite","username":"first_student","role":"editor"}))
+            .await
+            .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(change(invite(original)).await.status(), ok);
+    assert_eq!(app.get("/calendars", &second).await, json!([]));
+    assert_eq!(change(invite(other)).await.status(), ok);
+    let members = app.get(&path, &host).await;
+    assert_eq!(members["members"][0]["friendship"], *original);
+    assert_eq!(
+        change(json!({"action":"permission","friendship":original,"role":"editor"}))
+            .await
+            .status(),
+        ok
+    );
+    assert_eq!(app.get("/calendars", &first).await[0]["access"], "editor");
+    assert_eq!(app.get("/calendars", &second).await[0]["access"], "reader");
+    assert_eq!(
+        change(json!({"action":"remove","friendship":original}))
+            .await
+            .status(),
+        ok
+    );
+    assert_eq!(app.get("/calendars", &first).await, json!([]));
+    assert_eq!(app.get("/calendars", &second).await[0]["access"], "reader");
+    app.send(
+        Request::delete("/friends/changed_student"),
+        &host,
+        Value::Null,
+    )
+    .await;
+    app.befriend(&host, "host_student", &first, "changed_student")
+        .await;
+    assert_eq!(
+        change(invite(original)).await.status(),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
 async fn calendar_items_cannot_cross_calendars_and_leaving_revokes_access() {
     let app = TestApp::new();
     let host = app.student("host", "host_student").await;
@@ -1708,8 +1785,9 @@ async fn calendar_items_cannot_cross_calendars_and_leaving_revokes_access() {
         ok
     );
     let item = app.get(&path(0), &host).await["items"][0]["id"].clone();
+    let edge = app.get("/friends", &host).await["friends"][0]["friendship"].clone();
     for exit in ["leave", "remove"] {
-        let invite = json!({"action":"invite","username":"guest_student","role":"editor"});
+        let invite = json!({"action":"invite","friendship":edge,"role":"editor"});
         assert_eq!(
             app.send(Request::post(path(1)), &host, invite)
                 .await
@@ -1733,7 +1811,7 @@ async fn calendar_items_cannot_cross_calendars_and_leaving_revokes_access() {
         let (actor, body) = if exit == "leave" {
             (&guest, json!({"action":"leave"}))
         } else {
-            (&host, json!({"action":"remove","username":"guest_student"}))
+            (&host, json!({"action":"remove","friendship":edge}))
         };
         assert_eq!(
             app.send(Request::post(path(1)), actor, body).await.status(),
