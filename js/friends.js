@@ -176,6 +176,7 @@ async function loadFriends({ quiet = false } = {}) {
   }
   const loadId = ++friendsLoadId;
   refreshInvitations();
+  refreshCalendars();
   try {
     const value = await backend.friends.list();
     if (loadId !== friendsLoadId) return null;
@@ -200,6 +201,7 @@ function clearFriends() {
   friendsLoadId++;
   clearNotices();
   clearInvitations();
+  clearCalendars();
   friends.loaded = false;
   friends.friends = [];
   friends.incoming = [];

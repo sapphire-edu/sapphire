@@ -132,6 +132,7 @@ function normalizeSubjects(sourceSubjects, todayValue) {
           : Date.now() - assessmentIndex;
         return {
           id: assessment.id || cryptoRandomId(),
+          ...(assessment.sharedSource ? { sharedSource: String(assessment.sharedSource) } : {}),
           name: assessment.name || 'Assessment',
           score: Number.isFinite(assessment.score) ? assessment.score : 0,
           total: Number.isFinite(assessment.total) ? assessment.total : 0,

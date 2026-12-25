@@ -328,6 +328,7 @@ async function run({ chromium, debug, keep }) {
         };
       }
       backend.invitations.list = async () => offers;
+      backend.calendars.list = async () => [];
       backend.invitations.resolve = async id => {
         actions.push(id);
         offers = offers.filter(offer => offer.id !== id);
@@ -373,6 +374,50 @@ async function run({ chromium, debug, keep }) {
       if (actions.join() !== 'accept:river,decline:alex,first,second') throw Error('Wrong actions: ' + actions);
       if (state.data.subjects[1].upcoming.length !== 1) throw Error('Incorrect mapping');
       if (!document.getElementById('reminder-inbox').textContent.includes(${JSON.stringify(PAYLOAD)})) throw Error('Missing reminder');
+    })()`);
+
+    await page.evaluate(`(async () => {
+      window.sharedFixture = {id:'class', name:${JSON.stringify(PAYLOAD)}, role:'pending', host:'alex', access:'reader'};
+      window.sharedItems = ['first','second'].map(id => ({
+        id, title: 'Task ' + id, date: schoolDate(), subject:'English', weight:0
+      }));
+      backend.calendars.list = async () => [sharedFixture];
+      backend.calendars.change = async (id, body) => {
+        if (body.action !== 'join' || id !== 'class') throw Error('Wrong response');
+        sharedFixture = {...sharedFixture, role:'reader', revision:1, title:'Task first', date:schoolDate()};
+      };
+      backend.calendars.detail = async () => ({...sharedFixture, items:sharedItems, members:[]});
+      await refreshCalendars();
+      if (!calendarInbox.textContent.includes(${JSON.stringify(PAYLOAD)})) throw Error('Missing calendar invite');
+      calendarInbox.querySelector('[data-shared="join"]').click();
+    })()`);
+    await page.waitFor('joined calendar', 'sharedDialog.open && sharedContent.querySelectorAll("[data-entry]").length === 2');
+    await page.evaluate(`(() => {
+      if (sharedContent.querySelector('[data-shared="edit"],[data-shared="people"]') ||
+          state.data.subjects[1].upcoming.length !== 1) throw Error('Reader gained edits or auto-imported');
+      const select = sharedContent.querySelector('select');
+      select.value = 'benign-subject';
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+      sharedContent.querySelector('[data-shared="copy"]').click();
+    })()`);
+    await page.waitFor('personal calendar copy', 'sharedContent.textContent.includes("In your planner")');
+    await page.evaluate(`(async () => {
+      const upcoming = state.data.subjects[1].upcoming;
+      if (upcoming.length !== 2 || upcoming[1].name !== 'Task first' || upcoming[1].weight !== 0 ||
+          upcoming[1].notes !== '' || sharedContent.querySelectorAll('[data-shared="copy"]').length !== 1)
+        throw Error('Shared copy was not selective');
+      sharedDialog.close();
+      noticeBell.click();
+    })()`);
+    await page.waitFor('read changes', 'noticePanel.matches(":popover-open") && !noticeBell.classList.contains("has-unread")');
+    await page.evaluate(`(async () => {
+      noticePanel.hidePopover();
+      sharedFixture = {...sharedFixture, revision:2, title:'Changed'};
+      sharedItems[0].title = 'Changed';
+      await refreshCalendars();
+      if (!noticeBell.classList.contains('has-unread') || state.data.subjects[1].upcoming[1].name !== 'Task first')
+        throw Error('Update missed or copy changed');
+      noticeBell.click();
     })()`);
 
     // If the payload did land as markup, its element has to finish loading before "did it run?"
@@ -423,7 +468,8 @@ async function run({ chromium, debug, keep }) {
       if (!noticePanel.textContent.includes('@casey') || !noticePanel.textContent.includes('Private invite')) {
         throw Error('Missing updates while open');
       }
-      let finishFriends, finishInvites;
+      let finishFriends, finishInvites, finishCalendars;
+      backend.calendars.list = () => new Promise(resolve => { finishCalendars = resolve; });
       backend.friends.list = () => new Promise(resolve => { finishFriends = resolve; });
       backend.invitations.list = () => new Promise(resolve => { finishInvites = resolve; });
       const pending = loadFriends();
@@ -432,19 +478,55 @@ async function run({ chromium, debug, keep }) {
       updateAuthUI();
       finishFriends({ incoming: requests });
       finishInvites(offers);
+      finishCalendars([sharedFixture]);
       await pending;
       if (noticePanel.matches(':popover-open') || noticePanel.textContent.includes('@casey') ||
-          noticePanel.textContent.includes('Private invite') || friends.incoming.length || invitations.length) {
+          noticePanel.textContent.includes('Private invite') || friends.incoming.length || invitations.length ||
+          sharedList.length || calendarInbox.children.length || sharedDialog.open) {
         throw Error('Signed-out session retained a private notification');
       }
       backend.friends.list = async () => ({ incoming: requests });
       backend.invitations.list = async () => [];
+      backend.calendars.list = async () => [];
       cloudState.user = { id: 'second-user' };
       cloudState.cloudReady = true;
       state.data.subjects[1].upcoming = [];
       await loadFriends();
       if (!noticeBell.classList.contains('has-unread')) throw Error('Read state crossed accounts');
     })()`);
+
+    await page.evaluate(`(async () => {
+      window.hostCalendar = {id:'class', name:'Science', role:'host', items:[], members:[]};
+      backend.calendars.list = async () => [hostCalendar];
+      backend.calendars.detail = async () => structuredClone(hostCalendar);
+      backend.friends.list = async () => ({friends:[{username:'alex', friendship:'stable-edge'}]});
+      backend.calendars.change = async (id, body) => {
+        if (id !== 'class' || body.friendship !== 'stable-edge' || 'username' in body)
+          throw Error('Calendar action did not use a stable friendship');
+        if (body.action === 'invite') {
+          hostCalendar.members = [{username:'renamed', friendship:body.friendship, role:body.role, joined:true}];
+        } else if (body.action === 'permission') {
+          hostCalendar.members = [];
+          throw Object.assign(Error('No longer a member'), {code:404});
+        }
+      };
+      showSharedDetail(await backend.calendars.detail());
+      sharedContent.querySelector('[data-shared="people"]').click();
+    })()`);
+    await page.waitFor('host friend picker', 'sharedContent.querySelector("select[name=friendship]")');
+    await page.evaluate(`(() => {
+      const select = sharedContent.querySelector('select[name=friendship]');
+      select.value = 'stable-edge';
+      select.form.requestSubmit();
+    })()`);
+    await page.waitFor('renamed invitee', 'sharedContent.textContent.includes("@renamed") && sharedContent.querySelector("[data-permission]")');
+    await page.evaluate(`(() => {
+      const select = sharedContent.querySelector('[data-permission]');
+      select.value = 'editor';
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    await page.waitFor('stale membership refresh', `sharedDialog.open && sharedStatus.textContent.includes('refreshed') &&
+      sharedContent.querySelector('select[name=friendship]') && !sharedContent.querySelector('[data-permission]')`);
 
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);

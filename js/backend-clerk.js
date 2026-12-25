@@ -291,6 +291,12 @@ function createClerkBackend(apiBase) {
       save(_userId, fields) { return request('/me/data', { method: 'PUT', body: fields }); },
       remove() { return request('/me/data', { method: 'DELETE' }); },
     },
+    calendars: {
+      list() { return get('/calendars'); },
+      detail(id) { return get(`/calendars/${encodeURIComponent(id)}`); },
+      async create(name) { return (await request('/calendars', { method: 'POST', body: { name } })).json(); },
+      change(id, body) { return request(`/calendars/${encodeURIComponent(id)}`, { method: 'POST', body }); },
+    },
     invitations: {
       list() { return get('/assessment-shares'); },
       send(body) { return request('/assessment-shares', { method: 'POST', body }); },

@@ -28,6 +28,8 @@ pub(crate) struct Friend {
     /// acceptance, so a pending request carries the username alone and omits this key entirely.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    friendship: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -252,7 +254,8 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Frie
                 "SELECT f.state, f.requester, p.username,
                     CASE WHEN f.state='accepted' THEN f.updated_at ELSE f.created_at END,
                     CASE WHEN f.state='accepted'
-                        THEN COALESCE(NULLIF(trim(p.real_name), ''), p.username) END
+                        THEN COALESCE(NULLIF(trim(p.real_name), ''), p.username) END,
+                    CASE WHEN f.state='accepted' THEN f.id END
                 FROM friendships f
                 JOIN profiles p ON p.user_id =
                     CASE WHEN f.requester=?1 THEN f.addressee ELSE f.requester END
@@ -268,6 +271,7 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Frie
                         username: r.get(2)?,
                         at: r.get(3)?,
                         name: r.get(4)?,
+                        friendship: r.get(5)?,
                     },
                 ))
             })?;
