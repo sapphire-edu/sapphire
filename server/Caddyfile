@@ -51,14 +51,27 @@ http://sapphire-stage.neonxsl.dev:8788 {
 	file_server
 }
 
-http://sapphire.neonxsl.dev:8788 {
-	bind 127.0.0.1
-	root * /srv/sapphire-product/current
+(production-api) {
 	handle_path /api/* {
 		reverse_proxy 127.0.0.1:8080 {
 			flush_interval -1
 		}
 	}
+}
+
+http://sapphire-origin.neonxsl.dev:8788 {
+	bind 127.0.0.1
+	import security-headers
+	import production-api
+	handle {
+		respond 404
+	}
+}
+
+http://sapphire.neonxsl.dev:8788 {
+	bind 127.0.0.1
+	root * /srv/sapphire-product/current
+	import production-api
 	handle /api {
 		respond 404
 	}

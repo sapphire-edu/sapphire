@@ -32,6 +32,21 @@ curl -fsS -H 'Host: sapphire.neonxsl.dev' https://sapphire-edu.github.io/ | cmp 
 Check `/product.html`, referenced assets, and the custom 404 too. This checks content,
 not a certificate for the product domain.
 
+## Stage the API origin
+
+Validate and reload `server/Caddyfile` on the VPS first. Validate `server/cloudflared.yml`
+with `cloudflared tunnel --config server/cloudflared.yml ingress validate` and roll it
+out to every connector of the existing Sapphire tunnel. Add a proxied CNAME for
+`sapphire-origin.neonxsl.dev` to that tunnel, leaving the product record untouched.
+
+Compare `https://sapphire-origin.neonxsl.dev/api` with `https://sapphire.neonxsl.dev/api`:
+anonymous `/me` must return 401; `/`, `/api` and `/product.html` on the new host
+must return 404. From an authorised test session verify `/me`, a read of `/me/data`
+and a live `/events` SSE connection on both API bases. Never log tokens or user data.
+Only then change the upstream hostname in `server/api-proxy.mjs`, deploy the Worker
+and repeat the API checks through `https://api.sapphire.neonxsl.dev` without `/api`.
+If checks fail, roll back to the previous Worker version while the old route is live.
+
 ## Cutover gates and rollback
 
 - **Do not switch DNS yet.** The app calls `api.sapphire.neonxsl.dev`. Its Worker
