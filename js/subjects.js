@@ -232,7 +232,7 @@ function openSubjectModal(subjectId) {
     const scoreHtml = stats.average === null
       ? ''
       : `<span class="subject-modal-percent">${stats.average.toFixed(1)}<span class="subject-modal-unit">%</span></span>${v2GradeBadge(stats.grade, ' subject-modal-grade')}`;
-    elements.subjectModalMeta.innerHTML = `${scoreHtml}<span class="subject-modal-count">${countText}</span>`;
+    elements.subjectModalMeta.innerHTML = `${scoreHtml}<span class="subject-modal-count">${countText}</span>${subjectYearHint(subject)}`;
   }
 
   const history = sortAssessments(subject.assessments).reverse();
@@ -447,7 +447,7 @@ function requiredForTarget(subject) {
     }
   });
   const pending = (subject.upcoming || []).filter(
-    (item) => normalizeUpcomingType(item.type) === 'assessment' && !isPastDate(item.date)
+    (item) => normalizeUpcomingType(item.type) === 'assessment' && !isPastDate(item.date) && item.date.startsWith(`${state.data.schoolYear}-`)
   );
   const typical = typicalAssessmentWeight(subject);
   const pendingWeight = pending.reduce((total, item) => total + (Number.isFinite(item.weight) ? item.weight : typical), 0);
@@ -568,7 +568,7 @@ function describeRequiredForTarget(subject) {
 
 function buildInitialWhatIfRows(subject) {
   const pending = (subject.upcoming || []).filter(
-    (item) => normalizeUpcomingType(item.type) === 'assessment' && !isPastDate(item.date)
+    (item) => normalizeUpcomingType(item.type) === 'assessment' && !isPastDate(item.date) && item.date.startsWith(`${state.data.schoolYear}-`)
   );
   const rows = sortUpcoming(pending).map((item) => ({
     name: item.name,
@@ -1074,6 +1074,7 @@ function updateSubjectIconUI(subjectId, icon) {
 }
 
 function render() {
+  renderSchoolYear();
   renderOverview();
   renderSubjects();
   renderInsights();
@@ -1157,7 +1158,7 @@ function buildV2SubjectRow(subject) {
   const hasTarget = Number.isFinite(subject.target);
   const targetMet = hasTarget && stats.average !== null && stats.average >= subject.target;
   const count = subject.assessments.length;
-  const metaParts = [`${count} assessment${count === 1 ? '' : 's'}`];
+  const metaParts = [`${count} mark${count === 1 ? '' : 's'}`];
   if (hasTarget) {
     metaParts.push(
       stats.average === null
@@ -1171,7 +1172,7 @@ function buildV2SubjectRow(subject) {
     <button class="v2-subject-row" type="button" data-action="open-subject" data-id="${escapeAttr(subject.id)}" style="--subject-color:${safeColor(subject.color)}">
       <span class="v2-subject-icon">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
       <span class="v2-subject-main">
-        <span class="v2-subject-name">${escapeHtml(subject.name)}</span>
+        <span class="year-name"><span class="v2-subject-name">${escapeHtml(subject.name)}</span>${subjectYearHint(subject)}</span>
         <span class="v2-subject-meta">${metaParts.join(' · ')}</span>
       </span>
       <span class="v2-subject-progress" aria-hidden="true">
@@ -2027,6 +2028,9 @@ function bindSubjectsEvents() {
       const weightInput = formData.get('weight');
       const weight = weightInput === '' ? null : parseFloat(weightInput);
       const date = String(formData.get('date') || today);
+      if (!date.startsWith(`${state.data.schoolYear}-`)) {
+        return setAssessmentMessage(`Choose a date in ${state.data.schoolYear}.`);
+      }
       const termValue = Number(formData.get('term'));
       const term = [1, 2, 3, 4].includes(termValue) ? termValue : null;
 

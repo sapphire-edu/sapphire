@@ -1,0 +1,427 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Sapphire (by request) · signature: subject bars with last year's marker · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E5 S4 R5 V4 · weakest: H, replaced separate stat tiles with two aligned tables */
+
+:root[data-ui="v2"] .timetable-dashboard-card:has(.summer-break) {
+  position: relative;
+  padding: 20px;
+}
+
+:root[data-ui="v2"] .timetable-dashboard-card:has(.summer-break) > .section-eyebrow {
+  display: none;
+}
+
+:root[data-ui="v2"] .timetable-dashboard-card:has(.summer-break) > .section-title {
+  margin: 0 0 0 84px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+:root[data-ui="v2"] .timetable-dashboard-list.summer-break {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 0 84px;
+  overflow: visible;
+  font-size: 14px;
+}
+
+:root[data-ui="v2"] .summer-sun {
+  position: absolute;
+  top: 30px;
+  left: 22px;
+  font-size: 58px;
+  color: var(--accent);
+}
+
+.summer-break a, .year-history small, .year-review p {
+  color: var(--text-secondary);
+}
+
+.return-dates .chosen {
+  font-weight: 600;
+}
+
+:root[data-ui="v2"] .timetable-tab-today:has(.summer-break) {
+  order: -1;
+}
+
+.return-dates, .year-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 4px;
+}
+
+.year-review {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+  font-size: 14px;
+}
+
+.year-review summary, .year-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  min-height: 32px;
+}
+
+.year-review summary::-webkit-details-marker, .year-history summary::-webkit-details-marker {
+  display: none;
+}
+
+.year-review summary .lu-chevron-down, .year-history summary .lu-chevron-down {
+  margin-left: auto;
+}
+
+:is(.year-review, .year-archive)[open] .lu-chevron-down {
+  transform: rotate(180deg);
+}
+
+:is(.year-history, .year-review, .summer-break) :is(button, input, select, summary, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.year-review summary span {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.year-review form, .year-course {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.year-review form {
+  justify-items: start;
+}
+
+.year-review label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.year-review input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.year-review input[name="add"], .summer-break select, .year-head select {
+  max-width: 100%;
+  width: auto;
+  padding: 8px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.year-history {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-head, .year-head h2, .year-totals, .year-highlights {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  overflow-wrap: anywhere;
+}
+
+.year-head {
+  justify-content: space-between;
+}
+
+.year-head h2 {
+  margin: 0;
+  text-wrap: balance;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.year-head h2 i, .year-review .lu-graduation-cap, .year-archive .lu-book-open {
+  color: var(--accent);
+  font-size: 19px;
+}
+
+.year-caption, .year-highlights, .year-hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin: 0;
+}
+
+.year-caption {
+  line-height: 1.45;
+}
+
+.year-highlights b {
+  color: var(--text-primary);
+}
+
+.year-highlights {
+  margin-top: 8px;
+}
+
+.year-totals {
+  font-weight: 500;
+}
+
+.year-totals .year-delta {
+  margin-left: 8px;
+  font-size: 15px;
+}
+
+.year-archive {
+  border-top: 1px solid var(--card-border);
+  padding-top: 12px;
+}
+
+.year-delta, .year-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-delta {
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.year-delta .lu {
+  font-size: 15px;
+}
+
+.year-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.year-hint {
+  flex: none;
+  font-weight: 400;
+}
+
+.year-hint, .year-hint .year-delta {
+  font-size: 12px;
+}
+
+.year-hint .year-delta .lu {
+  font-size: 13px;
+}
+
+@media (max-width: 720px), (min-width: 961px) and (max-width: 1150px) {
+  :root[data-ui="v2"] .v2-subject-main:has(.year-hint) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 4px;
+  }
+
+  .year-name:has(.year-hint) {
+    display: contents;
+  }
+
+  .year-name:has(.year-hint) .v2-subject-name {
+    grid-column: 1 / -1;
+  }
+
+  .year-name .year-hint {
+    grid-area: 2 / 2;
+  }
+
+  .year-name .year-hint > span:last-child {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+:is(.year-delta, .year-meter)[data-dir="up"] {
+  color: var(--year-up);
+}
+
+:is(.year-delta, .year-meter)[data-dir="down"] {
+  color: var(--year-down);
+}
+
+.year-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px 40px;
+  margin: 16px 0;
+}
+
+:root[data-ui="v2"] .year-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  min-width: 0;
+}
+
+:root[data-ui="v2"] .year-table :is(th, td) {
+  height: 44px;
+  text-align: right;
+  padding: 8px 0;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--card-border);
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-ui="v2"] .year-table th:first-child {
+  text-align: left;
+  width: 39%;
+}
+
+:root[data-ui="v2"] .year-table th:last-child {
+  width: 25%;
+}
+
+:root[data-ui="v2"] .year-table thead th {
+  font-size: 13px;
+  font-weight: 600;
+  height: 34px;
+}
+
+:root[data-ui="v2"] .year-table td:first-of-type, :root[data-ui="v2"] .year-table td:last-child {
+  color: var(--text-secondary);
+}
+
+.year-table button {
+  display: inline-flex;
+  align-items: center;
+  text-align: left;
+  gap: 4px;
+  color: inherit;
+  background: none;
+  padding: 0;
+  min-height: 32px;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.year-table button:hover, .year-review summary:hover, .year-archive summary:hover {
+  color: var(--accent);
+}
+
+.year-table button:active, .year-review summary:active, .year-archive summary:active {
+  background: var(--bg-hover);
+}
+
+.year-meter {
+  position: relative;
+  display: block;
+  height: 4px;
+  width: 90%;
+  border-radius: 2px;
+  background: var(--bg-depth);
+  color: var(--text-tertiary);
+}
+
+.year-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+
+.year-meter i {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 8px;
+  background: var(--text-primary);
+}
+
+@media (max-width: 920px) {
+  .year-tables {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 660px) {
+  :root[data-ui="v2"] .timetable-dashboard-card:has(.summer-break) > .section-title {
+    margin-left: 0;
+    font-size: 19px;
+    padding-right: 52px;
+  }
+
+  :root[data-ui="v2"] .timetable-dashboard-list.summer-break {
+    padding-left: 0;
+  }
+
+  :root[data-ui="v2"] .summer-sun {
+    left: auto;
+    right: 18px;
+    top: 16px;
+    font-size: 34px;
+  }
+
+  .year-review summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+
+  .year-review summary span {
+    grid-area: 2 / 2;
+    font-size: 13px;
+  }
+
+  .year-review .lu-chevron-down {
+    grid-area: 1 / 3 / 3;
+  }
+
+  :root[data-ui="v2"] .year-table, :root[data-ui="v2"] .year-table thead th {
+    font-size: 12px;
+  }
+
+  :root[data-ui="v2"] .year-table th:first-child {
+    width: 33%;
+  }
+
+  :root[data-ui="v2"] .year-table th:last-child {
+    width: 29%;
+  }
+
+  .year-table .year-delta {
+    gap: 2px;
+  }
+
+  .year-table .year-delta .lu {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 375px) {
+  :root[data-ui="v2"] .year-table .v2-subject-mark, .year-table .year-delta .lu {
+    display: none;
+  }
+}

@@ -26,7 +26,7 @@ function reportMarksInYear(subject, year) {
 
 function reportLatestYear() {
   const dated = getAllAssessments().filter((assessment) => assessment.total > 0 && assessmentDateValue(assessment));
-  return dated.length ? Math.max(...dated.map(reportYearOf)) : new Date().getFullYear();
+  return dated.length ? Math.max(...dated.map(reportYearOf)) : state.data.schoolYear;
 }
 
 function reportPeriodsFor(kind) {
@@ -54,7 +54,7 @@ function buildReportData(kind) {
   const year = reportLatestYear();
   const periods = reportPeriodsFor(kind);
   const toPeriod = (term) => (kind === 'semester' ? Math.floor(term / 2) : kind === 'year' ? 0 : term);
-  const now = new Date();
+  const now = schoolClock();
   const yearSubjects = state.data.subjects
     .map((subject) => ({ ...subject, assessments: reportMarksInYear(subject, year) }))
     .filter((subject) => subject.assessments.length);
@@ -68,7 +68,13 @@ function buildReportData(kind) {
   const cellsFor = (marks) => periods.map((_, index) => reportCell(marks.filter((mark) => toPeriod(mark.term) === index).map((mark) => mark.assessment)));
   const termCellsFor = (marks) => TERM_PERIODS.map((_, term) => reportCell(marks.filter((mark) => mark.term === term).map((mark) => mark.assessment)));
   // The year before, for a full-year report's change.
-  const lastYearCell = (subject) => reportCell(subject ? reportMarksInYear(subject, year - 1) : state.data.subjects.flatMap((item) => reportMarksInYear(item, year - 1)));
+  const previousSubjects = state.data.otherYears[year - 1] || [];
+  const lastYearCell = (subject) => {
+    const marks = previousSubjects
+      .filter((item) => !subject || (item.id === subject.id && normalizeSubjectNameKey(item.name) === normalizeSubjectNameKey(subject.name)))
+      .flatMap((item) => reportMarksInYear(item, year - 1));
+    return weightedAverage(marks) === null ? null : reportCell(marks);
+  };
 
   const currentTerm = schoolTermIndex(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const currentPeriod = now.getFullYear() === year ? toPeriod(currentTerm) : -1;
@@ -169,7 +175,7 @@ function reportChangeHtml(previous, cell, firstText = 'First marks') {
   if (!previous) return `<span class="report-change-none">${firstText}</span>`;
   return `
     <span class="report-change">
-      ${v2DeltaHtml(cell.average - previous.cell.average)}
+      ${yearDelta(cell.average - previous.cell.average)}
       <span class="report-change-from">vs ${escapeHtml(previous.label)}</span>
     </span>
   `;
@@ -830,7 +836,7 @@ function reportSummaryText() {
     if (!previous) return '';
     const delta = cell.average - previous.cell.average;
     const sign = Math.abs(delta) < 0.05 ? '±' : delta > 0 ? '+' : '−';
-    return `, ${sign}${Math.abs(delta).toFixed(1)} vs ${previous.label}`;
+    return `, ${sign}${Math.abs(delta).toFixed(1)} pp vs ${previous.label}`;
   };
   const lines = [
     heading,

@@ -40,6 +40,8 @@
   --shadow-soft: none;
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.1);
   --grade-a: #16a34a;
+  --year-up: #117444;
+  --year-down: #be3333;
   --grade-b: #2563eb;
   --grade-c: #d97706;
   --grade-d: #dc2626;
@@ -114,6 +116,8 @@
   --shadow-strong: 0 16px 40px rgba(0, 0, 0, 0.6);
   --shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.55);
   --grade-a: #4ade80;
+  --year-up: #66db99;
+  --year-down: #ff8989;
   --grade-b: #60a5fa;
   --grade-c: #fbbf24;
   --grade-d: #f87171;

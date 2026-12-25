@@ -183,6 +183,7 @@ function buildExportPayload(scope, options = {}) {
 
   return {
     schema: 1,
+    schoolYear: state.data.schoolYear,
     createdAt: new Date().toISOString(),
     selection: {
       scope,
@@ -234,6 +235,7 @@ function buildDataFromExportPayload(payload) {
     );
     if (hasNested) {
       return {
+        schoolYear: payload.schoolYear,
         subjects: payload.subjects,
         timetable: normalizeTimetableData(payload.timetable),
       };
@@ -323,6 +325,7 @@ function buildDataFromExportPayload(payload) {
   }
 
   return {
+    schoolYear: payload.schoolYear,
     subjects,
     timetable: normalizeTimetableData(payload.timetable),
   };
@@ -451,18 +454,15 @@ async function resolveUpcomingImportMappings(incomingData) {
   return mapped;
 }
 
-function mergeData(existing, incoming, { useIncomingSharing = false } = {}) {
-  const merged = {
-    subjects: existing.subjects.map((subject) => ({
-      ...subject,
-      assessments: [...subject.assessments],
-      upcoming: [...subject.upcoming],
-    })),
-    timetable: normalizeTimetableData(existing.timetable),
-  };
-  const subjectIds = new Set(merged.subjects.map((subject) => subject.id));
+function mergeSubjects(existing, incoming) {
+  const merged = existing.map((subject) => ({
+    ...subject,
+    assessments: [...subject.assessments],
+    upcoming: [...subject.upcoming],
+  }));
+  const subjectIds = new Set(merged.map((subject) => subject.id));
   const subjectsByName = new Map(
-    merged.subjects.map((subject) => [subject.name.toLowerCase(), subject])
+    merged.map((subject) => [subject.name.toLowerCase(), subject])
   );
 
   const uniqueId = (candidate, used) => {
@@ -504,21 +504,14 @@ function mergeData(existing, incoming, { useIncomingSharing = false } = {}) {
     }
     const assessmentIds = new Set(target.assessments.map((item) => item.id));
     const upcomingIds = new Set(target.upcoming.map((item) => item.id));
-    const assessmentSignatures = new Map(target.assessments.map((assessment, index) => [assessmentSignature(assessment), index]));
+    const assessmentSignatures = new Set(target.assessments.map(assessmentSignature));
     const upcomingSignatures = new Set(target.upcoming.map(upcomingSignature));
 
     source.assessments.forEach((assessment) => {
       const signature = assessmentSignature(assessment);
-      const existingIndex = assessmentSignatures.get(signature);
-      if (existingIndex !== undefined) {
-        const existingAssessment = target.assessments[existingIndex];
-        if (useIncomingSharing && existingAssessment.leaderboardDocId !== assessment.leaderboardDocId) {
-          target.assessments[existingIndex] = { ...existingAssessment, leaderboardDocId: assessment.leaderboardDocId };
-        }
-        return;
-      }
+      if (assessmentSignatures.has(signature)) return;
       const id = uniqueId(assessment.id, assessmentIds);
-      assessmentSignatures.set(signature, target.assessments.length);
+      assessmentSignatures.add(signature);
       target.assessments.push({
         ...assessment,
         id,
@@ -537,7 +530,7 @@ function mergeData(existing, incoming, { useIncomingSharing = false } = {}) {
     });
   };
 
-  incoming.subjects.forEach((subject) => {
+  incoming.forEach((subject) => {
     const key = subject.name.toLowerCase();
     const existingSubject = subjectsByName.get(key);
     if (!existingSubject) {
@@ -548,14 +541,13 @@ function mergeData(existing, incoming, { useIncomingSharing = false } = {}) {
         assessments: [...subject.assessments],
         upcoming: [...subject.upcoming],
       };
-      merged.subjects.push(nextSubject);
+      merged.push(nextSubject);
       subjectsByName.set(key, nextSubject);
       return;
     }
     mergeSubjectItems(existingSubject, subject);
   });
 
-  merged.timetable = mergeTimetableData(existing.timetable, incoming.timetable);
   return merged;
 }
 
@@ -745,7 +737,7 @@ function bindShareEvents() {
       if (!mappedIncoming) {
         return setImportMessage('Import cancelled.');
       }
-      state.data = mergeData(state.data, mappedIncoming);
+      state.data = mergeGradebooks(state.data, mappedIncoming);
       saveData(state.data);
       render();
       if (elements.importInput) {

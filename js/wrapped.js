@@ -82,7 +82,7 @@ function wrappedYearOf(dateKey) {
 
 function wrappedYears() {
   const counts = new Map();
-  getAllAssessments().forEach((assessment) => {
+  getAllAssessments([...state.data.subjects, ...Object.values(state.data.otherYears).flat()]).forEach((assessment) => {
     if (!(assessment.total > 0)) return;
     const year = wrappedYearOf(assessment.date);
     if (!year) return;
@@ -99,13 +99,14 @@ function wrappedTargetYear(explicit) {
   if (Number.isFinite(explicit) && has(explicit)) return explicit;
   const stored = Number(safeGetItem(WRAPPED_YEAR_KEY));
   if (Number.isFinite(stored) && has(stored)) return stored;
-  const current = new Date().getFullYear();
+  const current = state.data.schoolYear;
   if (has(current)) return current;
   return years.length ? years[0].year : current;
 }
 
 function buildWrappedStats(year) {
-  const assessments = getAllAssessments()
+  const subjectsForYear = yearSubjects(state.data, year);
+  const assessments = getAllAssessments(subjectsForYear)
     .filter((assessment) => assessment.total > 0 && wrappedYearOf(assessment.date) === year)
     .map((assessment) => ({
       ...assessment,
@@ -255,7 +256,7 @@ function buildWrappedStats(year) {
   const activeMonths = months.filter((month) => month.count > 0).length;
   const aboveAverage = assessments.filter((assessment) => assessment.pct >= overall).length;
 
-  const targets = state.data.subjects
+  const targets = subjectsForYear
     .map((subject) => {
       if (subject.target === null || subject.target === undefined) return null;
       const row = subjectRows.find((item) => item.id === subject.id);
@@ -270,7 +271,7 @@ function buildWrappedStats(year) {
     .filter(Boolean);
 
   const timetable = state.data.timetable && Array.isArray(state.data.timetable.lessons)
-    ? state.data.timetable.lessons
+    ? state.data.timetable.lessons.filter((lesson) => wrappedYearOf(lesson.dateKey) === year)
     : [];
   const weekly = new Map();
   timetable.forEach((lesson) => {

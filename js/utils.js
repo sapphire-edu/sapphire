@@ -167,8 +167,8 @@ function weightedAverage(items) {
   return (sum / totalWeight) * 100;
 }
 
-function getAllAssessments() {
-  return state.data.subjects.flatMap((subject) =>
+function getAllAssessments(subjects = state.data.subjects) {
+  return subjects.flatMap((subject) =>
     subject.assessments.map((assessment, index) => ({
       ...assessment,
       subjectId: subject.id,
@@ -388,5 +388,5 @@ function formatDate(value) {
   if (!value) return '--';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '--';
-  return date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }

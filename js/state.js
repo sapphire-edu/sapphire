@@ -267,8 +267,6 @@ const elements = {
   iconPickerCancel: document.getElementById('icon-picker-cancel'),
 };
 
-const now = new Date();
-
-const today = dateKeyFromParts(now.getFullYear(), now.getMonth(), now.getDate());
-
-const todayValue = dateStringValue(today);
+let now = schoolClock();
+let today = schoolDate(now);
+let todayValue = dateStringValue(today);

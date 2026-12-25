@@ -57,7 +57,7 @@ function getAnalyticsRange() {
 
 function analyticsRangeCutoff(range) {
   if (range === 'all') return null;
-  const now = new Date();
+  const now = schoolClock();
   return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Number(range) * 86400000;
 }
 
@@ -73,7 +73,7 @@ function bindAnalyticsV2Controls() {
       renderOverallChart();
     });
   }
-  [document.getElementById('analytics-subjects'), document.getElementById('analytics-spread'), elements.insightList].forEach((container) => {
+  [document.getElementById('analytics-subjects'), document.getElementById('analytics-spread'), document.getElementById('year-history'), elements.insightList].forEach((container) => {
     if (!container || container.dataset.openBound) return;
     container.dataset.openBound = 'true';
     container.addEventListener('click', (event) => {
@@ -131,7 +131,7 @@ function buildAnalyticsSubjectRowV2(subject) {
     <button class="v2-an-subject" type="button" data-action="open-subject" data-id="${escapeAttr(subject.id)}" style="--subject-color:${safeColor(subject.color)}">
       <span class="v2-subject-icon">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
       <span class="v2-subject-main">
-        <span class="v2-subject-name">${escapeHtml(subject.name)}</span>
+        <span class="year-name"><span class="v2-subject-name">${escapeHtml(subject.name)}</span>${subjectYearHint(subject)}</span>
         <span class="v2-subject-meta">${metaParts.join(' · ')}</span>
       </span>
       <span class="v2-an-spark" aria-hidden="true"><canvas data-chart="v2-spark" data-id="${escapeAttr(subject.id)}"></canvas></span>
@@ -439,7 +439,7 @@ function renderAnalyticsTermsV2() {
     ...yearSubjects.map((subject) => ({ subject, name: subject.name, cells: averagesFor(placedMarks.filter((mark) => mark.subject.id === subject.id)) })),
   ];
 
-  const now = new Date();
+  const now = schoolClock();
   const currentPeriod = now.getFullYear() === year ? toPeriod(schoolTermIndex(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))) : -1;
   if (desc) {
     desc.textContent = `Your weighted average and grade in each ${view} of ${year}, and how it changed from the ${view} before.`;

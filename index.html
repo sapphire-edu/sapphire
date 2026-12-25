@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="css/v2/leaderboard.css" />
     <link rel="stylesheet" href="css/v2/wrapped.css" />
     <link rel="stylesheet" href="css/v2/social.css" />
+    <link rel="stylesheet" href="css/v2/school-year.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -284,11 +285,16 @@
             <section class="card timetable-dashboard-card glow-soft">
               <div class="section-eyebrow">Timetable</div>
               <h2 class="section-title" id="timetable-today-title">Today</h2>
+              <button type="button" id="division-setting" class="ghost-button ghost-button--small" hidden>Eastern division · Change</button>
               <div class="timetable-dashboard-list" id="timetable-today-list">
                 <div class="empty-state">
                   Import your timetable to see today&apos;s classes.
                 </div>
               </div>
+              <details id="year-review" class="year-review" hidden>
+                <summary><i class="ph lu lu-graduation-cap" aria-hidden="true"></i>Get ready for 2027 <span>Review subjects and electives</span><i class="ph lu lu-chevron-down" aria-hidden="true"></i></summary>
+                <form id="year-form"></form>
+              </details>
             </section>
           </div>
 
@@ -385,6 +391,8 @@
             </div>
             <div class="an-terms" id="analytics-terms"></div>
           </section>
+
+          <section class="card year-history" id="year-history" hidden></section>
 
           <section class="card v2-only an-overall-card" id="analytics-overall-card">
             <div class="an-card-head">
@@ -2720,6 +2728,7 @@
     <script defer src="js/backend-clerk.js"></script>
     <script defer src="js/backend.js"></script>
     <script defer src="js/storage.js"></script>
+    <script defer src="js/school-year.js"></script>
     <script defer src="js/utils.js"></script>
     <script defer src="js/charts.js"></script>
     <script defer src="js/ui.js"></script>
