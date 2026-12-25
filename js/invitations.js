@@ -3,84 +3,210 @@ const assessmentInbox = document.getElementById('assessment-inbox');
 let invitations = [];
 let inboxLoad = 0;
 
-function setupAssessmentPicker(subject, item) {
-  const picker = assessmentPicker;
-  picker.open = false;
-  picker.hidden = !cloudState.user || !cloudState.cloudReady || !item || !item.date ||
-    isPastDate(item.date) || normalizeUpcomingType(item.type) !== 'assessment';
-  const list = picker.querySelector('#assessment-recipients');
-  const status = picker.querySelector('[role="status"]');
-  const send = picker.querySelector('button');
-  list.replaceChildren();
-  status.textContent = '';
-  send.disabled = true;
-  picker.ontoggle = null;
-  send.onclick = null;
-  if (picker.hidden) return;
+const peoplePicker = document.getElementById('people-picker');
 
+function setupAssessmentPicker(subject, item) {
+  const form = elements.upcomingForm;
+  const share = document.getElementById('assessment-share');
+  const date = form.elements.upcomingDate;
+  const saved = () => item && form.elements.subjectId.value === subject.id && item.date === date.value &&
+    item.name === form.elements.upcomingName.value.trim() && normalizeUpcomingType(item.type) === 'assessment' &&
+    String(item.weight ?? '') === form.elements.upcomingWeight.value;
+  function refresh() {
+    assessmentPicker.hidden = !cloudState.user || !cloudState.cloudReady || form.elements.upcomingType.value !== 'assessment' ||
+      (date.value && isPastDate(date.value));
+    share.querySelector('span').textContent = saved() ? 'Share' : 'Save & share';
+  }
+  form.oninput = refresh;
+  refresh();
+  share.onclick = () => {
+    if (saved()) shareAssessment(subject, item);
+    else form.requestSubmit(document.getElementById('save-to-share'));
+  };
+  document.getElementById('assessment-add').onclick = () => openPeoplePicker({
+    title: form.elements.upcomingName.value.trim() || 'Upcoming assessment',
+    detail: form.elements.subjectId.selectedOptions[0]?.label || '', date: date.value, addOnly: true,
+  });
+}
+
+function shareAssessment(subject, item) {
+  if (!item || isPastDate(item.date) || normalizeUpcomingType(item.type) !== 'assessment') return;
+  const details = { title: item.name, subject: subject.name, date: item.date, weight: item.weight ?? null };
+  openPeoplePicker({
+    title: item.name, date: item.date,
+    detail: subject.name + (item.weight == null ? '' : ` · ${item.weight}%`),
+    send: async recipients => {
+      const current = getUpcomingItem(subject.id, item.id);
+      if (!current || current.subject.name !== details.subject || current.upcoming.name !== details.title ||
+          current.upcoming.date !== details.date || isPastDate(details.date) ||
+          normalizeUpcomingType(current.upcoming.type) !== 'assessment' || (current.upcoming.weight ?? null) !== details.weight) {
+        throw new Error('Assessment changed');
+      }
+      await backend.invitations.send({ recipients, ...details });
+    },
+  });
+}
+
+async function openPeoplePicker({ title, detail, date, addOnly = false, calendar, send }) {
   const user = cloudState.user;
-  const current = () => user === cloudState.user && pendingUpcomingEdit?.upcomingId === item.id &&
-    pendingUpcomingEdit.subjectId === subject.id && !picker.hidden;
-  const selected = () => [...list.querySelectorAll('input:checked')].map(input => input.value);
-  list.onchange = () => {
+  if (!user || !cloudState.cloudReady) return;
+  const dialog = peoplePicker;
+  const current = () => user === cloudState.user && cloudState.cloudReady && dialog.open && dialog.contains(list);
+  const due = date && calendarDateFromKey(date);
+  dialog.innerHTML = `
+    <header><h2 id="people-title">${addOnly ? 'Add friend' : calendar ? 'Invite a friend' : 'Share assessment'}</h2>
+      <button class="icon-button" aria-label="Close">${iconHtml('lucide:x')}</button></header>
+    <div class="people-context">
+      <div>${due ? `<strong>${due.getDate()}</strong>${due.toLocaleString('en-AU', { month: 'short' })}` : iconHtml('lucide:calendar-days')}</div>
+      <span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}${due ? ` · ${due.getFullYear()}` : ''}</small></span>
+    </div>
+    <div class="people-tools" ${addOnly ? 'hidden' : ''}>
+      <label class="field"><input type="search" autocomplete="off" aria-label="Search friends" placeholder="Search"></label>
+      <button class="ghost-button with-icon" aria-expanded="false">${iconHtml('lucide:user-plus')}Add friend</button>
+    </div>
+    <form class="friends-add" autocomplete="off" ${addOnly ? '' : 'hidden'}>
+      <label class="friends-add-label" for="people-handle">Exact username</label>
+      <div class="friends-add-row">
+        <div class="profile-username-field friends-add-field"><span class="profile-username-prefix">@</span>
+          <input id="people-handle" placeholder="Username" maxlength="21" autocapitalize="none" spellcheck="false"></div>
+        <button class="primary-button">Send request</button>
+      </div>
+      <p role="status" class="friends-note">A request won’t share this ${calendar ? 'calendar' : 'assessment'}.</p>
+    </form>
+    <div class="people-list" ${addOnly ? 'hidden' : ''}></div>
+    <button class="people-selection ghost-button" hidden></button>
+    <footer ${addOnly ? 'hidden' : ''}>
+      ${calendar ? `<label class="field">Access<select name="role">${roleOptions('reader')}</select></label>` : ''}
+      <small>${calendar ? 'Readers can copy assessments. Editors can also add, edit and remove them.' : 'Notes and marks stay private.'}</small>
+      <button class="primary-button" disabled>${calendar ? 'Send invite' : 'Send'}</button>
+    </footer>
+    <p class="people-status" role="status"></p>`;
+  const list = dialog.querySelector('.people-list');
+  const status = dialog.querySelector('.people-status');
+  const search = dialog.querySelector('input[type=search]');
+  const add = dialog.querySelector('.people-tools button');
+  const submit = dialog.querySelector('footer .primary-button');
+  const selection = dialog.querySelector('.people-selection');
+  const form = dialog.querySelector('form');
+  const input = form.querySelector('input');
+  const note = form.querySelector('p');
+  const selected = () => [...list.querySelectorAll(':checked')].map(field => field.value);
+  const showSelection = () => {
+    const hidden = list.querySelectorAll('label[hidden] :checked').length;
+    selection.hidden = !hidden;
+    selection.textContent = `Show ${hidden} selected outside this search`;
+  };
+  let busy = false;
+  const update = () => {
     const count = selected().length;
-    send.disabled = !count || count > 50;
-    status.textContent = count > 50 ? 'Choose up to 50 friends at a time.' : '';
+    submit.disabled = busy || !count || count > 50;
+    showSelection();
+    if (!calendar) submit.textContent = count ? `Send to ${count}` : 'Send';
+    status.textContent = count > 50 ? 'Choose up to 50 friends.' : '';
   };
-  picker.ontoggle = async () => {
-    if (!picker.open || !current()) return;
-    send.disabled = true;
-    list.replaceChildren();
-    status.textContent = 'Loading friends…';
-    const graph = await loadFriends({ quiet: true });
-    if (!current() || !picker.open) return;
-    if (!graph) {
-      status.textContent = 'Could not load friends. Close and reopen to retry.';
-      return;
-    }
-    status.textContent = graph.friends.length ? '' : 'Add friends on the Leaderboard first.';
-    list.innerHTML = graph.friends.map(friend => `
-      <label>
-        <input type="checkbox" value="${escapeAttr(friend.username)}">
-        <i class="ph lu lu-check" aria-hidden="true"></i>
-        <span>${escapeHtml(friend.name || friend.username)} <span class="muted">@${escapeHtml(friend.username)}</span></span>
-      </label>`).join('');
+  const filter = () => {
+    const query = usernameKey(search.value);
+    list.querySelectorAll('label').forEach(row => { row.hidden = !usernameKey(row.textContent).includes(query); });
+    const empty = list.querySelector('p');
+    if (empty) empty.hidden = !!list.querySelector('label:not([hidden])');
+    showSelection();
   };
-  send.onclick = async () => {
+  function renderRecipients(graph) {
     if (!current()) return;
-    const form = new FormData(elements.upcomingForm);
-    if (form.get('subjectId') !== subject.id || form.get('upcomingType') !== 'assessment' ||
-        form.get('upcomingName').trim() !== item.name || form.get('upcomingDate') !== item.date ||
-        form.get('upcomingWeight') !== String(item.weight ?? '')) {
-      status.textContent = 'Save your changes before sharing.';
+    if (!graph) {
+      list.replaceChildren();
+      update();
+      status.textContent = 'Could not load friends. Reopen to retry.';
       return;
     }
+    const available = graph.friends.filter(f => !calendar || (f.friendship && !calendar.members.some(m => m.friendship === f.friendship)));
+    const previous = selected();
+    list.innerHTML = available.map(f => {
+      const value = calendar ? f.friendship : f.username;
+      return `<label>
+        <span class="friend-avatar" aria-hidden="true">${escapeHtml(usernameInitials(f.name || f.username))}</span>
+        <span class="friend-identity"><strong>${escapeHtml(f.name || `@${f.username}`)}</strong>
+          ${f.name ? `<small>@${escapeHtml(f.username)}</small>` : ''}</span>
+        <input type="${calendar ? 'radio' : 'checkbox'}" name="recipient" value="${escapeAttr(value)}" ${previous.includes(value) ? 'checked' : ''}>
+      </label>`;
+    }).join('') + `<p>${available.length ? 'No matching friends.' : calendar && graph.friends.length ?
+      'Everyone has been invited.' : 'Add a friend to get started.'}</p>`;
+    filter();
+    update();
+  }
+  dialog.querySelector('header button').onclick = () => dialog.close();
+  dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
+  dialog.showModal();
+  (addOnly ? input : search).focus();
+  add.onclick = () => {
+    form.hidden = !form.hidden;
+    add.setAttribute('aria-expanded', String(!form.hidden));
+    (form.hidden ? search : input).focus();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    submit.disabled = true;
+    const result = await sendFriendRequest(input, form.querySelector('button'), (text, { error = false } = {}) => {
+      note.textContent = text;
+      note.classList.toggle('is-error', error);
+    });
+    busy = false;
+    if (current() && !addOnly) {
+      if (result) renderRecipients(result.graph);
+      else update();
+    }
+  };
+  if (addOnly) return;
+  search.oninput = filter;
+  selection.onclick = () => {
+    search.value = '';
+    filter();
+    search.focus();
+  };
+  list.onchange = update;
+  submit.onclick = async () => {
     const recipients = selected();
-    send.disabled = true;
-    list.querySelectorAll('input').forEach(input => { input.disabled = true; });
+    if (!current() || !recipients.length || recipients.length > 50 || submit.disabled) return;
+    if (calendar) {
+      if (calendar !== sharedCurrent || calendar.role !== 'host') return;
+      dialog.close();
+      changeShared({ action: 'invite', friendship: recipients[0], role: dialog.querySelector('select').value });
+      return;
+    }
+    busy = submit.disabled = true;
+    list.inert = form.inert = add.disabled = search.disabled = true;
     status.textContent = 'Sending…';
     try {
-      await backend.invitations.send({
-        recipients, title: item.name, subject: subject.name, date: item.date, weight: item.weight ?? null,
-      });
+      await send(recipients);
       if (!current()) return;
-      list.replaceChildren();
       status.textContent = `Sent to ${recipients.length} ${recipients.length === 1 ? 'friend' : 'friends'}.`;
+      dialog.querySelector('.people-tools').hidden = form.hidden = selection.hidden = true;
+      list.querySelectorAll('label').forEach(row => { row.hidden = !row.querySelector(':checked'); });
+      list.querySelector('p').hidden = true;
+      submit.textContent = 'Done';
+      submit.disabled = false;
+      submit.onclick = () => dialog.close();
+      submit.focus();
     } catch (error) {
       if (!current()) return;
-      status.textContent = error.code === 404 ? 'Friend list changed. Reopen to refresh.' : 'Could not send. Try again.';
+      status.textContent = error.code === 404 ? 'Friend list changed. Reopen to refresh.' : 'Could not send. Check the assessment and try again.';
       if (error.code !== 404) {
-        list.querySelectorAll('input').forEach(input => { input.disabled = false; });
-        send.disabled = false;
+        list.inert = form.inert = add.disabled = search.disabled = busy = submit.disabled = false;
       }
     }
   };
+  status.textContent = 'Loading friends…';
+  renderRecipients(await loadFriends({ quiet: true }));
 }
 
 function clearInvitations() {
   inboxLoad++;
   invitations = [];
-  setupAssessmentPicker(null, null);
+  assessmentPicker.hidden = true;
+  peoplePicker.close();
+  peoplePicker.replaceChildren();
   renderInvitations();
 }
 
@@ -153,7 +279,7 @@ function renderInvitations() {
     if (select) select.onchange = update;
     update();
     row.onclick = async event => {
-      const button = event.target.closest('button');
+      const button = event.target.closest('.invite-actions button');
       if (!button || !cloudState.cloudReady) return;
       const user = cloudState.user;
       const subject = target();

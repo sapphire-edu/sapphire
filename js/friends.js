@@ -12,6 +12,7 @@ const friends = {
 
 let friendsBusy = false;
 let friendsLoadId = 0;
+let friendsView = 'friends';
 
 function friendCounts() {
   return {
@@ -61,9 +62,21 @@ function renderFriends() {
   const button = (action, label, variant, username) =>
     `<button class="${variant} friend-action" type="button" data-friend-action="${escapeAttr(action)}" data-username="${escapeAttr(username)}">${escapeHtml(label)}</button>`;
 
+  const tabs = document.getElementById('friends-tabs');
+  const views = [
+    ['friends', 'Friends', friends.friends.length],
+    ['requests', 'Requests', friends.incoming.length + friends.outgoing.length],
+    ['blocked', 'Blocked', friends.blocked.length],
+  ];
+  const focused = tabs.contains(document.activeElement);
+  tabs.innerHTML = views.map(([key, title, count]) => `
+    <button type="button" data-view-friends="${key}" aria-pressed="${friendsView === key}">
+      ${title}${count ? ` <span>${count}</span>` : ''}
+    </button>`).join('');
+  if (focused) tabs.querySelector('[aria-pressed=true]').focus();
   const sections = [
     friendSectionHtml(
-      'Requests',
+      'Received',
       friends.incoming,
       friends.incoming
         .map((friend) =>
@@ -71,7 +84,7 @@ function renderFriends() {
             friend.username,
             button('accept', 'Accept', 'primary-button primary-button--small', friend.username) +
               button('decline', 'Decline', 'ghost-button ghost-button--small', friend.username),
-            { status: 'Wants to compare marks', pending: true },
+            { pending: true },
           ),
         )
         .join(''),
@@ -84,8 +97,9 @@ function renderFriends() {
         .map((friend) =>
           friendRowHtml(
             friend.username,
-            button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username) +
-              button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username),
+            `<details name="manage-friend"><summary aria-label="Manage @${escapeAttr(friend.username)}">${iconHtml('lucide:ellipsis')}</summary>
+              ${button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username)}
+              ${button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username)}</details>`,
             { name: friend.name },
           ),
         )
@@ -99,7 +113,7 @@ function renderFriends() {
           friendRowHtml(
             friend.username,
             button('cancel', 'Cancel', 'ghost-button ghost-button--small', friend.username),
-            { status: 'Waiting for them to accept', pending: true },
+            { status: 'Pending', pending: true },
           ),
         )
         .join(''),
@@ -117,13 +131,15 @@ function renderFriends() {
         )
         .join(''),
     ),
-  ].join('');
+  ];
 
-  body.innerHTML = sections || `
+  body.innerHTML = friendsView === 'requests' ? sections[0] + sections[2] || '<p class="muted">No pending requests.</p>'
+    : friendsView === 'blocked' ? sections[3] || '<p class="muted">No blocked accounts.</p>'
+    : sections[1] || `
     <div class="friends-empty">
       <span class="friends-empty-mark" aria-hidden="true"><i class="ph ph-users-three"></i></span>
       <p class="friends-empty-title">No friends yet</p>
-      <p class="friends-empty-hint">Add someone by their exact username above. Your averages appear side by side once they accept.</p>
+      <p class="friends-empty-hint">Send a request or give a classmate your username. Once you’re friends, you can share assessments.</p>
     </div>
   `;
   renderFriendSummary();
@@ -145,7 +161,7 @@ function renderFriendSummary() {
   }
 }
 
-const FRIENDS_NOTE = 'Exact username. They accept before either of you shares anything.';
+const FRIENDS_NOTE = 'Use their exact username. Only friends can see the averages you share.';
 
 // One line under the field: the format at rest, the failure in place of it when a lookup fails, so
 // the message is attached to the control it is about rather than floating as prose.
@@ -199,6 +215,10 @@ async function loadFriends({ quiet = false } = {}) {
 // Signing out must not leave the previous account's friends in memory on a shared computer.
 function clearFriends() {
   friendsLoadId++;
+  closeModal(elements.friendsModal);
+  elements.friendsModal.querySelector('.handle-copy').replaceChildren();
+  elements.friendsAddInput.value = '';
+  setFriendsMessage('');
   clearNotices();
   clearInvitations();
   clearCalendars();
@@ -214,41 +234,66 @@ function openFriendsEditor() {
   if (!elements.friendsModal) return;
   if (!cloudState.user || !backend.available) return;
   setFriendsMessage('');
+  friendsView = friends.incoming.length ? 'requests' : 'friends';
+  const copy = elements.friendsModal.querySelector('.handle-copy');
+  const handle = `@${profileUsername()}`;
+  copy.hidden = !profileUsername();
+  copy.innerHTML = `${escapeHtml(handle)} ${iconHtml('lucide:copy')}`;
+  copy.setAttribute('aria-label', `Copy your username ${handle}`);
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(handle);
+      setFriendsMessage('Username copied.');
+    } catch {
+      setFriendsMessage('Could not copy. Select your username instead.', { error: true });
+    }
+  };
   if (elements.friendsAddInput) elements.friendsAddInput.value = '';
   renderFriends();
   openModal(elements.friendsModal);
-  elements.friendsAddInput?.focus();
+  if (!friends.incoming.length) elements.friendsAddInput?.focus();
+  else elements.friendsList.querySelector('button')?.focus();
   loadFriends();
 }
 
-async function sendFriendRequest() {
-  const input = elements.friendsAddInput;
+async function sendFriendRequest(input, button, message) {
   if (!input || friendsBusy) return;
+  const user = cloudState.user;
+  if (!user || !cloudState.cloudReady) return;
   const username = input.value.trim().replace(/^@/, '');
   if (!username) {
-    setFriendsMessage('Type a username to add someone.', { error: true });
-    elements.friendsAddInput?.focus();
+    message('Type a username to add someone.', { error: true });
+    input.focus();
     return;
   }
   if (usernameKey(username) === usernameKey(profileUsername())) {
-    setFriendsMessage('That is your own username.', { error: true });
-    elements.friendsAddInput?.focus();
+    message('That is your own username.', { error: true });
+    input.focus();
     return;
   }
   friendsBusy = true;
-  if (elements.friendsAddButton) elements.friendsAddButton.disabled = true;
+  button.disabled = true;
+  input.readOnly = true;
+  message('Sending request…');
   try {
     const result = await backend.friends.request(username);
+    if (user !== cloudState.user) return;
     input.value = '';
-    setFriendsMessage(result?.state === 'accepted' ? 'You are friends now.' : 'Request sent.');
-    await loadFriends({ quiet: true });
+    const accepted = result?.state === 'accepted';
+    if (input === elements.friendsAddInput) friendsView = accepted ? 'friends' : 'requests';
+    message(accepted ? `You and @${username} are friends now.` : `Request sent to @${username}.`);
+    const graph = await loadFriends({ quiet: true });
+    if (user !== cloudState.user) return;
     onFriendsChanged();
+    return { graph };
   } catch (error) {
-    setFriendsMessage(friendErrorMessage(error), { error: true });
-    elements.friendsAddInput?.focus();
+    if (user !== cloudState.user) return;
+    message(friendErrorMessage(error), { error: true });
+    input.focus();
   } finally {
     friendsBusy = false;
-    if (elements.friendsAddButton) elements.friendsAddButton.disabled = false;
+    button.disabled = false;
+    input.readOnly = false;
   }
 }
 
@@ -309,6 +354,12 @@ function onFriendsChanged() {
 }
 
 function initFriends() {
+  document.getElementById('friends-tabs').onclick = event => {
+    const tab = event.target.closest('button');
+    if (!tab) return;
+    friendsView = tab.dataset.viewFriends;
+    renderFriends();
+  };
   for (const button of [elements.settingsFriendsOpen, elements.leaderboardFriendsOpen]) {
     if (button) button.addEventListener('click', openFriendsEditor);
   }
@@ -325,7 +376,7 @@ function initFriends() {
   if (elements.friendsAddForm) {
     elements.friendsAddForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      sendFriendRequest();
+      sendFriendRequest(elements.friendsAddInput, elements.friendsAddButton, setFriendsMessage);
     });
   }
   if (typeof cloudState !== 'undefined') renderFriendSummary();

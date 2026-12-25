@@ -3,92 +3,12 @@
  * row, the settings block and the shared tokens; every rule is scoped to :root[data-ui="v2"].
  */
 
-:root[data-ui="v2"] #assessment-picker {
-  padding: 12px 14px;
-  background: var(--input-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-:root[data-ui="v2"] #assessment-picker summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  list-style: none;
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-:root[data-ui="v2"] #assessment-picker summary::-webkit-details-marker {
-  display: none;
-}
-
-:root[data-ui="v2"] #assessment-picker summary i {
-  font-size: 16px;
-}
-
-:root[data-ui="v2"] #assessment-picker[open] summary i {
-  transform: rotate(90deg);
-}
-
-:root[data-ui="v2"] #assessment-picker p {
-  margin: 8px 0;
-}
-
-:root[data-ui="v2"] #assessment-recipients {
-  max-height: 160px;
-  overflow-y: auto;
-  padding-inline: 4px;
-  margin-bottom: 8px;
-}
-
-:root[data-ui="v2"] :is(#assessment-recipients label, .invite-actions) {
+:root[data-ui="v2"] .invite-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 36px;
   flex-wrap: wrap;
-}
-
-:root[data-ui="v2"] #assessment-recipients label {
-  position: relative;
-  flex-wrap: nowrap;
-  cursor: pointer;
-}
-
-:root[data-ui="v2"] #assessment-recipients input {
-  position: absolute;
-  margin: 0;
-  width: 18px;
-  height: 18px;
-  opacity: 0;
-  cursor: inherit;
-}
-
-:root[data-ui="v2"] #assessment-recipients .lu-check {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--text-tertiary);
-  border-radius: 5px;
-  color: transparent;
-  font-size: 14px;
-}
-
-:root[data-ui="v2"] #assessment-recipients input:checked + .lu-check {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-
-:root[data-ui="v2"] #assessment-recipients input:focus-visible + .lu-check {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 :root[data-ui="v2"] #notifications-open {
@@ -342,12 +262,54 @@
   --modal-width: 600px;
 }
 
+#friends-modal :is(.modal-body, .friends-add, .friends-list, .friend-section) {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
 :root[data-ui="v2"] .friends-header .section-title {
   font-size: 20px;
 }
 
-:root[data-ui="v2"] .friends-header .modal-meta {
-  max-width: 42ch;
+.friends-header > div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.handle-copy, #friends-tabs button, .friend-actions summary {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: 500 13px var(--font-sans);
+}
+.handle-copy { overflow-wrap: anywhere; padding: 4px; }
+.handle-copy:hover, .friend-actions summary:hover { color: var(--accent); }
+#friends-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--card-border);
+}
+#friends-tabs button { padding: 10px 0; border-bottom: 2px solid transparent; }
+#friends-tabs button[aria-pressed=true] { color: var(--text-primary); border-color: var(--accent); }
+#friends-tabs span { color: var(--text-secondary); }
+.friend-actions summary { width: 36px; height: 36px; font-size: 20px; list-style: none; }
+.friend-actions summary::-webkit-details-marker { display: none; }
+.friend-actions details[open] { display: flex; align-items: center; }
+.friend-actions details[open] summary { order: 1; }
+#friends-list .friend-section:only-child .friend-section-head { display: none; }
+#friends-list .friend-row {
+  background: none;
+  padding: 10px 0;
+  border-radius: 0;
+}
+#friends-list .friend-row + .friend-row { border-top: 1px solid var(--card-border); }
+#friends-list .friend-name { white-space: normal; overflow-wrap: anywhere; }
+#friends-list .friend-avatar, #people-picker .friend-avatar, .shared-member .friend-avatar {
+  background: var(--accent-control);
+  color: var(--text-primary);
+  width: 36px;
+  height: 36px;
 }
 
 /* A close target that clears the title block on a phone. */
@@ -360,14 +322,13 @@
 :root[data-ui="v2"] .friends-add {
   display: grid;
   gap: 8px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 0;
 }
 
 :root[data-ui="v2"] .friends-add-label {
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 :root[data-ui="v2"] .friends-add-row {
@@ -444,15 +405,6 @@
   min-height: 52px;
   padding: 6px 8px;
   border-radius: var(--radius);
-}
-
-:root[data-ui="v2"] .friend-row--pending {
-  background: var(--surface-soft);
-}
-
-:root[data-ui="v2"] .friend-section--attention .friend-row,
-:root[data-ui="v2"] .friend-section--attention .friend-row--pending {
-  background: var(--accent-soft);
 }
 
 :root[data-ui="v2"] .friend-avatar {
@@ -568,38 +520,6 @@
   color: var(--text-secondary);
   font-size: 13px;
 }
-
-/* A phone: the field and its action stack, and the actions drop under the name so nothing is
-   squeezed into the space between an avatar and the edge. */
-@media (max-width: 640px) {
-  :root[data-ui="v2"] .friends-add-row {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  :root[data-ui="v2"] .friends-add-row .friends-add-field,
-  :root[data-ui="v2"] .friends-add-row .primary-button {
-    width: 100%;
-    height: 44px;
-    min-height: 44px;
-  }
-
-  :root[data-ui="v2"] .friend-row {
-    flex-wrap: wrap;
-    row-gap: 8px;
-    padding: 8px;
-  }
-
-  :root[data-ui="v2"] .friend-actions {
-    width: 100%;
-    padding-left: 44px;
-  }
-
-  :root[data-ui="v2"] .friend-action {
-    height: 40px;
-  }
-}
-
 :root[data-ui="v2"] .lb-rank-tied {
   color: var(--text-secondary);
   font-size: 13px;
