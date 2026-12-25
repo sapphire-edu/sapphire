@@ -1,18 +1,46 @@
 #shared-open {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: none;
-  color: var(--text-secondary);
-  border: 0;
+  gap: 12px;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-lg);
   font: inherit;
-  font-size: 13px;
-  padding: 6px 0;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 10px 14px;
+  text-align: left;
+  min-height: 52px;
   cursor: pointer;
 }
 
-#shared-open:hover, #shared-open i, #shared-content time {
+#shared-open:hover {
+  background: var(--accent-soft-strong);
+}
+
+#shared-open i, .shared-link > i:first-child {
   color: var(--accent);
+  font-size: 20px;
+}
+
+#shared-open i:last-child {
+  margin-left: auto;
+  font-size: 16px;
+}
+
+#shared-summary {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+@media (max-width: 1030px) {
+  #shared-open {
+    order: 9;
+    flex: 1 1 100%;
+  }
 }
 
 body:has(#shared-calendars[open]) {
@@ -43,7 +71,7 @@ body:has(#shared-calendars[open]) {
   background: rgb(8 14 26 / 46%);
 }
 
-#shared-calendars header, .shared-tools, .shared-copy, .shared-row {
+#shared-calendars header, .shared-tools, .shared-copy, .shared-row, .shared-event, .shared-fields {
   display: flex;
   gap: 10px;
   align-items: center;
@@ -59,6 +87,9 @@ body:has(#shared-calendars[open]) {
   font-size: 20px;
   flex: 1;
   outline: none;
+  line-height: 1.25;
+  max-height: 5em;
+  overflow: auto;
 }
 
 #shared-content {
@@ -71,12 +102,20 @@ body:has(#shared-calendars[open]) {
   display: grid;
   gap: 14px;
   grid-template-columns: minmax(0, 1fr);
-  padding: 18px 0 4px;
-  border-top: 1px solid var(--card-border);
+  align-items: end;
 }
 
-#shared-content form > button {
-  justify-self: start;
+#shared-content [data-form="invite"] {
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+  gap: 10px;
+}
+
+.shared-fields .field:first-child {
+  flex: 2;
+}
+
+.shared-fields .field:last-child {
+  flex: 1 0 96px;
 }
 
 #shared-content p, #shared-status, #shared-content small {
@@ -87,7 +126,42 @@ body:has(#shared-calendars[open]) {
 }
 
 #shared-content p {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
+}
+
+#shared-content form p {
+  margin: 0;
+}
+
+#shared-content h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#shared-content .shared-section, .shared-row + .shared-tools {
+  margin-top: 22px;
+}
+
+#shared-content .shared-section, #shared-content h3:first-child {
+  margin-bottom: 8px;
+}
+
+.shared-empty {
+  max-width: 340px;
+  margin: 24px auto;
+  text-align: center;
+}
+
+.shared-empty > i {
+  display: block;
+  color: var(--accent);
+  font-size: 32px;
+  margin-bottom: 12px;
+}
+
+#shared-content .shared-empty p {
+  margin-top: 6px;
 }
 
 #shared-status {
@@ -98,20 +172,21 @@ body:has(#shared-calendars[open]) {
   padding-bottom: 16px;
 }
 
-.shared-tools, .shared-copy {
+.shared-tools, .shared-copy, .shared-row {
   flex-wrap: wrap;
 }
 
 .shared-tools {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+  gap: 8px;
 }
 
-.shared-tools strong {
+#shared-content .shared-tools > :first-child {
   margin-right: auto;
-  font-size: 14px;
+  margin-bottom: 0;
 }
 
-.shared-row {
+.shared-row, .shared-event {
   width: 100%;
   padding: 16px 0;
   border: none;
@@ -123,35 +198,148 @@ body:has(#shared-calendars[open]) {
   text-align: left;
 }
 
-.shared-link {
+.shared-link, #shared-content summary {
   cursor: pointer;
 }
 
-.shared-link:hover {
-  color: var(--accent);
+.shared-link:hover, summary.shared-event:hover {
+  background: var(--bg-hover);
 }
 
-.shared-row > :is(span, div) {
-  flex: 1;
+.shared-row > span, .shared-name {
+  flex: 1 1 120px;
   min-width: 0;
 }
 
-.shared-row[data-entry] {
-  align-items: start;
+.shared-link > i:first-child {
+  font-size: 20px;
 }
 
-.shared-row time {
-  font-weight: 600;
-  min-width: 56px;
+#shared-content .shared-month {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+
+.shared-event {
+  padding: 14px 6px;
+  gap: 12px;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+#shared-content details:not([open]) > .shared-event .shared-name > :is(strong, small:first-of-type) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+div.shared-event {
+  padding-right: 31px;
+}
+
+.shared-event::-webkit-details-marker {
+  display: none;
+}
+
+.shared-month + details > summary, .shared-month + .shared-event {
+  border-top: none;
+}
+
+.shared-event time {
+  width: 34px;
+  flex: none;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+  line-height: 1.15;
+}
+
+.shared-event time strong {
+  display: block;
+  font-size: 21px;
+  color: var(--text-primary);
+}
+
+#shared-content .v2-subject-mark {
+  width: 34px;
+  height: 34px;
+  font-size: 19px;
+  background: color-mix(in srgb, var(--subject-color) 13%, transparent);
+  border-radius: var(--radius);
+}
+
+.shared-event > i, .shared-link > i:last-child, .shared-weight {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+details[open] > .shared-event > i {
+  transform: rotate(180deg);
+}
+
+#shared-content .shared-added {
+  color: var(--year-up);
 }
 
 .shared-copy {
-  margin-top: 10px;
+  align-items: end;
+  padding: 8px 6px 16px;
+}
+
+#shared-content .shared-copy p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.shared-past, .shared-footer {
+  border-top: 1px solid var(--card-border);
+  padding-top: 14px;
+  font-size: 14px;
+}
+
+.shared-past > summary {
+  margin-bottom: 14px;
+}
+
+.shared-footer {
+  text-align: right;
+}
+
+#shared-content .shared-footer button {
+  background: none;
+  border: 0;
+  color: var(--text-secondary);
+}
+
+#shared-content .shared-footer button:hover {
+  color: var(--danger);
 }
 
 #shared-content .field {
   margin: 0;
   min-width: 0;
+}
+
+.shared-filter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+
+.shared-filter .field {
+  max-width: 56%;
+}
+
+.shared-event {
+  scroll-margin-top: 44px;
 }
 
 .shared-copy .field {
@@ -164,7 +352,7 @@ body:has(#shared-calendars[open]) {
   font-size: 14px;
 }
 
-#shared-calendars :is(button, select, input):focus-visible, #shared-open:focus-visible {
+#shared-calendars :is(button, select, input, summary):focus-visible, #shared-open:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -174,24 +362,53 @@ body:has(#shared-calendars[open]) {
     padding: 14px;
   }
 
-  .shared-row {
-    flex-wrap: wrap;
+  #shared-title {
+    font-size: 18px;
   }
 
-  .shared-row > span:has(+ label) {
+  #shared-content [data-form="invite"] {
+    grid-template-columns: minmax(0, 1fr) 114px;
+  }
+
+  [data-form="invite"] button {
+    grid-column: 1 / -1;
+  }
+
+  .shared-copy .field, .shared-row:not(.shared-link) > span {
     flex-basis: 100%;
   }
 
-  .shared-copy .field {
-    flex-basis: 100%;
+  .shared-event {
+    padding-inline: 0;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  div.shared-event {
+    padding-right: 21px;
+  }
+
+  .shared-tools {
+    gap: 6px;
+  }
+
+  #shared-content .shared-tools button {
+    padding-inline: 7px;
   }
 
   #shared-content :is(button, input, select) {
     min-height: 38px;
   }
 
-  #shared-open {
-    text-align: left;
-    font-size: 12px;
+}
+
+@media (max-width: 360px) {
+  #shared-title {
+    font-size: 16px;
+  }
+
+  .shared-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
