@@ -89,6 +89,14 @@ def package(destination, key, api_base):
     shutil.copytree(ROOT / "css" / "vendor", destination / "css" / "vendor", dirs_exist_ok=True)
     (destination / "index.html").write_text(html.replace(CLERK_PLACEHOLDER, sdk), encoding="utf-8")
 
+    not_found = (ROOT / "404.html").read_text(encoding="utf-8")
+    product_links = """<a class="primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>
+        <a href="/">Back to the home page</a>"""
+    if not_found.count(product_links) != 1:
+        raise ValueError("The recovery links in 404.html have changed; update the app template")
+    not_found = not_found.replace(product_links, '<a class="primary" href="/">Open Sapphire</a>')
+    (destination / "404.html").write_text(not_found, encoding="utf-8")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
