@@ -648,6 +648,49 @@ async function run({ chromium, debug, keep }) {
     })()`);
 
     await page.evaluate(`(async () => {
+      const calendar = {id:'editing', name:'Study group', role:'editor', members:[], items:[
+        {id:'past', title:'Past assessment', date:'2000-01-05', subject:'Art', weight:null},
+        {id:'one', title:'First task', date:'2099-01-01', subject:'Art', weight:0},
+        {id:'two', title:'Second task', date:'2099-01-01', subject:'Science', weight:10},
+        {id:'three', title:'Next term', date:'2099-04-20', subject:'Science', weight:null},
+      ]};
+      window.sharedWrites = [];
+      backend.calendars.change = async (id, body) => sharedWrites.push({id, body});
+      backend.calendars.detail = async () => calendar;
+      backend.calendars.list = async () => [calendar];
+      showSharedDetail(calendar);
+      const click = selector => sharedContent.querySelector(selector).click();
+      const entries = () => Array.from(sharedContent.querySelectorAll('[data-entry]'), row => row.dataset.entry).join();
+      if (entries() !== 'one,two,three' || sharedContent.querySelectorAll('.shared-day').length !== 2 ||
+          sharedContent.querySelector('[data-shared=people],[data-shared=delete]')) throw Error('Wrong editor agenda or access');
+      click('[data-shared=day]');
+      if (entries() !== 'one,two') throw Error('Day filter lost same-day tasks');
+      click('[data-shared=month]:enabled');
+      if (entries() !== 'three') throw Error('Calendar did not skip empty months');
+      click('[data-shared=reset-dates]');
+      click('[data-shared=period][value=past]');
+      if (entries() !== 'past' || sharedContent.querySelector('[data-shared=copy]')) throw Error('Past tasks offered planner copies');
+      click('[data-shared=period][value=upcoming]');
+      const filter = document.getElementById('shared-filter');
+      filter.selectedIndex = 1;
+      filter.dispatchEvent(new Event('change', {bubbles:true}));
+      if (entries() !== 'one') throw Error('Subject filter ignored');
+      click('[data-entry] [data-shared=edit]');
+      click('[data-shared=erase]');
+      if (!sharedConfirm.open || sharedWrites.length) throw Error('Removal missing confirmation');
+      sharedConfirm.querySelector('[value=cancel]').click();
+      if (sharedConfirm.open || sharedWrites.length) throw Error('Cancel removed assessment');
+      sharedDialog.querySelector('[data-shared=back]').click();
+      if (entries() !== 'one') throw Error('Back discarded subject filter');
+      click('[data-entry] [data-shared=edit]');
+      const form = sharedContent.querySelector('form');
+      form.elements.title.value = 'Rescheduled';
+      form.requestSubmit();
+    })()`);
+    await page.waitFor('calendar edit saved', `sharedStatus.textContent.includes('Assessment saved')`);
+    await page.evaluate(`(async () => {
+      if (sharedWrites.length !== 1 || sharedWrites[0].id !== 'editing' || sharedWrites[0].body.item !== 'one' ||
+          sharedWrites[0].body.weight !== 0 || sharedWrites[0].body.title !== 'Rescheduled') throw Error('Wrong shared assessment edit');
       window.hostCalendar = {id:'class', name:'Science', role:'host', items:[], members:[]};
       backend.calendars.list = async () => [hostCalendar];
       backend.calendars.detail = async () => structuredClone(hostCalendar);

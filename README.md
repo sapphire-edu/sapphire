@@ -48,6 +48,7 @@ On a phone:
 - Add a subject via the "Add Subject" card.
 - Open a subject and add assessments: provide the achieved mark, total mark, optional weighting and a date.
 - Use the "Upcoming" panel to schedule reminders for future assessments.
+- When signed in, open **Shared calendars** in Calendar to plan assessments with friends. Hosts invite readers or editors from **People**. Filter by subject or select a highlighted day (open **Dates** on phones). Expand an assessment and choose **Add to planner** for a private copy. Later edits to the shared assessment do not change your copy.
 - Visit the Analytics tab to see your weighted trend and per-subject lines.
 - Use the Settings panel to update your name, pick a theme, and adjust graph smoothing.
 - Open the bell to answer friend requests, add or dismiss shared assessments, or review due work. Opening it clears the unread dot without dismissing anything. Browser notifications are optional.

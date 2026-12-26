@@ -1427,11 +1427,24 @@
     <dialog id="shared-calendars" aria-labelledby="shared-title">
       <header>
         <button type="button" class="icon-button" data-shared="back" aria-label="Back" hidden><i class="ph lu lu-chevron-left" aria-hidden="true"></i></button>
-        <h2 id="shared-title" tabindex="-1">Shared calendars</h2>
+        <div class="shared-heading">
+          <h2 id="shared-title" tabindex="-1">Shared calendars</h2>
+          <small id="shared-subtitle"></small>
+        </div>
         <button type="button" class="icon-button" data-shared="close" aria-label="Close"><i class="ph lu lu-x" aria-hidden="true"></i></button>
       </header>
       <div id="shared-content"></div>
       <p id="shared-status" role="status"></p>
+      <dialog id="shared-confirm" aria-labelledby="shared-question">
+        <form method="dialog">
+          <h2 id="shared-question"></h2>
+          <p></p>
+          <div class="shared-actions">
+            <button class="ghost-button" value="cancel" autofocus>Cancel</button>
+            <button class="primary-button confirm-danger" value="confirm"></button>
+          </div>
+        </form>
+      </dialog>
     </dialog>
 
     <dialog id="year-setup" aria-labelledby="setup-title" aria-describedby="setup-description">
