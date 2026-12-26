@@ -22,13 +22,20 @@ function syncPhoneScreens() {
   }
 }
 
+function focusPhoneHeading(container) {
+  const heading = container.querySelector('h1, h2');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
 function enterPhoneScreen(panel) {
   const back = panel.querySelector('.modal-header > .icon-button');
   phoneScreens.push({ panel, back, origin: document.activeElement });
   syncPhoneScreens();
   if (!phoneMedia.matches) return;
   panel.querySelector('.modal-panel').scrollTop = 0;
-  back?.focus({ preventScroll: true });
+  focusPhoneHeading(panel);
 }
 
 function leavePhoneScreen(panel) {
@@ -165,6 +172,7 @@ function openPhoneMenu(menu) {
     }
   }
   phoneSheet.showModal();
+  focusPhoneHeading(phoneSheet);
 }
 
 function bindPhone() {

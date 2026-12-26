@@ -98,6 +98,12 @@
   :root[data-ui="v2"] #subject-modal-body .modal-actions > * { flex: 1; }
   :root[data-ui="v2"] #subject-modal-body .more-menu > button { width: 100%; }
   :root[data-ui="v2"] #subject-modal-body .modal-actions button { border-radius: 12px; }
+  :root[data-ui="v2"] .subject-history .history-list {
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root[data-ui="v2"] .subject-history .history-name { overflow-wrap: anywhere; }
+  :root[data-ui="v2"] .subject-history .history-right > div:last-child { flex-wrap: wrap; }
   :root[data-ui="v2"] #achievement-years button { min-height: 40px; font-size: 14px; }
   :root[data-ui="v2"] #friends-modal #friends-tabs { justify-content: space-between; gap: 6px; }
   #friends-modal #friends-tabs button { min-height: 48px; font-size: 14px; }
@@ -109,6 +115,11 @@
 }
 
 @media (max-width: 380px) {
+  :root[data-ui="v2"] .subject-history .history-right {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
   :root[data-ui="v2"] #assessment-form > .field:has(input[name="weight"], input[type="date"]),
   :root[data-ui="v2"] #upcoming-form > .field { grid-column: 1 / -1; }
 }

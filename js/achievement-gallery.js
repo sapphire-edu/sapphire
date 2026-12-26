@@ -150,6 +150,7 @@ function bindAchievements() {
     status.textContent = '';
     showPeriod(state.viewYear || 0);
     dialog.showModal();
+    if (phoneMedia.matches) focusPhoneHeading(dialog);
   });
   document.getElementById('manage-pins').onclick = () => {
     closeAuthMenu();

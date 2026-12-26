@@ -182,8 +182,17 @@ function getAllAssessments(subjects = state.data.subjects) {
   );
 }
 
+function pendingSubjectItems(subject) {
+  const items = subject.upcoming || [];
+  if (!items.length || !subject.assessments?.length) return items;
+  const key = item => `${item.date}:${String(item.name).trim().replace(/\s+/g, ' ').toLowerCase()}`;
+  const marked = new Set(subject.assessments.filter(mark => mark.date && mark.name).map(key));
+  return items.filter(item => normalizeUpcomingType(item.type) === 'homework' ||
+    !item.date || !item.name || !marked.has(key(item)));
+}
+
 function expandUpcomingItems(subject) {
-  return (subject.upcoming || []).map((item, index) => ({
+  return pendingSubjectItems(subject).map((item, index) => ({
     ...item,
     subjectId: subject.id,
     subjectName: subject.name,

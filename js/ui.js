@@ -369,6 +369,7 @@ function showCustomIconPicker(initialValue = '') {
   setIconPickerMessage('');
   openModal(elements.iconPickerModal);
   requestAnimationFrame(() => {
+    if (phoneMedia.matches || !elements.iconPickerModal.classList.contains('is-open')) return;
     elements.iconPickerInput?.focus();
     elements.iconPickerInput?.select();
   });

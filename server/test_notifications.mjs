@@ -451,7 +451,7 @@ async function checkPhone(page, origin) {
   }, page.session);
   await page.navigate(`${origin}/index.html`);
   await page.waitFor('phone launch', 'document.readyState === "complete" && document.body.dataset.phonePage === "today"');
-  await page.evaluate(`(() => {
+  await page.evaluate(`(async () => {
     const heading = document.querySelector('#phone-work h2');
     for (const mode of ['dark', 'light']) {
       setTheme(mode);
@@ -466,6 +466,9 @@ async function checkPhone(page, origin) {
     document.querySelector('#phone-nav [data-phone-go="subjects"]').click();
     document.getElementById('add-subject-open').click();
     const panel = document.querySelector('#add-subject-modal .modal-panel');
+    await new Promise(requestAnimationFrame);
+    if (document.activeElement !== panel.querySelector('h2'))
+      throw Error('Opening a phone editor selected a control instead of its heading');
     if (panel.offsetWidth !== innerWidth || panel.offsetHeight !== innerHeight || !document.querySelector('.layout').inert)
       throw Error('Subject creation did not take over the phone screen');
     panel.querySelector('.modal-header button').click();
@@ -528,6 +531,15 @@ async function checkPhone(page, origin) {
         for (const route of ['today', 'subjects', 'calendar', 'timetable', 'analytics', 'leaderboard']) {
           navigatePhone(route);
           if (document.documentElement.scrollWidth > innerWidth) throw Error(route + ' overflow at ' + innerWidth);
+          if (route === 'analytics') {
+            const row = document.querySelector('#assessment-table .v2-an-row');
+            const bounds = row.getBoundingClientRect();
+            for (const button of row.querySelectorAll('button:not([hidden])')) {
+              const rect = button.getBoundingClientRect();
+              if (!rect.width || rect.left < bounds.left || rect.right > bounds.right)
+                throw Error('Assessment action outside its row at ' + innerWidth);
+            }
+          }
         }
       }
     })()`);

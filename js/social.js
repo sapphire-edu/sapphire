@@ -193,7 +193,7 @@ function openProfileEditor({ required = false } = {}) {
   renderProfilePreview();
   renderProfileSubmitState();
   openModal(elements.profileModal);
-  elements.profileUsername.focus();
+  if (!phoneMedia.matches) elements.profileUsername.focus();
 }
 
 function closeProfileEditor() {

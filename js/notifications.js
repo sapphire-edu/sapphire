@@ -135,7 +135,7 @@ function upcomingReminders(leads, todayUtc) {
   const due = [];
 
   (state.data.subjects || []).forEach((subject) => {
-    (subject.upcoming || []).forEach((item) => {
+    pendingSubjectItems(subject).forEach((item) => {
       const dateValue = dateStringValue(item.date);
       if (!dateValue) return;
       const days = Math.round((dateValue - todayUtc) / 86400000);

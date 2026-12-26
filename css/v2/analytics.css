@@ -1459,7 +1459,7 @@
 
   /* The table becomes a list of cards:
        name ............ percent grade
-       subject ................ score
+       subject ............ score  SD
        date ................. actions   (weight is dropped) */
   :root[data-ui="v2"] .assessment-card .table-wrap {
     max-height: none;
@@ -1481,7 +1481,7 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       "name percent grade"
-      "meta score score"
+      "meta score relative"
       "date actions actions";
     align-items: center;
     gap: 4px 10px;
@@ -1515,47 +1515,61 @@
     text-align: center;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(1) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-subject {
     grid-area: meta;
     font-size: 13px;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(2) {
-    grid-area: name;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+  :root[data-ui="v2"] #assessment-table .v2-an-subject-cell { max-width: 100%; }
+  :root[data-ui="v2"] #assessment-table .v2-an-subject-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(3) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-name {
+    grid-area: name;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-score {
     grid-area: score;
     justify-self: end;
     font-size: 13px;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(4) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-weight {
     display: none;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(5) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-percent {
     grid-area: percent;
+    justify-self: end;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(6) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-rel {
+    grid-area: relative;
+    justify-self: end;
+  }
+
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-grade {
     grid-area: grade;
+    justify-self: end;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(7) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-date {
     grid-area: date;
     font-size: 12px;
   }
 
-  :root[data-ui="v2"] #assessment-table td:nth-child(8) {
+  :root[data-ui="v2"] #assessment-table .v2-an-cell-actions {
     grid-area: actions;
     justify-self: end;
     width: auto;
-    margin-right: -6px;
+    margin-right: -10px;
   }
+  :root[data-ui="v2"] #assessment-table .v2-an-actions .icon-button { opacity: 1; }
 }
 
 /* Icons used only on this page (Phosphor name → Lucide glyph). */

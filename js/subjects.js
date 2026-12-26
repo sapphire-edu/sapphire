@@ -144,6 +144,7 @@ function openEditSubjectModal(subjectId = activeSubjectId) {
   setEditSubjectMessage('');
   openModal(elements.editSubjectModal);
   requestAnimationFrame(() => {
+    if (phoneMedia.matches || !elements.editSubjectModal.classList.contains('is-open')) return;
     elements.editSubjectName?.focus();
     elements.editSubjectName?.select();
   });
@@ -207,6 +208,7 @@ function openAddSubjectPopup() {
   }
   openModal(elements.addSubjectModal);
   requestAnimationFrame(() => {
+    if (phoneMedia.matches || !elements.addSubjectModal.classList.contains('is-open')) return;
     elements.addSubjectName?.focus();
   });
 }
@@ -446,7 +448,7 @@ function requiredForTarget(subject) {
       weight += itemWeight;
     }
   });
-  const pending = (subject.upcoming || []).filter(
+  const pending = pendingSubjectItems(subject).filter(
     (item) => normalizeUpcomingType(item.type) === 'assessment' && !isPastDate(item.date) && item.date.startsWith(`${state.data.schoolYear}-`)
   );
   const typical = typicalAssessmentWeight(subject);
@@ -567,7 +569,7 @@ function describeRequiredForTarget(subject) {
 }
 
 function buildInitialWhatIfRows(subject) {
-  const pending = (subject.upcoming || []).filter(
+  const pending = pendingSubjectItems(subject).filter(
     (item) => normalizeUpcomingType(item.type) === 'assessment' && !isPastDate(item.date) && item.date.startsWith(`${state.data.schoolYear}-`)
   );
   const rows = sortUpcoming(pending).map((item) => ({

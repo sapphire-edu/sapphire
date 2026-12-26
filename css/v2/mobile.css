@@ -6,40 +6,18 @@
   :root[data-ui="v2"] {
     --phone-bottom: calc(72px + env(safe-area-inset-bottom));
     --phone-edge: clamp(16px, 5vw, 28px);
-    --phone-ink: color-mix(in srgb, var(--accent) 86%, var(--text-primary));
-    --phone-paper: color-mix(in srgb, var(--accent) 2%, var(--bg-primary));
-    --input-placeholder: var(--text-tertiary);
+    --phone-ink: var(--accent);
     scroll-padding-block: 68px var(--phone-bottom);
+    -webkit-tap-highlight-color: transparent;
   }
-  :root[data-ui="v2"][data-theme="light"] {
-    --accent: #0068cc;
-    --grade-a: #10703a;
-    --grade-b: #1b50bf;
-    --grade-c: #954900;
-    --grade-d: #b92121;
-    --danger: #b92121;
-  }
-  :root[data-ui="v2"][data-theme-variant="mint"] { --accent: #087745; }
-  :root[data-ui="v2"][data-theme-variant="sunrise"] { --accent: #ac5200; }
-  :root[data-ui="v2"][data-theme-variant="sky"] { --accent: #007298; }
-  :root[data-ui="v2"][data-theme="dark"] { --text-on-accent: #05090e; }
-  :root[data-ui="v2"][data-theme-variant="sapphire"] { --accent: #579aff; }
-  :root[data-ui="v2"] .an-terms-none { color: var(--text-secondary); }
-
-  :root[data-ui="v2"] body { font-size: 16px; background: var(--phone-paper); }
-  :root[data-ui="v2"] button { -webkit-tap-highlight-color: transparent; }
+  :root[data-ui="v2"] body { font-size: 16px; }
   :root[data-ui="v2"] button:active:not(:disabled) { opacity: .75; }
-  :root[data-ui="v2"][data-theme="dark"] .main {
-    --card-surface: #17181b;
-    --card-border: #292b31;
-  }
   #achievement-toast:not(:empty) { bottom: calc(var(--phone-bottom) + 12px); }
-  #phone-title:focus, #phone-subject-name:focus { outline: none; }
+  :root[data-ui="v2"] :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
   :root[data-ui="v2"] .main { padding: 14px var(--phone-edge) calc(var(--phone-bottom) + 24px); }
   :root[data-ui="v2"] .app-bar {
     grid-template-areas: 'brand actions';
     padding: env(safe-area-inset-top) var(--phone-edge) 0;
-    background: color-mix(in srgb, var(--phone-paper) 90%, transparent);
     border: none;
   }
   :root[data-ui="v2"] .brand-title { font-size: 17px; letter-spacing: -.035em; }
@@ -58,25 +36,18 @@
     border-radius: 50%;
     color: var(--text-primary);
     font-size: 20px;
-    -webkit-tap-highlight-color: transparent;
   }
   :root[data-ui="v2"] #notifications-open.has-unread::after {
     top: 10px;
     right: 11px;
     width: 6px;
     height: 6px;
-    box-shadow: 0 0 0 2px var(--phone-paper);
+    box-shadow: 0 0 0 2px var(--bg-primary);
   }
   :root[data-ui="v2"] #notifications-open:active,
   :root[data-ui="v2"] #notifications-open:has(+ :popover-open) { color: var(--phone-ink); }
-  :root[data-ui="v2"] #auth-button .profile-ring {
-    border: 0;
-    background: var(--accent-control);
-    color: var(--phone-ink);
-  }
   :root[data-ui="v2"] #auth-button[aria-label="Sign in"] .profile-fallback::before {
     font-size: 18px;
-    color: var(--phone-ink);
   }
 
   :root[data-ui="v2"] :is(.app-nav, .page-header, #settings-open, #achievements-open, #wrapped-open),

@@ -223,6 +223,7 @@ function openTimetableClassModal(mapKey) {
   setTimetableClassMessage('');
   openModal(elements.timetableClassModal);
   requestAnimationFrame(() => {
+    if (phoneMedia.matches || !elements.timetableClassModal.classList.contains('is-open')) return;
     elements.timetableClassSubject?.focus();
   });
 }

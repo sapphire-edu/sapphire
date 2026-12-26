@@ -19,6 +19,19 @@ function app(instant) {
 }
 
 const mark = (date, score, weight = 30) => ({ id: date, name: date, date, score, total: 100, weight });
+
+test('a logged result suppresses only the matching assessment reminder without deleting it', () => {
+  const a = app('2026-12-26T01:00:00Z');
+  const reminder = { date: '2026-12-09', name: 'Topic Test 7', type: 'assessment' };
+  const homework = { ...reminder, type: 'homework' };
+  const later = { ...reminder, date: '2026-12-10' };
+  const result = { ...mark(reminder.date, 72), name: ' topic  test 7 ' };
+  const subject = { assessments: [result], upcoming: [reminder, homework, later] };
+  assert.deepEqual(a.pendingSubjectItems(subject), [homework, later]);
+  assert.equal(subject.upcoming.length, 3);
+  subject.assessments = [];
+  assert.deepEqual(a.pendingSubjectItems(subject), [reminder, homework, later]);
+});
 const legacy = {
   subjects: [
     { name: 'English', id: 'english', target: 90, assessments: [
