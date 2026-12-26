@@ -123,6 +123,27 @@ body:has(#achievements[open]) { overflow: hidden; }
 .friend-badges > span, .wrapped-badges > div { display: inline-flex; gap: 6px; align-items: center; }
 .friend-badges { font-size: 12px; gap: 6px 12px; }
 .friend-badges .achievement-icon { font-size: 12px; }
+.lb-name-row, .badge-preview { display: flex; align-items: center; gap: 6px; }
+.badge-preview { flex: none; gap: 3px; line-height: 0; }
+.badge-preview:empty { display: none; }
+.badge-preview .achievement-icon { font-size: 10px; }
+#profile-pins { justify-content: space-between; gap: 8px; min-height: 42px; }
+#profile-pins .achievement-icon { font-size: 12px; }
+#lb-popup-badges:not([hidden]) + .lb-pop-subjects { margin-top: 4px; }
+#lb-popup-badges h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+#lb-popup-badges .friend-badges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+#lb-popup-badges .friend-badges > span { flex-direction: column; text-align: center; text-wrap: balance; }
+#lb-popup-badges .achievement-icon { font-size: 20px; }
+@media (max-width: 520px) {
+  .lb-name-row .badge-preview > span:not(:first-child) { display: none; }
+}
 .wrapped-badges { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 24px; font-weight: 600; }
 #achievement-toast:not(:empty) {
   position: fixed;

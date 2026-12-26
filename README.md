@@ -52,8 +52,8 @@ On a phone:
 - Use the Settings panel to update your name, pick a theme, and adjust graph smoothing.
 - Open the bell to answer friend requests, add or dismiss shared assessments, or review due work. Opening it clears the unread dot without dismissing anything. Browser notifications are optional.
 - Open **Achievements** in the header (the award icon on a phone). **All time** includes lifetime milestones; pick a year to see its annual badges. Dates are based on assessment dates, so corrections to marks or targets can change your collection.
-- Badges are private by default. To show up to three to accepted friends, pin them and choose **Save pins**. Only the badge names and icons appear in Friends. Pins stay on your profile until you remove them and save, even if you edit a mark.
-- Open Wrapped from the header (it appears once you have marks) to see the year in review, or add `?wrapped=1` to the URL.
+- Badges are private by default. To show up to three to accepted friends, pin them and choose **Save pins**. Select a student on the leaderboard to see their pinned badges, or look in Friends. Your own pins also appear in your profile menu. Pins stay on your profile until you remove them and save, even if you edit a mark.
+- Open Wrapped from the header (it appears once you have marks) to see the year in review, or add `?wrapped=1` to the URL. Use **Motion off** for instant reveals or **Report card** to jump to the end. Wrapped also respects the device’s reduced-motion preference.
 
 **Contributing**
 

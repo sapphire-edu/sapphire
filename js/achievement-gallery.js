@@ -5,9 +5,17 @@ function achievementIcon(badge, locked = false) {
   </span>`;
 }
 
+function pinnedBadges(ids) {
+  if (!Array.isArray(ids)) return [];
+  return ids.slice(0, 3).map(id => achievementList.find(b => b.id === id)).filter(Boolean);
+}
+
+function badgePreviewHtml(ids) {
+  return pinnedBadges(ids).map(b => `<span role="img" aria-label="${b.name}" title="${b.name}">${achievementIcon(b)}</span>`).join('');
+}
+
 function friendBadgesHtml(ids) {
-  if (!Array.isArray(ids)) return '';
-  const pins = ids.map(id => achievementList.find(b => b.id === id)).filter(Boolean);
+  const pins = pinnedBadges(ids);
   if (!pins.length) return '';
   return `<span class="friend-badges">${pins.map(b => `<span>${achievementIcon(b)}${b.name}</span>`).join('')}</span>`;
 }
@@ -106,6 +114,11 @@ function bindAchievements() {
     showPeriod(state.viewYear || 0);
     dialog.showModal();
   });
+  document.getElementById('profile-pins').onclick = () => {
+    closeAuthMenu();
+    elements.authButton.focus();
+    document.getElementById('achievements-open').click();
+  };
   dialog.querySelector('header button').onclick = () => dialog.close();
   dialog.addEventListener('click', async event => {
     if (event.target === dialog) return dialog.close();
@@ -130,6 +143,7 @@ function bindAchievements() {
         await backend.profile.pin(selected);
         if (user !== cloudState.user?.id) return;
         socialProfile.badges = selected;
+        renderProfileSurfaces();
         pins = selected;
         status.textContent = selected.length ? 'Pins saved.' : 'All badges are private.';
       } catch {

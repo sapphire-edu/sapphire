@@ -120,6 +120,10 @@ function renderProfilePreview() {
 function renderProfileSurfaces() {
   const username = profileUsername();
   const signedIn = Boolean(cloudState.user && backend.available);
+  const pins = document.getElementById('profile-pins');
+  pins.hidden = !signedIn || !username;
+  pins.querySelector('.badge-preview').innerHTML = badgePreviewHtml(socialProfile.badges);
+  renderLeaderboardBadges();
   if (elements.profileCardUsername) {
     elements.profileCardUsername.hidden = !username;
     elements.profileCardUsername.textContent = username ? `@${username}` : '';

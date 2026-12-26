@@ -26,7 +26,6 @@
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--input-focus);
 }
-.leaderboard-filters .choice-button { flex: 1 1 180px; }
 #choice-list {
   position: fixed;
   margin: 0;

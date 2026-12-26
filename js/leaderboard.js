@@ -1196,7 +1196,10 @@ function renderLeaderboardBoard(docs, options = {}) {
           <div class="lb-rank">${rankIcon}${v2RankHtml(user)}</div>
           <span class="lb-avatar v2-only" aria-hidden="true">${avatarInitials(studentName(user))}${presenceDotHtml(user.username)}</span>
           <div class="lb-info">
-            <div class="lb-name">${presenceDotHtml(user.username)}${escapeHtml(studentName(user))}${isCurrentUser(user.username) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
+            <div class="lb-name-row">
+              <div class="lb-name">${presenceDotHtml(user.username)}${escapeHtml(studentName(user))}${isCurrentUser(user.username) ? ' <span class="badge" style="font-size: 0.7rem;">You</span>' : ''}</div>
+              <span class="badge-preview" aria-hidden="true"></span>
+            </div>
             <div class="lb-meta muted">${presenceTextHtml(user.username)}<span class="lb-handle">@${escapeHtml(user.username)}</span> · ${metaText}</div>
           </div>
           <span class="lb-grade v2-only">${grade ? `<span class="v2-grade" data-grade="${grade[0]}">${grade}</span>` : '—'}</span>
@@ -1212,7 +1215,26 @@ function renderLeaderboardBoard(docs, options = {}) {
 
   // Store user data for popup
   elements.leaderboardList._userData = users;
+  renderLeaderboardBadges();
   paintPresence();
+}
+
+// The board and friends list load independently. Resolve pins only from the current
+// profile and accepted friends, never from a cached mark, request or presence row.
+function renderLeaderboardBadges() {
+  const byHandle = new Map();
+  if (cloudState.user && profileUsername()) {
+    for (const friend of friends.friends) byHandle.set(usernameKey(friend.username), friend.badges);
+    byHandle.set(usernameKey(profileUsername()), socialProfile.badges);
+  }
+  for (const row of elements.leaderboardList.querySelectorAll('.leaderboard-entry')) {
+    row.querySelector('.badge-preview').innerHTML = badgePreviewHtml(byHandle.get(usernameKey(row.dataset.username)));
+  }
+  const showcase = document.getElementById('lb-popup-badges');
+  if (!showcase) return;
+  const badges = friendBadgesHtml(byHandle.get(usernameKey(showcase.dataset.username)));
+  showcase.hidden = !badges;
+  showcase.innerHTML = badges ? `<h3>Pinned badges</h3>${badges}` : '';
 }
 
 // Closing puts the keyboard back on the row the popup was opened from, so a student who tabbed
@@ -1338,9 +1360,11 @@ function openLeaderboardPopup(userData) {
         <div class="lb-stat-value">${gradeHtml(grade) || '—'}</div>
       </div>
     </div>
+    <section id="lb-popup-badges" data-username="${escapeAttr(userData.username)}" hidden></section>
     <div class="lb-pop-subjects">${subjectsHtml}</div>
   `;
 
+  renderLeaderboardBadges();
   paintPresence();
   openModal(popup);
   // Focus moves into the dialog so Tab and Escape act on it, and closing hands it back.

@@ -144,6 +144,7 @@ function renderFriends() {
     </div>
   `;
   renderFriendSummary();
+  renderLeaderboardBadges();
 }
 
 function renderFriendSummary() {

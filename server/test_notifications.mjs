@@ -346,6 +346,90 @@ async function checkAchievements(page) {
   })()`);
 }
 
+// Exercise real slide changes, including a motion change before a reveal completes.
+async function checkWrapped(page) {
+  await page.evaluate(`(() => {
+    const open = document.getElementById('wrapped-open');
+    open.focus();
+    open.click();
+    const root = document.getElementById('wrapped');
+    const current = () => root.querySelector('.w-slide.is-current');
+    if (!current().querySelector('.w-jewel')) throw Error('Missing Wrapped cover');
+    current().querySelector('[data-wrapped="next"]').click();
+    const motion = root.querySelector('.w-motion');
+    motion.click();
+    const count = current().querySelector('[data-count]');
+    if (count.textContent !== count.dataset.count) throw Error('Motion off left an unfinished counter');
+    motion.click();
+    root.querySelector('.w-nav [data-wrapped="next"]').click();
+    if (!current().querySelector('.w-beam') || current().dataset.slide !== 'average') throw Error('Missing average spotlight');
+    motion.click();
+    const result = current().querySelector('.w-big');
+    if (getComputedStyle(result.parentElement).opacity !== '1' || result.textContent !== '100%')
+      throw Error('Interrupted reveal did not show the final result');
+    document.dispatchEvent(new KeyboardEvent('keydown', {key:'End'}));
+    if (current().dataset.slide !== 'card' || !root.querySelector('.w-nav [data-wrapped="next"]').disabled)
+      throw Error('Last slide navigation still enabled');
+    current().querySelector('[data-wrapped="restart"]').click();
+    if (current().dataset.slide !== 'cover' || current().querySelector('[data-wrapped="next"]').disabled)
+      throw Error('Could not replay Wrapped');
+    motion.click();
+    root.querySelector('.w-close').click();
+    if (document.activeElement !== open) throw Error('Lost focus on exit');
+  })()`);
+  await page.client.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  }, page.session);
+  await page.evaluate(`(() => {
+    openWrapped({ slide: 3 });
+    const root = document.getElementById('wrapped');
+    if (!root.classList.contains('is-still') || root.querySelector('.w-slide.is-current').getAnimations({subtree:true}).length)
+      throw Error('Reduced motion did not bypass the spotlight sequence');
+    closeWrapped();
+  })()`);
+}
+
+async function checkBoardBadges(page) {
+  await page.evaluate(`(async () => {
+    document.getElementById('nav-leaderboard').click();
+    Object.assign(cloudState, { enabled: true, ready: true, user: { id: 'viewer' }, cloudReady: true });
+    backend.available = true;
+    Object.assign(socialProfile, { username: 'viewer', loaded: true, badges: ['ten'] });
+    renderProfileSurfaces();
+    if (!document.querySelector('#profile-pins:not([hidden]) .achievement-icon')) throw Error('Missing account pins');
+    const docs = ['viewer', 'river', 'alex'].map((username, i) => ({
+      id: 'task' + i, username, subjectName: 'Science', assessmentName: 'Exam', score: 90 - i, total: 100,
+      percent: 90 - i, weight: 1,
+    }));
+    renderLeaderboardBoard(docs);
+    const row = name => document.querySelector('.leaderboard-entry[data-username="' + name + '"]');
+    row('river').click();
+    const shelf = document.getElementById('lb-popup-badges');
+    if (!shelf.hidden) throw Error('Empty pin shelf should be hidden');
+    friends.friends = [{username:'River', badges:['roll', 'flawless']}];
+    friends.incoming = [{username:'alex', badges:['veteran']}];
+    renderFriends();
+    if (shelf.hidden || !shelf.textContent.includes('On a Roll') || shelf.querySelectorAll('.achievement-icon').length !== 2)
+      throw Error('An open profile missed late-arriving pins');
+    if (row('alex').querySelector('.achievement-icon') || row('river').querySelectorAll('.achievement-icon').length !== 2)
+      throw Error('Leaderboard previews must use accepted friends only');
+    friends.friends = [];
+    renderFriends();
+    if (!shelf.hidden || shelf.textContent || row('river').querySelector('.achievement-icon')) throw Error('Stale friend pins');
+    closeLeaderboardPopup();
+    row('viewer').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true}));
+    if (!document.getElementById('lb-popup-badges').textContent.includes('Getting Started')) throw Error('Missing own pins on keyboard open');
+    closeLeaderboardPopup();
+    elements.leaderboardSubjectSelect.value = 'Science';
+    elements.leaderboardSubjectSelect.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    const filters = [...document.querySelectorAll('.leaderboard-filters .choice-button')];
+    if (filters.length !== 2 || filters.some(button => button.offsetHeight !== 44)) throw Error('Oversized leaderboard filters');
+    clearProfile();
+    if (document.querySelector('#profile-pins .achievement-icon, .leaderboard-entry .achievement-icon')) throw Error('Sign-out retained pins');
+  })()`);
+}
+
 async function run({ chromium, debug, keep }) {
   const server = await startServer();
   const { port } = server.address();
@@ -698,6 +782,8 @@ async function run({ chromium, debug, keep }) {
     await page.navigate(`${origin}/index.html`);
     await page.waitFor('badge UI', 'document.readyState === "complete" && typeof bindAchievements === "function"');
     await checkAchievements(page);
+    await checkWrapped(page);
+    await checkBoardBadges(page);
 
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);
@@ -705,16 +791,16 @@ async function run({ chromium, debug, keep }) {
       for (const line of page.console.slice(-10)) process.stderr.write(`  console ${line}\n`);
       return { code: 1, detail: problems.join('; ') };
     }
-    return { code: 0, detail: `notifications and achievements passed, payload stayed text` };
+    return { code: 0, detail: `notifications, achievements, Wrapped and leaderboard passed, payload stayed text` };
   } catch (error) {
     for (const line of page?.console.slice(-10) ?? []) process.stderr.write(`  console ${line}\n`);
     return { code: 1, detail: `harness error: ${error.message}` };
   } finally {
     browser?.socket.close();
-    browser?.child.kill('SIGKILL');
+    if (browser?.child.kill('SIGKILL')) await new Promise(done => browser.child.once('exit', done));
     await new Promise((closed) => server.close(closed));
     if (keep) process.stderr.write(`  kept browser profile at ${profile}\n`);
-    else await rm(profile, { recursive: true, force: true });
+    else await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 

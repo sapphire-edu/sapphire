@@ -244,7 +244,7 @@ function updateAuthUI() {
     return;
   }
 
-  elements.authButton.setAttribute('aria-label', 'Sign out');
+  elements.authButton.setAttribute('aria-label', 'Account menu');
   startSyncStatusTicker();
   setProfileAvatar(cloudState.user);
   updateProfileCard(cloudState.user);
