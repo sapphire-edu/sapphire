@@ -503,8 +503,10 @@ function copyShared(id, subjectId) {
       render();
     }
     const scrollTop = sharedContent.scrollTop;
+    const agendaTop = sharedContent.querySelector('.shared-agenda').scrollTop;
     showSharedDetail(detail);
     sharedContent.scrollTop = scrollTop;
+    sharedContent.querySelector('.shared-agenda').scrollTop = agendaTop;
     const entry = sharedContent.querySelector(`[data-entry="${CSS.escape(id)}"]`);
     const target = entry.querySelector('summary') || entry;
     if (target === entry) target.tabIndex = -1;
