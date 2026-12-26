@@ -1232,9 +1232,8 @@ function renderLeaderboardBadges() {
   }
   const showcase = document.getElementById('lb-popup-badges');
   if (!showcase) return;
-  const badges = friendBadgesHtml(byHandle.get(usernameKey(showcase.dataset.username)));
-  showcase.hidden = !badges;
-  showcase.innerHTML = badges ? `<h3>Pinned badges</h3>${badges}` : '';
+  renderProfilePins(showcase, byHandle.get(usernameKey(showcase.dataset.username)));
+  showcase.hidden = !showcase.childElementCount;
 }
 
 // Closing puts the keyboard back on the row the popup was opened from, so a student who tabbed
@@ -1336,7 +1335,10 @@ function openLeaderboardPopup(userData) {
     <div class="lb-pop-id">
       <span class="lb-avatar lb-avatar--lg${isYou ? ' is-you' : ''}" aria-hidden="true">${name ? escapeHtml(usernameInitials(name)) : '?'}${presenceDotHtml(userData.username)}</span>
       <div>
-        <h2 class="section-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
+        <div class="profile-name-line">
+          <h2 class="section-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
+          <span id="lb-popup-badges" class="badge-preview" data-username="${escapeAttr(userData.username)}" hidden></span>
+        </div>
         <div class="modal-meta">${presenceTextHtml(userData.username)}<span class="lb-handle">@${escapeHtml(userData.username)}</span> · ${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
       </div>
     </div>
@@ -1360,7 +1362,6 @@ function openLeaderboardPopup(userData) {
         <div class="lb-stat-value">${gradeHtml(grade) || '—'}</div>
       </div>
     </div>
-    <section id="lb-popup-badges" data-username="${escapeAttr(userData.username)}" hidden></section>
     <div class="lb-pop-subjects">${subjectsHtml}</div>
   `;
 

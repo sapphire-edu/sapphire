@@ -2,29 +2,7 @@
 
 const WRAPPED_YEAR_KEY = 'sapphire-wrapped-year';
 
-const WRAPPED_MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 const WRAPPED_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-const WRAPPED_BANDS = [
-  { key: 'a', label: '85 and above', min: 85 },
-  { key: 'b', label: '70 to 84', min: 70 },
-  { key: 'c', label: '50 to 69', min: 50 },
-  { key: 'd', label: 'under 50', min: 0 },
-];
 
 // A "run" is consecutive marks in date order at or above this percentage.
 const WRAPPED_RUN_FLOOR = 75;
@@ -114,7 +92,7 @@ function buildWrappedStats(year) {
       pct: (assessment.score / assessment.total) * 100,
       when: assessmentDateValue(assessment),
     }))
-    .sort((left, right) => left.when - right.when);
+    .sort((left, right) => left.when - right.when || assessmentTieBreak(left) - assessmentTieBreak(right));
 
   if (!assessments.length) return null;
 
@@ -157,35 +135,19 @@ function buildWrappedStats(year) {
   const best = assessments.reduce((top, item) => (item.pct > top.pct ? item : top), assessments[0]);
   const bestItems = assessments.filter((assessment) => Math.abs(assessment.pct - best.pct) < 0.05);
 
-  const headToHead =
-    subjectRows.length >= 2 && Number.isFinite(subjectRows[1].average)
-      ? {
-          leader: subjectRows[0],
-          chaser: subjectRows[1],
-          gap: subjectRows[0].average - subjectRows[1].average,
-        }
-      : null;
-
-  // The mark whose presence moves its subject's average the most, with or without it.
-  const influences = [];
-  subjectRows.forEach((row) => {
-    if (row.items.length < 3) return;
-    row.items.forEach((item) => {
-      const without = weightedAverage(row.items.filter((entry) => entry.id !== item.id));
-      if (without === null) return;
-      influences.push({
-        item,
-        subjectName: row.name,
-        subjectColor: row.color,
-        average: row.average,
-        without,
-        delta: row.average - without,
-      });
-    });
-  });
-  influences.sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta));
-  // The slide leads with the best thing a single mark did; only a year without a lift shows a drag.
-  const influence = influences.find((entry) => entry.delta > 0.05) || influences[0] || null;
+  // Count results, not weights. A subject's first result sets the bar; ties don't beat it.
+  const aGrades = { 'A-': 0, A: 0, 'A+': 0 };
+  const records = [];
+  const highs = new Map();
+  for (const item of assessments) {
+    const grade = getLetterGrade(item.pct);
+    if (Object.hasOwn(aGrades, grade)) aGrades[grade]++;
+    const previous = highs.get(item.subjectId);
+    if (!previous || item.pct > previous.pct + 1e-9) {
+      if (previous) records.push({ item, previous });
+      highs.set(item.subjectId, item);
+    }
+  }
 
   // Where the year climbed: the second half of a subject's marks against its first half.
   const climbs = subjectRows
@@ -199,38 +161,6 @@ function buildWrappedStats(year) {
     .filter((entry) => Number.isFinite(entry.gain) && entry.gain >= 1)
     .sort((left, right) => right.gain - left.gain);
   const improved = climbs[0] || null;
-
-  const tough =
-    subjectRows.length >= 3
-      ? [...subjectRows].filter((subject) => subject.count >= 2).sort((left, right) => left.average - right.average)[0] || null
-      : null;
-
-  const months = WRAPPED_MONTHS.map((name, index) => ({
-    name,
-    short: name.slice(0, 3),
-    index,
-    count: 0,
-  }));
-  assessments.forEach((assessment) => {
-    const month = Number(String(assessment.date).slice(5, 7)) - 1;
-    if (months[month]) months[month].count += 1;
-  });
-  const peakCount = Math.max(...months.map((month) => month.count));
-  const peakMonths = peakCount > 0 ? months.filter((month) => month.count === peakCount) : [];
-  const peakMonth = peakMonths[0] || null;
-
-  const bands = WRAPPED_BANDS.map((band) => ({
-    ...band,
-    count: assessments.filter((assessment) => {
-      const ceiling = band.key === 'a' ? Infinity : WRAPPED_BANDS[WRAPPED_BANDS.indexOf(band) - 1].min;
-      return assessment.pct >= band.min && assessment.pct < ceiling;
-    }).length,
-  }));
-
-  const weightedMarked = assessments.filter((assessment) => Number.isFinite(assessment.weight));
-  const heaviest = weightedMarked.length
-    ? weightedMarked.reduce((top, item) => (item.weight > top.weight ? item : top), weightedMarked[0])
-    : null;
 
   let run = 0;
   let runStart = 0;
@@ -249,12 +179,7 @@ function buildWrappedStats(year) {
     }
   });
 
-  const spanDays = Math.max(
-    0,
-    Math.round((assessments[assessments.length - 1].when - assessments[0].when) / 86400000)
-  );
-  const gapDays = assessments.length > 1 ? Math.round(spanDays / (assessments.length - 1)) : 0;
-  const activeMonths = months.filter((month) => month.count > 0).length;
+  const activeMonths = new Set(assessments.map(item => item.date.slice(0, 7))).size;
   const aboveAverage = assessments.filter((assessment) => assessment.pct >= overall).length;
 
   const targets = subjectsForYear
@@ -323,15 +248,6 @@ function buildWrappedStats(year) {
     .sort((left, right) => right.year - left.year);
   const totalTermHours = subjectHours.reduce((sum, subject) => sum + subject.term, 0);
 
-  const yearEnd = dateStringValue(`${year}-12-31`);
-  const ahead = getUpcomingAssessments()
-    .filter((item) => normalizeUpcomingType(item.type) === 'assessment')
-    .filter((item) => {
-      const value = dateStringValue(item.date);
-      return value >= todayValue && value <= yearEnd;
-    })
-    .sort((left, right) => dateStringValue(left.date) - dateStringValue(right.date));
-
   return {
     year,
     name: (loadUserName() || state.data.userName || '').trim(),
@@ -343,19 +259,12 @@ function buildWrappedStats(year) {
     grade: getLetterGrade(overall),
     best,
     bestItems,
-    headToHead,
-    influence,
+    aGrades,
+    aCount: Object.values(aGrades).reduce((sum, count) => sum + count, 0),
+    records,
     improved,
-    tough,
-    months,
-    peakCount,
-    peakMonth,
-    peakMonths,
-    bands,
-    heaviest,
     bestRun,
     bestRunSubjects,
-    gapDays,
     activeMonths,
     aboveAverage,
     targets,
@@ -367,8 +276,6 @@ function buildWrappedStats(year) {
     lessonsPerWeek,
     totalTermHours,
     totalYearHours: totalTermHours * 4,
-    ahead,
-    next: ahead[0] || null,
   };
 }
 
@@ -423,35 +330,6 @@ function wrappedSapphire() {
   </svg>`;
 }
 
-function wrappedMonthsChart(stats) {
-  const peak = Math.max(1, stats.peakCount);
-  return `
-    <div class="w-months" role="img" aria-label="Marks logged each month, from January to December. ${escapeHtml(
-      wrappedPeakSentence(stats)
-    )}">
-      ${stats.months
-        .map(
-          (month, index) => `
-        <div class="w-month${month.count === peak && month.count > 1 ? ' is-peak' : ''}" style="--i:${index}">
-          <span class="w-month-count">${month.count || ''}</span>
-          <span class="w-bar" style="--h:${Math.max(month.count / peak, month.count ? 0.08 : 0.02)}"><i></i></span>
-          <span class="w-month-name">${month.short}</span>
-        </div>`
-        )
-        .join('')}
-    </div>`;
-}
-
-function wrappedPeakSentence(stats) {
-  if (!stats.peakMonths.length) return '';
-  const names = stats.peakMonths.map((month) => month.name);
-  const marks = `${stats.peakCount} ${stats.peakCount === 1 ? 'mark' : 'marks'}`;
-  if (names.length === 1) return `${names[0]} carried ${marks}, your busiest month.`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} tied at ${marks} each.`;
-  const last = names[names.length - 1];
-  return `${names.slice(0, -1).join(', ')} and ${last} shared the top, ${marks} each.`;
-}
-
 function wrappedScatter(stats) {
   const width = 1000;
   const height = 260;
@@ -498,11 +376,8 @@ function wrappedRunSentence(stats) {
     return 'Not one mark underneath 75. Nothing slipped all year.';
   }
   const names = stats.bestRunSubjects;
-  if (stats.bestRun < 2 || !names.length) {
-    return 'The next streak starts with the next mark you log.';
-  }
   if (names.length > 2) return `That run crossed ${names.length} subjects without a break.`;
-  return `That run ran through ${names.map(escapeHtml).join(' and ')}.`;
+  return `That streak spanned ${names.map(escapeHtml).join(' and ')}.`;
 }
 
 function buildWrappedSlides(stats) {
@@ -539,16 +414,16 @@ function buildWrappedSlides(stats) {
         ${wrappedRise(wrappedHead('The year, counted.'), 0)}
         ${wrappedRise(
           `<div class="w-figures">
-            ${wrappedFigure(stats.marks, 'marks logged')}
+            ${wrappedFigure(stats.marks, stats.marks === 1 ? 'mark logged' : 'marks logged')}
             ${wrappedFigure(stats.subjectCount, stats.subjectCount === 1 ? 'subject' : 'subjects')}
-            ${wrappedFigure(stats.activeMonths, 'months with a mark')}
+            ${wrappedFigure(stats.activeMonths, stats.activeMonths === 1 ? 'month with a mark' : 'months with a mark')}
           </div>`,
           1
         )}
         ${wrappedRise(
           `<p class="w-line">From ${wrappedLongDate(first.date)} to ${wrappedLongDate(
             last.date
-          )}${stats.gapDays > 1 ? `, a mark roughly every ${stats.gapDays} days` : ''}.</p>`,
+          )}.</p>`,
           2
         )}
       </div>`,
@@ -568,18 +443,7 @@ function buildWrappedSlides(stats) {
       </div>`,
   });
 
-  slides.push({
-    id: 'months',
-    label: 'Your year, month by month',
-    html: `
-      <div class="w-frame">
-        ${wrappedRise(wrappedHead('Your year, month by month.'), 0)}
-        ${wrappedRise(wrappedMonthsChart(stats), 1)}
-        ${stats.peakMonths.length ? wrappedRise(`<p class="w-line">${wrappedPeakSentence(stats)}</p>`, 2) : ''}
-      </div>`,
-  });
-
-  slides.push({
+  if (stats.marks >= 3 && stats.overall !== null) slides.push({
     id: 'order',
     label: 'Every mark, in order',
     html: `
@@ -588,7 +452,7 @@ function buildWrappedSlides(stats) {
         ${wrappedRise(
           `<p class="w-line">The dashed line is your year average. ${stats.aboveAverage} of ${
             stats.marks
-          } marks finished above it.</p>`,
+          } marks were on or above it.</p>`,
           1
         )}
         ${wrappedRise(wrappedScatter(stats), 2)}
@@ -634,28 +498,36 @@ function buildWrappedSlides(stats) {
     });
   }
 
-  if (stats.tough) {
-    const tough = stats.tough;
+  const { aCount } = stats;
+  if (aCount) {
     slides.push({
-      id: 'tough',
-      label: 'The one that pushed back',
-      html: `
-        <div class="w-frame">
-          ${wrappedRise(wrappedHead('The one that pushed back.'), 0)}
-          ${wrappedRise(`<p class="w-subject-name">${escapeHtml(tough.name)}</p>`, 1)}
-          ${wrappedRise(
-            `<p class="w-big w-big--mid"><span data-count="${tough.average}" data-decimals="1">${wrappedNumber(
-              tough.average
-            )}</span><span class="w-unit">%</span></p>`,
-            2
-          )}
-          ${wrappedRise(
-            `<p class="w-line">${tough.count} ${
-              tough.count === 1 ? 'mark' : 'marks'
-            } logged. Still counted, still moving.</p>`,
-            3
-          )}
-        </div>`,
+      id: 'a-range',
+      label: 'Marks in the A range',
+      html: `<div class="w-frame">
+        ${wrappedRise(wrappedHead('How many marks hit 85% or higher?'), 0)}
+        ${wrappedRise(`<p class="w-big">${aCount}<span class="w-unit"> of ${stats.marks}</span></p>`, 1)}
+        ${wrappedRise(`<div class="w-a-grades">${Object.entries(stats.aGrades).map(([grade, count]) =>
+          `<span><b class="w-stamp">${grade}</b>${count} ${count === 1 ? 'mark' : 'marks'}</span>`
+        ).join('')}</div>`, 2)}
+      </div>`,
+    });
+  }
+
+  if (stats.records.length) {
+    const { item, previous } = stats.records.at(-1);
+    slides.push({
+      id: 'records',
+      label: 'New personal bests',
+      html: `<div class="w-frame">
+        ${wrappedRise(wrappedHead(`You beat your own subject record ${stats.records.length === 1 ? 'once' : `${stats.records.length} times`}.`), 0)}
+        ${wrappedRise(`<p class="w-lead-name">Most recently in ${escapeHtml(item.subjectName)}</p>`, 1)}
+        ${wrappedRise(`<div class="w-shift">
+          <span class="w-shift-from">${wrappedNumber(previous.pct)}%</span>
+          <span class="w-shift-arrow" aria-hidden="true"></span>
+          <span class="w-shift-to">${wrappedNumber(item.pct)}%</span>
+        </div>`, 2)}
+        ${wrappedRise(`<p class="w-line">${escapeHtml(item.name)} on ${wrappedLongDate(item.date)} beat your previous best from ${escapeHtml(previous.name)}.</p>`, 3)}
+      </div>`,
     });
   }
 
@@ -706,95 +578,12 @@ function buildWrappedSlides(stats) {
       </div>`,
   });
 
-  if (stats.headToHead) {
-    const { leader, chaser, gap } = stats.headToHead;
-    slides.push({
-      id: 'versus',
-      label: 'Your top two, head to head',
-      html: `
-        <div class="w-frame">
-          ${wrappedRise(wrappedHead('Your top two, head to head.'), 0)}
-          ${wrappedRise(
-            `<p class="w-line">${escapeHtml(leader.name)} leads ${escapeHtml(chaser.name)} by ${wrappedNumber(
-              gap
-            )} ${Math.abs(gap) < 1 ? 'of a point' : 'points'}.</p>`,
-            1
-          )}
-          ${wrappedRise(
-            `<div class="w-h2h">
-              ${[leader, chaser]
-                .map(
-                  (subject, index) => `
-                <div class="w-h2h-row${index === 0 ? ' is-leader' : ''}" style="--i:${index}">
-                  <span class="w-h2h-name"><span class="w-card-mark" style="--subject-color:${
-                    safeColor(subject.color)
-                  }"></span>${escapeHtml(subject.name)}</span>
-                  <span class="w-h2h-value">${wrappedNumber(subject.average)}%${
-                    index === 0 ? `<span class="w-h2h-gap">+${wrappedNumber(gap)}</span>` : ''
-                  }</span>
-                  <span class="w-h2h-bar" style="--subject-color:${safeColor(subject.color)};--v:${clamp(
-                    subject.average,
-                    0,
-                    100
-                  ).toFixed(1)}%"><i></i></span>
-                </div>`
-                )
-                .join('')}
-            </div>`,
-            2
-          )}
-          ${wrappedRise(
-            `<p class="w-note">${leader.count + chaser.count} marks between them.</p>`,
-            3
-          )}
-        </div>`,
-    });
-  }
-
-  if (stats.influence) {
-    const { item, subjectName, subjectColor, average, without, delta } = stats.influence;
-    const lift = delta >= 0;
-    slides.push({
-      id: 'needle',
-      label: 'The mark that moved the needle',
-      html: `
-        <div class="w-frame">
-          ${wrappedRise(wrappedHead('The mark that moved the needle.'), 0)}
-          ${wrappedRise(`<p class="w-lead-name">${escapeHtml(item.name)}</p>`, 1)}
-          ${wrappedRise(
-            `<p class="w-note"><span class="w-card-mark" style="--subject-color:${subjectColor}"></span>${escapeHtml(
-              subjectName
-            )}, ${wrappedLongDate(item.date)}</p>`,
-            2
-          )}
-          ${wrappedRise(
-            `<p class="w-big w-big--mid"><span data-count="${Math.abs(delta)}" data-decimals="1">${wrappedNumber(
-              Math.abs(delta)
-            )}</span><span class="w-unit">points ${lift ? 'of lift' : 'of drag'}</span></p>`,
-            3
-          )}
-          ${wrappedRise(
-            `<p class="w-line">${
-              lift
-                ? `Without it, ${escapeHtml(subjectName)} would sit at ${wrappedNumber(without)}% instead of ${wrappedNumber(
-                    average
-                  )}%.`
-                : `It held ${escapeHtml(subjectName)} back: the average would be ${wrappedNumber(
-                    without
-                  )}% without it.`
-            }</p>`,
-            4
-          )}
-        </div>`,
-    });
-  }
-
-  slides.push({
+  if (stats.bestRun >= 2) slides.push({
     id: 'run',
     label: 'Your longest run',
     html: `
       <div class="w-frame">
-        ${wrappedRise(wrappedHead('Your longest run.'), 0)}
+        ${wrappedRise(wrappedHead('Your longest run at 75% or higher.'), 0)}
         ${wrappedRise(
           `<p class="w-big w-big--mid"><span data-count="${stats.bestRun}" data-decimals="0">${stats.bestRun}</span><span class="w-unit">${
             stats.bestRun === 1 ? 'mark' : 'marks'
@@ -903,31 +692,6 @@ function buildWrappedSlides(stats) {
               </tbody>
             </table>`,
             2
-          )}
-        </div>`,
-    });
-  }
-
-  if (stats.next) {
-    const days = Math.max(0, Math.round((dateStringValue(stats.next.date) - todayValue) / 86400000));
-    slides.push({
-      id: 'ahead',
-      label: 'Still to come',
-      html: `
-        <div class="w-frame">
-          ${wrappedRise(wrappedHead('Still to come.'), 0)}
-          ${wrappedRise(`<p class="w-lead-name">${escapeHtml(stats.next.name)}</p>`, 1)}
-          ${wrappedRise(
-            `<p class="w-big w-big--mid"><span data-count="${days}" data-decimals="0">${days}</span><span class="w-unit">${
-              days === 1 ? 'day away' : 'days away'
-            }</span></p>`,
-            2
-          )}
-          ${wrappedRise(
-            `<p class="w-line">${escapeHtml(stats.next.subjectName)}, ${wrappedLongDate(stats.next.date)}. ${
-              stats.ahead.length
-            } ${stats.ahead.length === 1 ? 'assessment is' : 'assessments are'} still on the calendar this year.</p>`,
-            3
           )}
         </div>`,
     });
@@ -1074,7 +838,7 @@ function renderWrappedDeck(startIndex = 0) {
   const stats = wrappedUi.stats;
   const slides = stats ? buildWrappedSlides(stats) : [wrappedEmptySlide(wrappedTargetYear())];
   wrappedUi.slides = slides;
-  const spotlight = new Set(['cover', 'average', 'top', 'best', 'achievements']);
+  const spotlight = new Set(['cover', 'average', 'top', 'a-range', 'best', 'achievements']);
   const lights = `<div class="w-rig" aria-hidden="true">
     <div class="w-beam"></div><div class="w-beam w-beam--right"></div>
     <div class="w-dust"></div><div class="w-pool"></div>
@@ -1239,6 +1003,8 @@ function wrappedSummaryText(stats) {
     `Top subject: ${stats.subjectRows[0].name} at ${wrappedNumber(stats.subjectRows[0].average)}%`,
     `Best mark: ${stats.best.name} (${stats.best.subjectName}) at ${wrappedNumber(stats.best.pct)}%`,
   ];
+  if (stats.aCount) lines.push(`A range (85% or higher): ${stats.aCount} of ${stats.marks} marks`);
+  if (stats.records.length) lines.push(`New personal bests: ${stats.records.length}`);
   if (stats.bestRun > 1) lines.push(`Longest run at 75 or above: ${stats.bestRun} marks in a row`);
   return lines.join('\n');
 }

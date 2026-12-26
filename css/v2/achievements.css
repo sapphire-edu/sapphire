@@ -127,20 +127,40 @@ body:has(#achievements[open]) { overflow: hidden; }
 .badge-preview { flex: none; gap: 3px; line-height: 0; }
 .badge-preview:empty { display: none; }
 .badge-preview .achievement-icon { font-size: 10px; }
-#profile-pins { justify-content: space-between; gap: 8px; min-height: 42px; }
-#profile-pins .achievement-icon { font-size: 12px; }
-#lb-popup-badges:not([hidden]) + .lb-pop-subjects { margin-top: 4px; }
-#lb-popup-badges h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
-#lb-popup-badges .friend-badges {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.25;
+.profile-name-line { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+#auth-menu:has(#profile-pins:not(:empty)) { min-width: min(290px, 100vw - 32px); }
+@media (max-width: 400px) {
+  #lb-popup-badges { gap: 0; }
+  #lb-popup-badges .profile-pin .achievement-icon { font-size: 10px; }
 }
-#lb-popup-badges .friend-badges > span { flex-direction: column; text-align: center; text-wrap: balance; }
-#lb-popup-badges .achievement-icon { font-size: 20px; }
+.profile-pin {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: help;
+}
+#profile-pins .achievement-icon { font-size: 9px; }
+#lb-popup-badges .achievement-icon { font-size: 12px; }
+.pin-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(236px, 100vw - 16px);
+  padding: 10px 12px;
+  border: 1px solid var(--popover-border);
+  border-radius: 12px;
+  background: var(--popover-surface);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-popover);
+  font: 400 13px/1.4 'Space Grotesk', sans-serif;
+  text-align: left;
+  pointer-events: none;
+}
+.pin-tip strong { display: block; color: var(--text-primary); margin-bottom: 3px; }
 @media (max-width: 520px) {
   .lb-name-row .badge-preview > span:not(:first-child) { display: none; }
 }

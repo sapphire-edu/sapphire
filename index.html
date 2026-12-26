@@ -160,13 +160,16 @@
                   >
                 </div>
                 <div class="profile-card-details">
-                  <div id="profile-card-name" class="profile-card-name">Not signed in</div>
+                  <div class="profile-name-line">
+                    <div id="profile-card-name" class="profile-card-name">Not signed in</div>
+                    <span id="profile-pins" class="badge-preview" hidden></span>
+                  </div>
                   <div id="profile-card-username" class="profile-card-username" hidden></div>
                   <div id="sync-status" class="profile-sync-status">Private • Stored on this device</div>
                 </div>
               </div>
-              <button id="profile-pins" class="profile-menu-action" type="button" aria-haspopup="dialog" hidden>
-                Pinned badges <span class="badge-preview"></span>
+              <button id="manage-pins" class="profile-menu-action" type="button" aria-haspopup="dialog" hidden>
+                Manage pinned badges
               </button>
               <button
                 id="auth-menu-action"

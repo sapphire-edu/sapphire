@@ -411,11 +411,16 @@ async function checkBoardBadges(page) {
     renderFriends();
     if (shelf.hidden || !shelf.textContent.includes('On a Roll') || shelf.querySelectorAll('.achievement-icon').length !== 2)
       throw Error('An open profile missed late-arriving pins');
+    const pin = shelf.querySelector('button');
+    pin.focus();
+    const tip = pin.querySelector('[role=tooltip]:popover-open');
+    if (!tip || !tip.textContent.includes('Uncommon') || !tip.textContent.includes('three rising marks'))
+      throw Error('Focused badge did not explain rarity and criteria');
     if (row('alex').querySelector('.achievement-icon') || row('river').querySelectorAll('.achievement-icon').length !== 2)
       throw Error('Leaderboard previews must use accepted friends only');
     friends.friends = [];
     renderFriends();
-    if (!shelf.hidden || shelf.textContent || row('river').querySelector('.achievement-icon')) throw Error('Stale friend pins');
+    if (tip.matches(':popover-open') || !shelf.hidden || shelf.textContent || row('river').querySelector('.achievement-icon')) throw Error('Stale friend pins');
     closeLeaderboardPopup();
     row('viewer').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true}));
     if (!document.getElementById('lb-popup-badges').textContent.includes('Getting Started')) throw Error('Missing own pins on keyboard open');

@@ -14,6 +14,43 @@ function badgePreviewHtml(ids) {
   return pinnedBadges(ids).map(b => `<span role="img" aria-label="${b.name}" title="${b.name}">${achievementIcon(b)}</span>`).join('');
 }
 
+// Keep the tooltip in the top layer so neither the profile menu nor a scrolling
+// leaderboard dialog clips it. Only catalogue text, never private award dates.
+function renderProfilePins(container, ids) {
+  const pins = pinnedBadges(ids);
+  const key = pins.map(b => b.id).join(',');
+  if (key === container.dataset.pins) return;
+  container.dataset.pins = key;
+  container.innerHTML = pins.map(b => `<button type="button" class="profile-pin"
+    aria-label="${b.name}, ${b.rarity}" aria-describedby="${container.id}-${b.id}">
+    ${achievementIcon(b)}
+    <span class="pin-tip" role="tooltip" popover="manual" id="${container.id}-${b.id}">
+      <strong>${b.name} · ${b.rarity}</strong>${b.description}
+    </span>
+  </button>`).join('');
+  for (const button of container.querySelectorAll('.profile-pin')) {
+    const tip = button.querySelector('.pin-tip');
+    function show() {
+      for (const other of container.querySelectorAll('.pin-tip:popover-open')) other.hidePopover();
+      tip.showPopover();
+      const rect = button.getBoundingClientRect();
+      tip.style.left = `${clamp(rect.left + rect.width / 2 - tip.offsetWidth / 2, 8, innerWidth - tip.offsetWidth - 8)}px`;
+      tip.style.top = `${rect.bottom + tip.offsetHeight + 8 <= innerHeight ? rect.bottom + 6 : rect.top - tip.offsetHeight - 6}px`;
+    }
+    button.onpointerenter = event => { if (event.pointerType !== 'touch') show(); };
+    button.onfocus = show;
+    button.onclick = show;
+    button.onpointerleave = event => { if (event.pointerType !== 'touch') tip.hidePopover(); };
+    button.onblur = () => tip.hidePopover();
+    button.onkeydown = event => {
+      if (event.key === 'Escape' && tip.matches(':popover-open')) {
+        event.stopPropagation();
+        tip.hidePopover();
+      }
+    };
+  }
+}
+
 function friendBadgesHtml(ids) {
   const pins = pinnedBadges(ids);
   if (!pins.length) return '';
@@ -114,7 +151,7 @@ function bindAchievements() {
     showPeriod(state.viewYear || 0);
     dialog.showModal();
   });
-  document.getElementById('profile-pins').onclick = () => {
+  document.getElementById('manage-pins').onclick = () => {
     closeAuthMenu();
     elements.authButton.focus();
     document.getElementById('achievements-open').click();

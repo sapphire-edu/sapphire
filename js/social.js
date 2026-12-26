@@ -122,7 +122,8 @@ function renderProfileSurfaces() {
   const signedIn = Boolean(cloudState.user && backend.available);
   const pins = document.getElementById('profile-pins');
   pins.hidden = !signedIn || !username;
-  pins.querySelector('.badge-preview').innerHTML = badgePreviewHtml(socialProfile.badges);
+  document.getElementById('manage-pins').hidden = pins.hidden;
+  renderProfilePins(pins, pins.hidden ? [] : socialProfile.badges);
   renderLeaderboardBadges();
   if (elements.profileCardUsername) {
     elements.profileCardUsername.hidden = !username;

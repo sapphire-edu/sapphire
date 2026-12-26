@@ -404,3 +404,44 @@ test('high marks unlock at their exact thresholds and the badge catalogue matche
     assert.ok(api.includes(`"${badge.id}"`), badge.id);
   }
 });
+
+test('Wrapped counts individual A grades and only strict personal bests within a subject and year', () => {
+  const a = app('2026-12-25T01:00:00Z');
+  a.state.data = a.normalizeData({ subjects: [
+    { id: 'art', name: 'Art', assessments: [
+      mark('2025-11-01', 100), mark('2026-04-01', 95, 0), mark('2026-03-01', 90),
+      mark('2026-02-01', 85), mark('2026-05-01', 95), mark('2026-06-01', 84.99),
+    ] },
+    { id: 'music', name: 'Music', assessments: [
+      { ...mark('2026-03-02', 17), total: 20 }, mark('2026-06-02', 86),
+    ] },
+  ] });
+  const stats = a.buildWrappedStats(2026);
+  assert.deepEqual({ ...stats.aGrades }, { 'A-': 3, A: 1, 'A+': 2 });
+  assert.equal(stats.aCount, 6);
+  assert.equal(stats.marks, 7);
+  assert.equal(stats.records.length, 3);
+  assert.equal(stats.records.at(-1).previous.pct, 85);
+  assert.equal(stats.records.at(-1).item.pct, 86);
+  assert.match(a.wrappedSummaryText(stats), /6 of 7 marks/);
+  assert.equal(a.buildWrappedStats(2025).records.length, 0);
+});
+
+test('Wrapped keeps estimated hours by subject for the selected year and skips empty highlights', () => {
+  const a = app('2026-12-25T01:00:00Z');
+  a.state.data = a.normalizeData({ subjects: [
+    { id: 'art', name: 'Art', assessments: [mark('2026-04-01', 73)] },
+  ] });
+  const lesson = (subject, dayIndex, minutes, dateKey = '2026-02-02') => ({
+    subject, dayIndex, dateKey, startMinutes: 540, endMinutes: 540 + minutes, weekType: 'A',
+  });
+  a.state.data.timetable = { classProfiles: {}, lessons: [
+    lesson('Art', 1, 60), lesson('Art', 1, 60, '2026-02-09'),
+    lesson('Music', 2, 45, '2026-02-03'), lesson('Drama', 3, 60, '2025-02-05'),
+  ] };
+  const stats = a.buildWrappedStats(2026);
+  assert.deepEqual(Array.from(stats.subjectHours, row => [row.name, row.year]), [['Art', 40], ['Music', 30]]);
+  const slides = a.buildWrappedSlides(stats);
+  assert.match(slides.find(slide => slide.id === 'hours').html, /Music/);
+  assert.ok(!slides.some(slide => ['records', 'run', 'a-range'].includes(slide.id)));
+});
