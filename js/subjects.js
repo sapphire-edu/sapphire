@@ -784,7 +784,7 @@ function openUpcomingModal(options = {}) {
   }
   const dateInput = elements.upcomingForm.querySelector('input[name="upcomingDate"]');
   if (elements.upcomingTypeSelect) {
-    elements.upcomingTypeSelect.value = normalizeUpcomingType(editingItem?.type);
+    elements.upcomingTypeSelect.value = normalizeUpcomingType(editingItem?.type ?? normalizedOptions.type);
   }
   if (elements.upcomingWeightInput) {
     elements.upcomingWeightInput.value = Number.isFinite(editingItem?.weight)
@@ -800,7 +800,7 @@ function openUpcomingModal(options = {}) {
     notesInput.value = editingItem?.notes || '';
   }
   if (dateInput) {
-    dateInput.value = editingItem?.date || today;
+    dateInput.value = editingItem?.date || normalizedOptions.date || today;
   }
 
   if (elements.upcomingModalEyebrow) {
@@ -862,6 +862,10 @@ function normalizeUpcomingType(value) {
 
 function updateUpcomingTypeFields() {
   const upcomingType = normalizeUpcomingType(elements.upcomingTypeSelect?.value);
+  const homework = upcomingType === 'homework';
+  elements.upcomingForm.querySelector('[name="upcomingName"]').previousElementSibling.textContent =
+    homework ? 'Homework name' : 'Assessment name';
+  if (!pendingUpcomingEdit) elements.upcomingModalEyebrow.textContent = homework ? 'Homework' : 'Upcoming assessment';
   if (elements.upcomingWeightField) {
     elements.upcomingWeightField.hidden = upcomingType !== 'assessment';
   }
@@ -1141,14 +1145,48 @@ function renderOverview() {
   renderV2Stats({ overallAverage, overallGrade, assessmentCount, topSubject, latest });
 }
 
+function phoneSubjectId() {
+  if (state.viewYear) return null;
+  return elements.subjectGrid?.querySelector('.phone-marks')?.dataset.id || null;
+}
+
+function showPhoneSubject(id) {
+  const grid = elements.subjectGrid;
+  if (!grid) return;
+  grid.querySelector('.phone-marks')?.remove();
+  if (!id || state.viewYear) return;
+  const subject = state.data.subjects.find((item) => item.id === id);
+  if (!subject) return;
+  const { average, grade } = subjectStats(subject);
+  const marks = buildAssessmentRows(sortAssessments(subject.assessments).reverse());
+  grid.insertAdjacentHTML('beforeend', `
+    <section class="phone-marks" data-id="${escapeAttr(id)}" aria-labelledby="phone-subject-name">
+      <div class="phone-marks-nav">
+        <button type="button" class="ghost-button with-icon" data-action="phone-subjects">${iconHtml('lucide:chevron-left')}Subjects</button>
+        <button type="button" class="ghost-button" data-action="phone-details" aria-haspopup="dialog">More details</button>
+      </div>
+      <h2 id="phone-subject-name" tabindex="-1">${escapeHtml(subject.name)}</h2>
+      <p>${average === null ? 'No average yet' : `${average.toFixed(1)}% average · ${grade}`}</p>
+      <button type="button" class="primary-button with-icon" data-action="phone-add-mark">${iconHtml('plus')}Add mark</button>
+      ${marks.length ? marks.map(({ assessment, percent }) => `
+        <button class="phone-mark" type="button" data-action="phone-edit-mark" data-assessment-id="${escapeAttr(assessment.id)}" aria-haspopup="dialog">
+          <span><strong>${escapeHtml(assessment.name)}</strong><small>${formatDate(assessment.date)}${assessment.weight == null ? '' : ` · ${escapeHtml(String(assessment.weight))}% weight`}</small></span>
+          <span><strong>${percent.toFixed(1)}%</strong><small>${escapeHtml(String(assessment.score))} / ${escapeHtml(String(assessment.total))}</small></span>
+          ${iconHtml('pencil-simple')}
+        </button>`).join('') : '<p>No marks recorded yet.</p>'}
+    </section>`);
+}
+
 function renderSubjects() {
   if (!elements.subjectGrid) return;
+  const selected = phoneSubjectId();
   if (state.data.subjects.length === 0) {
     elements.subjectGrid.innerHTML = '<div class="empty-state">No subjects yet. Add a subject to start tracking results.</div>';
     return;
   }
 
   elements.subjectGrid.innerHTML = `<div class="v2-subject-list">${state.data.subjects.map(buildV2SubjectRow).join('')}</div>`;
+  if (selected) showPhoneSubject(selected);
 }
 
 function buildV2SubjectRow(subject) {
@@ -1157,6 +1195,7 @@ function buildV2SubjectRow(subject) {
   const hasTarget = Number.isFinite(subject.target);
   const targetMet = hasTarget && stats.average !== null && stats.average >= subject.target;
   const count = subject.assessments.length;
+  const latest = sortAssessments(subject.assessments).at(-1);
   const metaParts = [`${count} mark${count === 1 ? '' : 's'}`];
   if (hasTarget) {
     metaParts.push(
@@ -1173,6 +1212,7 @@ function buildV2SubjectRow(subject) {
       <span class="v2-subject-main">
         <span class="year-name"><span class="v2-subject-name">${escapeHtml(subject.name)}</span>${subjectYearHint(subject)}</span>
         <span class="v2-subject-meta">${metaParts.join(' · ')}</span>
+        ${latest ? `<span class="phone-latest">Latest: ${escapeHtml(String(latest.score))}/${escapeHtml(String(latest.total))} · ${escapeHtml(latest.name)}</span>` : ''}
       </span>
       <span class="v2-subject-progress" aria-hidden="true">
         <span class="v2-subject-fill" style="width:${average}%"></span>
@@ -1356,6 +1396,7 @@ function renderUpcomingDashboard() {
   renderInvitations();
   if (!elements.upcomingList) return;
   const upcoming = sortUpcoming(getVisibleUpcomingItems());
+  renderPhoneWork(upcoming);
   // In V2 the next assessment's row is hidden under the exam countdown, so show one more.
   const maxItems = document.getElementById('exam-countdown') ? 5 : 4;
   const canExpand = upcoming.length > maxItems;
@@ -1678,9 +1719,34 @@ function bindSubjectsEvents() {
 
   if (elements.subjectGrid) {
     elements.subjectGrid.addEventListener('click', (event) => {
-      const openButton = event.target.closest('[data-action="open-subject"]');
-      if (openButton) {
-        openSubjectModal(openButton.dataset.id);
+      const button = event.target.closest('[data-action]');
+      if (!button || state.viewYear) return;
+      const action = button.dataset.action;
+      if (action === 'open-subject') {
+        if (document.body.dataset.phonePage !== 'subjects' || !phoneMedia.matches) {
+          openSubjectModal(button.dataset.id);
+          return;
+        }
+        showPhoneSubject(button.dataset.id);
+        savePhoneHistory();
+        window.scrollTo(0, 0);
+        document.getElementById('phone-subject-name')?.focus({ preventScroll: true });
+        return;
+      }
+      const id = phoneSubjectId();
+      if (!id) return;
+      if (action === 'phone-subjects') {
+        showPhoneSubject(null);
+        savePhoneHistory();
+        elements.subjectGrid.querySelector(`[data-action="open-subject"][data-id="${CSS.escape(id)}"]`)?.focus();
+      } else if (action === 'phone-details') {
+        openSubjectModal(id);
+      } else if (action === 'phone-add-mark') {
+        openAssessmentModal(id);
+      } else if (action === 'phone-edit-mark') {
+        const subject = state.data.subjects.find((item) => item.id === id);
+        const edit = subject?.assessments.find((item) => item.id === button.dataset.assessmentId);
+        if (edit) openAssessmentModal(id, { edit });
       }
     });
   }

@@ -1,0 +1,116 @@
+.phone-latest,
+.phone-marks {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  :root[data-ui="v2"] body[data-phone-page="subjects"] .subjects-section {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  :root[data-ui="v2"] .subjects-section .section-eyebrow {
+    font-size: 24px;
+  }
+
+  :root[data-ui="v2"] .subjects-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  :root[data-ui="v2"] .subjects-toolbar :is(#subjects-order-open, #add-subject-open) {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 48px;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 15px;
+  }
+
+  :root[data-ui="v2"] .subjects-grid .v2-subject-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 16px 12px;
+    font-size: 16px;
+  }
+
+  :root[data-ui="v2"] .subjects-grid .v2-grade,
+  :root[data-ui="v2"] .v2-subject-main:has(.phone-latest) .v2-subject-meta {
+    display: none;
+  }
+
+  .phone-latest {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :root[data-ui="v2"] body[data-phone-page="subjects"] [data-view="dashboard"]:has(.phone-marks)
+    :is(#v2-stats, #week-summary, .dashboard-stack, .subjects-section > .section-header, .subjects-toolbar, .subjects-grid > .v2-subject-list) {
+    display: none;
+  }
+
+  body[data-phone-page="subjects"] .phone-marks {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-marks-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .phone-marks-nav button {
+    min-height: 48px;
+  }
+
+  .phone-marks h2 {
+    margin: 20px 0 4px;
+    font-size: 30px;
+    line-height: 1.15;
+  }
+
+  .phone-marks p {
+    margin: 0 0 20px;
+    color: var(--text-secondary);
+  }
+
+  .phone-marks > .primary-button {
+    width: 100%;
+    min-height: 56px;
+    margin-bottom: 18px;
+    font-size: 16px;
+  }
+
+  .phone-mark {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30%) auto;
+    align-items: center;
+    width: 100%;
+    padding: 16px 0;
+    gap: 12px;
+    border: 0;
+    border-top: 1px solid var(--card-border);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+  }
+
+  .phone-mark > span:nth-child(2) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-mark small {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+}

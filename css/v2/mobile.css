@@ -1,0 +1,156 @@
+@media not all and (max-width: 700px) {
+  .phone-only { display: none !important; }
+}
+
+@media (max-width: 700px) {
+  :root[data-ui="v2"] {
+    --phone-bottom: calc(74px + env(safe-area-inset-bottom));
+    scroll-padding-block: 68px var(--phone-bottom);
+  }
+
+  :root[data-ui="v2"] body { font-size: 16px; }
+  #achievement-toast:not(:empty) { bottom: calc(var(--phone-bottom) + 12px); }
+  #phone-title:focus, #phone-subject-name:focus { outline: none; }
+  :root[data-ui="v2"] .main { padding: 18px 16px calc(var(--phone-bottom) + 24px); }
+  :root[data-ui="v2"] .app-bar {
+    grid-template-areas: 'brand actions';
+    padding-top: env(safe-area-inset-top);
+  }
+
+  :root[data-ui="v2"] :is(.app-nav, .page-header, #settings-open, #achievements-open, #wrapped-open),
+  :root[data-ui="v2"] .subjects-section > .section-header,
+  :root[data-ui="v2"] body:has(.phone-marks) #phone-heading:has(+ .page-header + .view.is-active),
+  :root[data-ui="v2"] body.past-year #phone-heading,
+  :root[data-ui="v2"] body[data-phone-page="today"] :is(.subjects-section, #v2-stats, #week-summary),
+  :root[data-ui="v2"] body[data-phone-page="subjects"] :is(#phone-lessons, #phone-work),
+  :root[data-ui="v2"] .timetable-dashboard-card > :not(#division-setting, #year-review),
+  :root[data-ui="v2"] #upcoming-card {
+    display: none !important;
+  }
+
+  :root[data-ui="v2"] .timetable-dashboard-card { display: contents; }
+  :root[data-ui="v2"] .view[data-view="dashboard"].is-active {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+  }
+  :root[data-ui="v2"] body[data-phone-page="subjects"] #week-summary { margin: 0; }
+  #phone-heading { margin-bottom: 18px; }
+  #phone-title { font-size: 32px; letter-spacing: -.04em; line-height: 1.15; margin: 0; }
+  #phone-date { color: var(--text-secondary); font-size: 15px; margin-bottom: 3px; }
+  body:not([data-phone-page="today"]) #phone-date { display: none; }
+
+  :root[data-ui="v2"] :is(#phone-nav, #phone-sheet, #phone-planner, #phone-work) button {
+    border: none;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    min-height: 48px;
+    font: inherit;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  #phone-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--card-border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+  }
+  :root[data-ui="v2"] #phone-nav button {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 62px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 14px;
+  }
+  #phone-nav i { display: grid; place-items: center; width: 42px; height: 30px; font-size: 22px; border-radius: 14px; }
+  :root[data-ui="v2"] #phone-nav [aria-current] { color: var(--text-primary); }
+  #phone-nav [aria-current] i { background: var(--accent-control); }
+  #phone-nav [data-phone-menu="add"] i { background: var(--accent); color: var(--accent-contrast, white); }
+  .past-year #phone-nav [data-phone-menu="add"] { visibility: hidden; }
+  #phone-planner:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--bg-depth);
+    margin-top: 16px;
+    border-radius: 14px;
+    padding: 4px;
+  }
+  :root[data-ui="v2"] #phone-planner [aria-pressed="true"] {
+    border-radius: 11px;
+    background: var(--bg-secondary);
+    font-weight: 600;
+  }
+
+  #phone-work header, #phone-sheet header, .phone-task {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #phone-work h2, #phone-sheet h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+  #phone-work header { min-height: 48px; }
+  #phone-work p { color: var(--text-secondary); margin: 0; }
+  .phone-task { border-top: 1px solid var(--card-border); }
+  .phone-task button:first-child, #phone-sheet header button { width: 48px; flex: none; }
+  .phone-task i, #phone-sheet i { font-size: 21px; }
+  :root[data-ui="v2"] .phone-task button:last-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(34%);
+    column-gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding-block: 12px;
+    text-align: left;
+  }
+  .phone-task small, .phone-task span { color: var(--text-secondary); font-size: 14px; grid-column: 1; }
+  .phone-task span { grid-area: 1 / 2 / 3; align-self: center; text-align: right; }
+  .phone-task .is-overdue { color: var(--danger); }
+
+  body:has(#phone-sheet[open]) { overflow: hidden; }
+  #phone-sheet {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: none;
+    border-radius: 24px 24px 0 0;
+    padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+  #phone-sheet::backdrop { background: rgb(0 0 0 / 48%); }
+  :root[data-ui="v2"] #phone-options button {
+    display: grid;
+    grid-template-columns: 24px 1fr 24px;
+    width: 100%;
+    min-height: 60px;
+    align-items: center;
+    text-align: left;
+    gap: 14px;
+    border-top: 1px solid var(--card-border);
+  }
+  #phone-options i:last-child { color: var(--text-tertiary); font-size: 17px; }
+  :root[data-ui="v2"] :is(#phone-nav, #phone-options, #phone-work) button:active { background: var(--bg-hover); }
+
+  :root[data-ui="v2"] :is(.app-actions, .modal, .view) :is(.ghost-button, .primary-button, .icon-button, .profile-menu-action),
+  :root[data-ui="v2"] :is(#auth-button, #notifications-open) { min-height: 48px; min-width: 48px; }
+  :root[data-ui="v2"] .modal .field :is(input, textarea, select) { font-size: 16px; min-height: 48px; }
+  :root[data-ui="v2"] :is(#assessment-form, #upcoming-form) > .form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    background: var(--bg-secondary);
+  }
+  :root[data-ui="v2"] :is(#assessment-form, #upcoming-form) .primary-button { min-height: 56px; white-space: normal; }
+}

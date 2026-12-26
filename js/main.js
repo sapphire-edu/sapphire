@@ -31,3 +31,4 @@ bindChartsEvents();
 bindSchoolYear();
 bindYearSetup();
 bindGradebookYear();
+bindPhone();

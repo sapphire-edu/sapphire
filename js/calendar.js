@@ -14,6 +14,47 @@ const calendarTodayButton = document.getElementById('calendar-today');
 const calendarAddButton = document.getElementById('calendar-add');
 
 const calendarAgenda = document.getElementById('calendar-agenda');
+const phoneWeek = document.getElementById('phone-week');
+
+// Keep one set of day buttons, filters and agenda actions across both layouts.
+function bindPhoneWeek() {
+  if (!phoneWeek) return;
+  const card = elements.calendarGrid.closest('.calendar-card');
+  card.querySelector('.calendar-v2-heading').append(phoneWeek);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'ghost-button';
+  toggle.setAttribute('aria-controls', 'calendar-grid');
+  phoneWeek.append(toggle);
+  let expanded = false;
+  function syncMode() {
+    const week = phoneMedia.matches && !expanded;
+    card.classList.toggle('is-phone-week', week);
+    toggle.textContent = expanded ? 'Week' : 'Month';
+    toggle.setAttribute('aria-label', expanded ? 'Show selected week' : 'Show full month');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    elements.calendarPrev.setAttribute('aria-label', week ? 'Previous week' : 'Previous month');
+    elements.calendarNext.setAttribute('aria-label', week ? 'Next week' : 'Next month');
+  }
+  toggle.addEventListener('click', () => {
+    expanded = !expanded;
+    syncMode();
+  });
+  phoneMedia.addEventListener('change', syncMode);
+  syncMode();
+}
+
+function stepCalendar(direction) {
+  if (elements.calendarGrid?.closest('.is-phone-week')) {
+    const next = addDays(calendarDateFromKey(calendarState.selected), direction * 7);
+    selectCalendarDay(dateKeyFromParts(next.getFullYear(), next.getMonth(), next.getDate()));
+    return;
+  }
+  const nextMonth = new Date(calendarState.year, calendarState.month + direction, 1);
+  calendarState.year = nextMonth.getFullYear();
+  calendarState.month = nextMonth.getMonth();
+  renderCalendar();
+}
 
 function renderCalendar() {
   if (!elements.calendarGrid || !elements.calendarMonth) return;
@@ -63,11 +104,7 @@ function selectCalendarDay(dateKey, options = {}) {
 }
 
 function openCalendarAddUpcoming(dateKey) {
-  openUpcomingModal();
-  const dateInput = elements.upcomingForm?.querySelector('input[name="upcomingDate"]');
-  if (dateInput && dateKey && elements.upcomingModal?.classList.contains('is-open')) {
-    dateInput.value = dateKey;
-  }
+  openUpcomingModal({ date: dateKey });
 }
 
 function calendarEventTypeLabel(event) {
@@ -292,12 +329,15 @@ function renderCalendarV2(year, month, activeFilter) {
   const busyWeeks = activeFilter === 'homework' ? {} : buildCalendarBusyWeeks(eventsByDate);
   let busyWeekCount = 0;
   let busyWeek = null;
+  const selectedMonday = calendarWeekStartKey(selected);
+  let inSelectedWeek = false;
 
   for (let index = 0; index < weeks * 7; index += 1) {
     const cellDate = new Date(year, month, index - startOffset + 1);
     const dateKey = dateKeyFromParts(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate());
     const isWeekStart = index % 7 === 0;
     if (isWeekStart) {
+      inSelectedWeek = dateKey === selectedMonday;
       busyWeek = busyWeeks[dateKey] || null;
       if (busyWeek) busyWeekCount += 1;
       cells.push(buildCalendarWeekGutterV2(busyWeek));
@@ -323,7 +363,7 @@ function renderCalendarV2(year, month, activeFilter) {
     const ariaLabel = `${dayLabel}${isToday ? ', today' : ''}${events.length ? `, ${events.length} item${events.length === 1 ? '' : 's'}` : ''}${busyAria}`;
 
     cells.push(`
-      <div class="calendar-cell calendar-v2-cell${isMuted ? ' is-muted' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${isWeekend ? ' is-weekend' : ''}${events.length ? ' has-events' : ''}" data-calendar-date="${dateKey}">
+      <div class="calendar-cell calendar-v2-cell${inSelectedWeek ? ' in-selected-week' : ''}${isMuted ? ' is-muted' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${isWeekend ? ' is-weekend' : ''}${events.length ? ' has-events' : ''}" data-calendar-date="${dateKey}">
         <button class="calendar-day calendar-v2-day" type="button" data-calendar-date="${dateKey}" aria-label="${ariaLabel}" aria-pressed="${isSelected ? 'true' : 'false'}" tabindex="${isSelected ? '0' : '-1'}">${cellDate.getDate()}</button>
         ${events.length ? `
           <div class="calendar-events calendar-v2-events">
@@ -463,27 +503,9 @@ function bindCalendarEvents() {
     });
   }
 
-  if (elements.calendarPrev) {
-    elements.calendarPrev.addEventListener('click', () => {
-      calendarState.month -= 1;
-      if (calendarState.month < 0) {
-        calendarState.month = 11;
-        calendarState.year -= 1;
-      }
-      renderCalendar();
-    });
-  }
-
-  if (elements.calendarNext) {
-    elements.calendarNext.addEventListener('click', () => {
-      calendarState.month += 1;
-      if (calendarState.month > 11) {
-        calendarState.month = 0;
-        calendarState.year += 1;
-      }
-      renderCalendar();
-    });
-  }
+  if (elements.calendarGrid) bindPhoneWeek();
+  elements.calendarPrev?.addEventListener('click', () => stepCalendar(-1));
+  elements.calendarNext?.addEventListener('click', () => stepCalendar(1));
 
   if (calendarTodayButton) {
     calendarTodayButton.addEventListener('click', () => selectCalendarDay(today));

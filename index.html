@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark" data-ui="v2">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <link rel="icon" href="favicon.png" />
@@ -44,6 +44,10 @@
     <link rel="stylesheet" href="css/v2/school-year.css" />
     <link rel="stylesheet" href="css/v2/pickers.css" />
     <link rel="stylesheet" href="css/v2/achievements.css" />
+    <link rel="stylesheet" href="css/v2/mobile.css" />
+    <link rel="stylesheet" href="css/v2/mobile-lessons.css" />
+    <link rel="stylesheet" href="css/v2/mobile-subjects.css" />
+    <link rel="stylesheet" href="css/v2/mobile-calendar.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -184,6 +188,14 @@
       </header>
 
       <main class="main">
+        <div class="phone-only" id="phone-heading">
+          <div id="phone-date"></div>
+          <h1 id="phone-title" tabindex="-1">Today</h1>
+          <div id="phone-planner" role="group" aria-label="Planner view" hidden>
+            <button type="button" data-phone-go="calendar">Calendar</button>
+            <button type="button" data-phone-go="timetable">Timetable</button>
+          </div>
+        </div>
         <header class="page-header">
           <div>
             <div class="section-eyebrow">Welcome back</div>
@@ -201,6 +213,8 @@
           </div>
         </header>
         <section class="view is-active" data-view="dashboard">
+          <div class="phone-only" id="phone-lessons"></div>
+          <section class="phone-only" id="phone-work" aria-label="Schoolwork"></section>
           <section id="past-gradebook" hidden></section>
           <section class="v2-stats v2-only" id="v2-stats" aria-label="Overview"></section>
           <section class="week-summary v2-only" id="week-summary" aria-label="This week" hidden></section>
@@ -572,6 +586,7 @@
         </section>
 
         <section class="view" data-view="calendar">
+          <div class="phone-only" id="phone-week"></div>
           <section class="card calendar-card glow-soft">
             <div class="calendar-header">
               <div>
@@ -658,6 +673,7 @@
         </section>
 
         <section class="view" data-view="timetable">
+          <div class="phone-only" id="phone-day"></div>
           <section
             class="card timetable-card glow-soft"
             id="timetable-import-card"
@@ -890,6 +906,19 @@
           </section>
         </section>
       </main>
+      <nav class="phone-only" id="phone-nav" aria-label="Main">
+        <button type="button" data-phone-go="today"><i class="ph lu lu-house" aria-hidden="true"></i>Today</button>
+        <button type="button" data-phone-go="subjects"><i class="ph lu lu-book-open" aria-hidden="true"></i>Subjects</button>
+        <button type="button" data-phone-menu="add" aria-haspopup="dialog"><i class="ph lu lu-plus" aria-hidden="true"></i>Add</button>
+        <button type="button" data-phone-go="planner"><i class="ph lu lu-calendar-days" aria-hidden="true"></i>Planner</button>
+        <button type="button" data-phone-menu="more" aria-haspopup="dialog"><i class="ph lu lu-ellipsis" aria-hidden="true"></i>More</button>
+      </nav>
+      <dialog id="phone-sheet" aria-labelledby="phone-sheet-title">
+        <header><h2 id="phone-sheet-title"></h2>
+          <button type="button" aria-label="Close"><i class="ph lu lu-x" aria-hidden="true"></i></button>
+        </header>
+        <div id="phone-options"></div>
+      </dialog>
 
     </div>
 
@@ -2596,6 +2625,7 @@
     <script defer src="js/shared-calendars.js"></script>
     <script defer src="js/onboarding.js"></script>
     <script defer src="js/state.js"></script>
+    <script defer src="js/mobile.js"></script>
     <script defer src="js/main.js"></script>
   </body>
 </html>

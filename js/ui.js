@@ -38,7 +38,7 @@ function initTabs() {
   if (!elements.navItems || elements.navItems.length === 0) return;
   const saved = safeGetItem(TAB_KEY);
   const initial = saved && document.querySelector(`[data-view="${saved}"]`) ? saved : 'dashboard';
-  setActiveTab(initial);
+  setActiveTab(phoneMedia.matches ? 'dashboard' : initial);
   elements.navItems.forEach((button) => {
     button.addEventListener('click', () => setActiveTab(button.dataset.tab));
   });
@@ -54,7 +54,7 @@ function revealNavItem(button) {
   else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
 }
 
-function setActiveTab(tab) {
+function setActiveTab(tab, phonePage) {
   if (state.viewYear && tab !== 'dashboard') {
     state.viewYear = null;
     renderGradebookYear();
@@ -72,7 +72,8 @@ function setActiveTab(tab) {
   elements.views.forEach((view) => {
     view.classList.toggle('is-active', view.dataset.view === tab);
   });
-  safeSetItem(TAB_KEY, tab);
+  if (phoneMedia.matches) syncPhonePage(tab, phonePage);
+  else safeSetItem(TAB_KEY, tab);
   if (tab === 'leaderboard') {
     loadLeaderboardRankBaseline();
     fetchLeaderboard();

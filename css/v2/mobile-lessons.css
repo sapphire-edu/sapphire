@@ -1,0 +1,100 @@
+@media (max-width: 700px) {
+  :root[data-ui="v2"] .view[data-view="timetable"] :is(.timetable-week-card, #timetable-tab-today-card),
+  :root[data-ui="v2"] #phone-day:empty {
+    display: none;
+  }
+
+  /* Keep due work between the next bell and the rest of the day. */
+  :root[data-ui="v2"] #phone-lessons:not([hidden]) {
+    display: contents;
+  }
+
+  #phone-lessons.is-finished .phone-lesson-hero { order: 1; }
+  .phone-lesson-rest { order: 2; }
+
+  :is(#phone-lessons, #phone-day) {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(#phone-lessons, #phone-day) h2 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+
+  :is(#phone-lessons, #phone-day) button {
+    min-width: 48px;
+    min-height: 48px;
+    border: 0;
+    border-radius: 12px;
+    padding: 0 12px;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .phone-lesson-intro, .phone-lesson-intro .summer-break {
+    display: grid;
+    gap: 12px;
+  }
+
+  .phone-lesson-intro .summer-sun, .phone-lesson-intro div:empty { display: none; }
+  .phone-lesson-intro select { min-height: 48px; font-size: 16px; }
+
+  .phone-lesson-hero {
+    padding: 18px;
+    border-inline-start: 5px solid var(--lesson-colour);
+    background: color-mix(in srgb, var(--lesson-colour) 12%, var(--card-surface));
+    border-radius: 4px 20px 20px 4px;
+  }
+
+  #phone-lessons .phone-lesson-hero h2 {
+    font-size: clamp(26px, 7vw, 32px);
+    letter-spacing: -0.035em;
+    margin-block: 18px 6px;
+  }
+
+  .phone-lesson-hero > div, .phone-day-nav, .phone-day-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .phone-lesson-hero > div { flex-wrap: wrap; }
+  .phone-day-nav, .phone-day-actions { margin-bottom: 12px; text-align: center; }
+  .phone-day-actions { font-size: 14px; }
+  #phone-day .phone-day-nav button { font-size: 24px; }
+
+  .phone-lesson-list {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+  }
+
+  .phone-lesson-list li:has(span) {
+    display: grid;
+    grid-template-columns: 3.2em minmax(0, 1fr) fit-content(28%);
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--card-border);
+  }
+
+  .phone-lesson-list li[aria-current="time"] {
+    background: color-mix(in srgb, var(--lesson-colour) 10%, transparent);
+  }
+
+  .phone-lesson-list li > span:nth-child(2) {
+    border-inline-start: 3px solid var(--lesson-colour);
+    padding-inline-start: 10px;
+  }
+
+  .phone-lesson-list small {
+    display: block;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+}

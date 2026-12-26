@@ -3,6 +3,8 @@
 let timetableTodayProgressInterval = null;
 
 let activeTimetableClassKey = null;
+let phoneTimetableDate = '';
+let phoneLessonMinute = '';
 
 // The today panel appears on the dashboard and at the top of the timetable tab.
 function isDashboardTabActive() {
@@ -45,9 +47,17 @@ function syncTimetableTodayProgressTicker() {
 
 function renderTodayTimetablePanelFromState() {
   if (!elements.timetableTodayList) return;
+  const clock = schoolClock();
+  if (phoneMedia.matches) {
+    // The phone countdown changes only at minute boundaries. Keep controls mounted between ticks.
+    if (phoneLessonMinute !== Math.floor(clock.getTime() / 60000)) {
+      renderPhoneLessons(state.data.timetable, clock);
+    }
+    return;
+  }
   const timetable = normalizeTimetableData(state.data.timetable);
   const currentWeekType = getCurrentTimetableWeekType(timetable);
-  renderTodayTimetablePanel(timetable, currentWeekType, schoolClock());
+  renderTodayTimetablePanel(timetable, currentWeekType, clock);
 }
 
 function setTimetableClassMessage(message) {
@@ -785,6 +795,7 @@ function renderTimetable() {
   const templates = buildTimetableTemplates(timetable);
   const weekLessons = templates.weeks[selectedWeekType];
   renderTodayTimetablePanel(timetable, currentWeekType, nowDate, templates);
+  if (phoneMedia.matches) renderPhoneLessons(timetable, nowDate, templates);
 
   if (elements.timetableWeekTitle) {
     elements.timetableWeekTitle.textContent = selectedWeekControl === 'current'
@@ -1081,6 +1092,87 @@ function renderTodayTimetablePanel(
     ${progressHtml}
   `;
   targets.forEach(({ list }) => { list.innerHTML = panelHtml; });
+}
+
+function phoneLessonRows(lessons, timetable, current = null) {
+  return lessons.map((lesson) => {
+    const { displayName, color } = resolveTimetableLessonPresentation(lesson, timetable);
+    const detail = [lesson.teacher, lesson.classCode].filter(Boolean).map(escapeHtml).join(' · ');
+    return `<li style="--lesson-colour:${safeColor(color)}"${current === lesson ? ' aria-current="time"' : ''}>
+      <span>${formatMinutesLabel(lesson.startMinutes)}<small>${formatMinutesLabel(lesson.endMinutes)}</small></span>
+      <span><strong>${escapeHtml(displayName)}</strong><small>${detail}</small></span>
+      <span>${escapeHtml(lesson.room)}</span>
+    </li>`;
+  }).join('');
+}
+
+function renderPhoneLessons(timetable, clock, templates) {
+  const panel = document.getElementById('phone-lessons');
+  if (!panel) return;
+  phoneLessonMinute = Math.floor(clock.getTime() / 60000);
+  renderPhoneTimetableDay(timetable, clock, templates);
+  const date = schoolDate(clock);
+  const minutes = getTimeMinutesWithSeconds(clock);
+  const holiday = summerBreak(date);
+  const preview = templatesOnly(timetable);
+  // Never present a repeating template as a confirmed class on a day without imported events.
+  const next = !preview && timetable.lessons.find((lesson) =>
+    lesson.dateKey === date ? lesson.endMinutes > minutes : lesson.dateKey > date && !summerBreak(lesson.dateKey));
+  panel.classList.toggle('is-finished', Boolean(next && next.dateKey !== date));
+  if (!next) {
+    const setup = !timetable.lessons.length || (preview && !holiday);
+    panel.innerHTML = `<div class="phone-lesson-intro"><h2></h2><div></div>
+      <button type="button" data-phone-go="timetable">${setup ? 'Set up timetable' : 'View timetable'}</button></div>`;
+    const title = panel.querySelector('h2');
+    if (holiday) renderSummerBreak([{ title, list: title.nextElementSibling }]);
+    else title.textContent = setup ? 'Add your classes' : 'No more scheduled classes';
+    return;
+  }
+  const sameDay = next.dateKey === date;
+  const active = sameDay && next.startMinutes <= minutes;
+  const label = sameDay
+    ? active ? `${formatDurationLabel(Math.ceil(next.endMinutes - minutes))} left` : `Next in ${formatDurationLabel(Math.ceil(next.startMinutes - minutes))}`
+    : parseDateKeyLocal(next.dateKey).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' });
+  const { displayName, color } = resolveTimetableLessonPresentation(next, timetable);
+  const remaining = timetable.lessons.filter((lesson) => lesson.dateKey === next.dateKey && lesson.startMinutes > next.startMinutes);
+  panel.innerHTML = `
+    <div class="phone-lesson-hero" style="--lesson-colour:${safeColor(color)}">
+      <div><strong>${label}</strong><span>Week ${next.weekType}</span></div>
+      <h2>${escapeHtml(displayName)}</h2>
+      <div><span>${formatMinutesLabel(next.startMinutes)} – ${formatMinutesLabel(next.endMinutes)}</span><strong>${escapeHtml(next.room)}</strong></div>
+    </div>
+    ${remaining.length ? `<div class="phone-lesson-rest"><h2>${sameDay ? 'Later today' : 'Then'}</h2>
+      <ol class="phone-lesson-list">${phoneLessonRows(remaining, timetable)}</ol></div>` : ''}`;
+}
+
+function renderPhoneTimetableDay(timetable, clock, templates) {
+  const panel = document.getElementById('phone-day');
+  if (!panel) return;
+  if (!timetable.lessons.length) {
+    panel.replaceChildren();
+    return;
+  }
+  if (!panel.firstElementChild) {
+    panel.innerHTML = `<div class="phone-day-nav">
+      <button type="button" data-day-step="-1" aria-label="Previous day">‹</button>
+      <h2 aria-live="polite"></h2>
+      <button type="button" data-day-step="1" aria-label="Next day">›</button>
+    </div><div class="phone-day-actions">
+      <button type="button" data-day-step="0">Today</button>
+      <span></span><button type="button" data-day-swap>Swap A/B</button>
+    </div><ol class="phone-lesson-list"></ol>`;
+  }
+  const key = phoneTimetableDate || schoolDate(clock);
+  const day = parseDateKeyLocal(key);
+  const week = getWeekTypeForMonday(getMondayOfWeek(day), timetable);
+  const preview = templatesOnly(timetable) || summerBreak(key);
+  const lessons = preview
+    ? (templates || buildTimetableTemplates(timetable)).weeks[week][getDayIndexFromDateKey(key)] || []
+    : timetable.lessons.filter((lesson) => lesson.dateKey === key);
+  const current = !preview && key === schoolDate(clock) ? findCurrentLesson(lessons, getTimeMinutesWithSeconds(clock)) : null;
+  panel.querySelector('h2').textContent = day.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+  panel.querySelector('.phone-day-actions span').textContent = `${preview ? 'Saved template · ' : ''}Week ${week}`;
+  panel.querySelector('ol').innerHTML = lessons.length ? phoneLessonRows(lessons, timetable, current) : '<li>No classes</li>';
 }
 
 function buildLessonCardHtml(lesson, timetable = state.data.timetable, options = {}) {
@@ -1592,6 +1684,16 @@ function formatDurationLabel(totalMinutes) {
 }
 
 function bindTimetableEvents() {
+  document.getElementById('phone-day')?.addEventListener('click', (event) => {
+    if (event.target.closest('[data-day-swap]')) return elements.timetableSwapWeeks?.click();
+    const button = event.target.closest('[data-day-step]');
+    if (!button) return;
+    const step = Number(button.dataset.dayStep);
+    const clock = schoolClock();
+    const day = phoneTimetableDate ? parseDateKeyLocal(phoneTimetableDate) : clock;
+    phoneTimetableDate = step ? schoolDate(addDays(day, step)) : '';
+    renderPhoneTimetableDay(state.data.timetable, clock);
+  });
   document.getElementById('division-setting').addEventListener('click', () => {
     safeRemoveItem('sapphire-nsw-division');
     renderTimetable();

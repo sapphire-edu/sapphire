@@ -435,6 +435,96 @@ async function checkBoardBadges(page) {
   })()`);
 }
 
+async function checkPhone(page, origin) {
+  async function resize(width, height = 800) {
+    await page.client.send('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: 1, mobile: true,
+    }, page.session);
+    await page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+  }
+  await page.navigate(`${origin}/__blank`);
+  await page.waitFor('phone seed', 'document.title === "seed"');
+  await page.evaluate(`localStorage.clear(); localStorage.setItem('${STORAGE_KEY}', ${JSON.stringify(JSON.stringify(gradebook()))})`);
+  await resize(390);
+  await page.navigate(`${origin}/index.html`);
+  await page.waitFor('phone launch', 'document.readyState === "complete" && document.body.dataset.phonePage === "today"');
+  await page.evaluate(`(() => {
+    document.querySelector('#phone-nav [data-phone-go="subjects"]').click();
+    document.querySelector('[data-action="open-subject"][data-id="benign-subject"]').click();
+    document.querySelector('[data-action="phone-add-mark"]').click();
+    const form = elements.assessmentForm;
+    form.elements.assessment.value = 'Practical';
+    form.elements.score.value = 8;
+    form.elements.total.value = 10;
+    form.requestSubmit();
+    if (!document.querySelector('.phone-mark')?.textContent.includes('80.0%')) throw Error('Missing phone mark');
+    cloudState.user = { id: 'qa' };
+    cloudState.cloudReady = true;
+    document.querySelector('[data-phone-menu="add"]').click();
+    document.querySelectorAll('#phone-options button')[1].click();
+    const fields = elements.upcomingForm.elements;
+    if (!assessmentPicker.hidden || fields.subjectId.value !== 'benign-subject' || fields.upcomingType.value !== 'homework')
+      throw Error('Incorrect homework defaults or sharing enabled');
+    cloudState.user = null;
+    cloudState.cloudReady = false;
+    fields.upcomingName.value = 'Read chapter 2';
+    elements.upcomingForm.requestSubmit();
+    history.back();
+  })()`);
+  await page.waitFor('back to subjects', `document.body.dataset.phonePage === 'subjects' && !phoneSubjectId()`);
+  await page.evaluate(`(() => {
+    document.querySelector('[data-phone-go="today"]').click();
+    document.querySelector('.phone-task [aria-label="Complete homework: Read chapter 2"]').click();
+    elements.confirmAccept.click();
+  })()`);
+  await page.waitFor('completed homework', `!document.querySelector('.phone-task') && !state.data.subjects[1].upcoming.length`);
+  await page.evaluate(`(() => {
+    document.querySelector('[data-phone-go="planner"]').click();
+    selectCalendarDay('2099-12-30');
+    elements.calendarNext.click();
+    if (calendarState.selected !== '2100-01-06') throw Error('Week navigation failed at year boundary');
+    document.querySelector('#phone-week button').click();
+    if (elements.calendarGrid.closest('.is-phone-week')) throw Error('Month did not expand');
+    document.querySelector('#phone-week button').click();
+    document.querySelector('[data-phone-menu="add"]').click();
+    document.querySelectorAll('#phone-options button')[2].click();
+    elements.upcomingForm.elements.upcomingName.value = 'Project';
+  })()`);
+  await resize(701, 390);
+  await resize(320, 480);
+  await page.evaluate(`(() => {
+    const form = elements.upcomingForm;
+    if (!elements.upcomingModal.classList.contains('is-open') || form.elements.upcomingName.value !== 'Project' ||
+        form.elements.upcomingDate.value !== '2100-01-06') throw Error('Lost selected date or editor on resize');
+    form.requestSubmit();
+    if (!calendarAgenda.textContent.includes('Project')) throw Error('Missing scheduled assessment');
+  })()`);
+  for (const width of [320, 390, 430, 700, 701, 1280]) {
+    await resize(width);
+    await page.evaluate(`(() => {
+      const mobile = innerWidth <= 700;
+      if (Boolean(document.querySelector('#phone-nav').offsetHeight) !== mobile) throw Error('Wrong navigation at ' + innerWidth);
+      if (mobile) {
+        for (const route of ['today', 'subjects', 'calendar', 'timetable', 'analytics', 'leaderboard']) {
+          navigatePhone(route);
+          if (document.documentElement.scrollWidth > innerWidth) throw Error(route + ' overflow at ' + innerWidth);
+        }
+      }
+    })()`);
+  }
+  await page.navigate(`${origin}/__blank`);
+  await page.waitFor('desktop reload seed', 'document.title === "seed"');
+  await page.navigate(`${origin}/index.html`);
+  await page.waitFor('desktop reload', 'document.readyState === "complete" && document.title === "Sapphire"');
+  await page.evaluate(`(() => {
+    const marks = state.data.subjects.flatMap(subject => subject.assessments);
+    const work = getUpcomingAssessments();
+    if (marks.length !== 1 || marks[0].name !== 'Practical' || work.length !== 1 || work[0].name !== 'Project' ||
+        work[0].type !== 'assessment' || !document.querySelector('[data-view="dashboard"].is-active'))
+      throw Error('Phone edits or desktop tab not preserved');
+  })()`);
+}
+
 async function run({ chromium, debug, keep }) {
   const server = await startServer();
   const { port } = server.address();
@@ -832,6 +922,7 @@ async function run({ chromium, debug, keep }) {
     await checkAchievements(page);
     await checkWrapped(page);
     await checkBoardBadges(page);
+    await checkPhone(page, origin);
 
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);

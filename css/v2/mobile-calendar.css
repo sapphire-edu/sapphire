@@ -1,0 +1,112 @@
+/* Reuse the month grid for a Monday–Sunday strip, including adjacent months. */
+@media (max-width: 700px) {
+  :root[data-ui="v2"] .calendar-v2-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    flex-basis: 100%;
+    column-gap: 8px;
+  }
+
+  :root[data-ui="v2"] #phone-week {
+    grid-area: 1 / 2;
+  }
+
+  :root[data-ui="v2"] .calendar-v2-title {
+    font-size: 21px;
+    white-space: normal;
+  }
+
+  :root[data-ui="v2"] .calendar-v2-summary {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-ui="v2"] .calendar-card .calendar-header button {
+    min-height: 48px;
+    min-width: 48px;
+  }
+
+  :root[data-ui="v2"] .calendar-header .calendar-controls {
+    height: auto;
+  }
+
+  :root[data-ui="v2"] .calendar-header #shared-open {
+    order: 0;
+  }
+
+  :root[data-ui="v2"] .calendar-card .calendar-header .calendar-type-filter {
+    flex-basis: 100%;
+  }
+
+  :root[data-ui="v2"] .calendar-type-filter-button {
+    flex: 1 1 auto;
+    padding: 0 4px;
+    font-size: 14px;
+  }
+
+  /* The agenda has its own Add action for the selected date. */
+  :root[data-ui="v2"] #calendar-add,
+  :root[data-ui="v2"] .is-phone-week .calendar-v2-summary,
+  :root[data-ui="v2"] .is-phone-week .calendar-weekdays .calendar-v2-week-head,
+  :root[data-ui="v2"] .is-phone-week .calendar-v2-week,
+  :root[data-ui="v2"] .is-phone-week .calendar-cell:not(.in-selected-week) {
+    display: none;
+  }
+
+  :root[data-ui="v2"] .is-phone-week :is(.calendar-weekdays, .calendar-grid) {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border: 0;
+    background: none;
+    gap: 0;
+  }
+
+  :root[data-ui="v2"] .is-phone-week .calendar-weekdays span {
+    font-size: 13px;
+  }
+
+  :root[data-ui="v2"] .is-phone-week .calendar-grid {
+    grid-auto-rows: 62px;
+  }
+
+  :root[data-ui="v2"] .is-phone-week .calendar-cell {
+    background: none;
+    padding-inline: 0;
+  }
+
+  :root[data-ui="v2"] .calendar-card .calendar-grid .calendar-v2-day {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    width: min(100%, 28px);
+    height: 28px;
+  }
+
+  :root[data-ui="v2"] .is-phone-week .calendar-grid .calendar-v2-day {
+    width: min(100%, 38px);
+    height: 38px;
+    font-size: 16px;
+  }
+
+  :root[data-ui="v2"] .is-phone-week .calendar-cell.is-muted .calendar-v2-dots {
+    opacity: 1;
+  }
+
+  :root[data-ui="v2"] .calendar-card .calendar-agenda {
+    padding: 16px 0 0;
+    margin-top: 8px;
+    border: none;
+    border-top: 1px solid var(--card-border);
+    border-radius: 0;
+    background: none;
+  }
+
+  :root[data-ui="v2"] .calendar-agenda button {
+    min-height: 48px;
+  }
+
+  :root[data-ui="v2"] .calendar-agenda :is(.calendar-v2-agenda-name, .calendar-v2-next-name) {
+    font-size: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
