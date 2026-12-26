@@ -446,10 +446,30 @@ async function checkPhone(page, origin) {
   await page.waitFor('phone seed', 'document.title === "seed"');
   await page.evaluate(`localStorage.clear(); localStorage.setItem('${STORAGE_KEY}', ${JSON.stringify(JSON.stringify(gradebook()))})`);
   await resize(390);
+  await page.client.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  }, page.session);
   await page.navigate(`${origin}/index.html`);
   await page.waitFor('phone launch', 'document.readyState === "complete" && document.body.dataset.phonePage === "today"');
   await page.evaluate(`(() => {
+    const heading = document.querySelector('#phone-work h2');
+    for (const mode of ['dark', 'light']) {
+      setTheme(mode);
+      const expected = getComputedStyle(document.body).getPropertyValue('--text-primary').trim();
+      const probe = document.createElement('span');
+      probe.style.color = expected;
+      heading.append(probe);
+      if (getComputedStyle(heading).color !== getComputedStyle(probe).color)
+        throw Error('Stale phone text colour after switching to ' + mode);
+      probe.remove();
+    }
     document.querySelector('#phone-nav [data-phone-go="subjects"]').click();
+    document.getElementById('add-subject-open').click();
+    const panel = document.querySelector('#add-subject-modal .modal-panel');
+    if (panel.offsetWidth !== innerWidth || panel.offsetHeight !== innerHeight || !document.querySelector('.layout').inert)
+      throw Error('Subject creation did not take over the phone screen');
+    panel.querySelector('.modal-header button').click();
+    if (document.querySelector('.layout').inert) throw Error('Phone screen still inert after returning');
     document.querySelector('[data-action="open-subject"][data-id="benign-subject"]').click();
     document.querySelector('[data-action="phone-add-mark"]').click();
     const form = elements.assessmentForm;

@@ -4,6 +4,42 @@ const phoneSheet = document.getElementById('phone-sheet');
 const phoneTitles = { today: 'Today', subjects: 'Subjects', calendar: 'Planner', timetable: 'Planner', analytics: 'Analytics', leaderboard: 'Leaderboard' };
 let phonePlanner = 'calendar';
 let phoneWorkExpanded = false;
+const phoneScreens = [];
+
+function syncPhoneScreens() {
+  const top = phoneMedia.matches ? phoneScreens.at(-1) : null;
+  document.querySelector('.layout').inert = Boolean(top);
+  for (const screen of phoneScreens) {
+    screen.panel.inert = Boolean(top && screen !== top);
+    if (screen !== top) {
+      screen.watcher?.destroy();
+      screen.watcher = null;
+    }
+  }
+  if (top?.back && !top.watcher && window.CloseWatcher) {
+    top.watcher = new CloseWatcher();
+    top.watcher.onclose = () => top.back.click();
+  }
+}
+
+function enterPhoneScreen(panel) {
+  const back = panel.querySelector('.modal-header > .icon-button');
+  phoneScreens.push({ panel, back, origin: document.activeElement });
+  syncPhoneScreens();
+  if (!phoneMedia.matches) return;
+  panel.querySelector('.modal-panel').scrollTop = 0;
+  back?.focus({ preventScroll: true });
+}
+
+function leavePhoneScreen(panel) {
+  const index = phoneScreens.findIndex(screen => screen.panel === panel);
+  if (index < 0) return;
+  const [screen] = phoneScreens.splice(index, 1);
+  screen.watcher?.destroy();
+  panel.inert = false;
+  syncPhoneScreens();
+  if (phoneMedia.matches && index === phoneScreens.length) screen.origin?.focus({ preventScroll: true });
+}
 
 function syncPhonePage(tab, page) {
   const dashboard = page === 'subjects' || state.viewYear ? 'subjects' : 'today';
@@ -57,7 +93,7 @@ function renderPhoneWork(upcoming) {
   work.innerHTML = `<header><h2>Due work</h2>${upcoming.length > count ? `
     <button type="button" aria-expanded="${phoneWorkExpanded}">${phoneWorkExpanded ? 'Show less' : 'See all'}</button>` : ''}</header>`;
   if (!visible.length) {
-    work.insertAdjacentHTML('beforeend', '<p>No work due. Use Add to plan ahead.</p>');
+    work.insertAdjacentHTML('beforeend', '<p>You’re all caught up.</p>');
   }
   for (const item of visible) {
     const homework = normalizeUpcomingType(item.type) === 'homework';
@@ -65,6 +101,7 @@ function renderPhoneWork(upcoming) {
     const due = item.date === today ? 'Today' : formatDate(item.date);
     const row = document.createElement('div');
     row.className = 'phone-task';
+    row.style.setProperty('--task-color', safeColor(item.subjectColor));
     const action = document.createElement('button');
     action.type = 'button';
     action.setAttribute('aria-label', `${homework ? 'Complete homework' : 'Log mark'}: ${item.name}`);
@@ -76,7 +113,7 @@ function renderPhoneWork(upcoming) {
     };
     const edit = document.createElement('button');
     edit.type = 'button';
-    edit.innerHTML = `<strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.subjectName)} · ${homework ? 'Homework' : 'Assessment'}</small>
+    edit.innerHTML = `<strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.subjectName)}</small>
       <span class="${overdue ? 'is-overdue' : ''}">${overdue ? 'Overdue' : escapeHtml(due)}</span>`;
     edit.onclick = () => openUpcomingEditor(item.subjectId, item.id);
     row.append(action, edit);
@@ -156,6 +193,7 @@ function bindPhone() {
     if (route) navigatePhone(route.page, route);
   });
   phoneMedia.addEventListener('change', () => {
+    syncPhoneScreens();
     if (phoneMedia.matches) {
       const tab = document.querySelector('.view.is-active').dataset.view;
       syncPhonePage(tab, document.body.dataset.phonePage);

@@ -39,7 +39,7 @@
   :root[data-ui="v2"] *,
   :root[data-ui="v2"] *::before,
   :root[data-ui="v2"] *::after {
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;

@@ -253,7 +253,8 @@ function openFriendsEditor() {
   if (elements.friendsAddInput) elements.friendsAddInput.value = '';
   renderFriends();
   openModal(elements.friendsModal);
-  if (!friends.incoming.length) elements.friendsAddInput?.focus();
+  if (phoneMedia.matches) elements.friendsModal.querySelector('.friends-close').focus();
+  else if (!friends.incoming.length) elements.friendsAddInput?.focus();
   else elements.friendsList.querySelector('button')?.focus();
   loadFriends();
 }

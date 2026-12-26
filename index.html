@@ -48,6 +48,7 @@
     <link rel="stylesheet" href="css/v2/mobile-lessons.css" />
     <link rel="stylesheet" href="css/v2/mobile-subjects.css" />
     <link rel="stylesheet" href="css/v2/mobile-calendar.css" />
+    <link rel="stylesheet" href="css/v2/mobile-pages.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -635,7 +636,7 @@
                   <i class="ph lu lu-users" aria-hidden="true"></i>
                   <span>Shared<span> calendars</span></span>
                 </button>
-                <button class="ghost-button ghost-button--small with-icon calendar-import-button" type="button" id="calendar-import" title="Import a school schedule" hidden>
+                <button class="ghost-button ghost-button--small with-icon calendar-import-button" type="button" id="calendar-import" title="Import a school schedule" aria-label="Import a school schedule" hidden>
                   <i class="ph ph-clipboard-text button-icon" aria-hidden="true"></i>
                   Import
                 </button>
@@ -909,7 +910,7 @@
       <nav class="phone-only" id="phone-nav" aria-label="Main">
         <button type="button" data-phone-go="today"><i class="ph lu lu-house" aria-hidden="true"></i>Today</button>
         <button type="button" data-phone-go="subjects"><i class="ph lu lu-book-open" aria-hidden="true"></i>Subjects</button>
-        <button type="button" data-phone-menu="add" aria-haspopup="dialog"><i class="ph lu lu-plus" aria-hidden="true"></i>Add</button>
+        <button type="button" data-phone-menu="add" aria-label="Add" aria-haspopup="dialog"><i class="ph lu lu-plus" aria-hidden="true"></i></button>
         <button type="button" data-phone-go="planner"><i class="ph lu lu-calendar-days" aria-hidden="true"></i>Planner</button>
         <button type="button" data-phone-menu="more" aria-haspopup="dialog"><i class="ph lu lu-ellipsis" aria-hidden="true"></i>More</button>
       </nav>

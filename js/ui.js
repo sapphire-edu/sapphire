@@ -86,9 +86,11 @@ function setActiveTab(tab, phonePage) {
 
 function openModal(modal) {
   if (!modal) return;
+  const opening = !modal.classList.contains('is-open');
   modal.classList.add('is-open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.classList.add('modal-open');
+  if (opening) enterPhoneScreen(modal);
   hideChartTooltip();
 }
 
@@ -96,6 +98,7 @@ function closeModal(modal) {
   if (!modal) return;
   modal.classList.remove('is-open');
   modal.setAttribute('aria-hidden', 'true');
+  leavePhoneScreen(modal);
   const anyOpen = document.querySelector('.modal.is-open');
   if (!anyOpen) {
     document.body.classList.remove('modal-open');

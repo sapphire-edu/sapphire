@@ -1163,7 +1163,7 @@ function showPhoneSubject(id) {
     <section class="phone-marks" data-id="${escapeAttr(id)}" aria-labelledby="phone-subject-name">
       <div class="phone-marks-nav">
         <button type="button" class="ghost-button with-icon" data-action="phone-subjects">${iconHtml('lucide:chevron-left')}Subjects</button>
-        <button type="button" class="ghost-button" data-action="phone-details" aria-haspopup="dialog">More details</button>
+        <button type="button" class="ghost-button" data-action="phone-details">Manage subject</button>
       </div>
       <h2 id="phone-subject-name" tabindex="-1">${escapeHtml(subject.name)}</h2>
       <p>${average === null ? 'No average yet' : `${average.toFixed(1)}% average · ${grade}`}</p>
@@ -1212,7 +1212,7 @@ function buildV2SubjectRow(subject) {
       <span class="v2-subject-main">
         <span class="year-name"><span class="v2-subject-name">${escapeHtml(subject.name)}</span>${subjectYearHint(subject)}</span>
         <span class="v2-subject-meta">${metaParts.join(' · ')}</span>
-        ${latest ? `<span class="phone-latest">Latest: ${escapeHtml(String(latest.score))}/${escapeHtml(String(latest.total))} · ${escapeHtml(latest.name)}</span>` : ''}
+        ${latest ? `<span class="phone-latest">${escapeHtml(String(latest.score))}/${escapeHtml(String(latest.total))} · ${escapeHtml(latest.name)}</span>` : ''}
       </span>
       <span class="v2-subject-progress" aria-hidden="true">
         <span class="v2-subject-fill" style="width:${average}%"></span>

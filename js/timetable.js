@@ -1122,7 +1122,7 @@ function renderPhoneLessons(timetable, clock, templates) {
   if (!next) {
     const setup = !timetable.lessons.length || (preview && !holiday);
     panel.innerHTML = `<div class="phone-lesson-intro"><h2></h2><div></div>
-      <button type="button" data-phone-go="timetable">${setup ? 'Set up timetable' : 'View timetable'}</button></div>`;
+      <button type="button" data-phone-go="timetable">${iconHtml('lucide:calendar-days', '')}${setup ? 'Set up timetable' : 'View timetable'}${iconHtml('lucide:chevron-right', '')}</button></div>`;
     const title = panel.querySelector('h2');
     if (holiday) renderSummerBreak([{ title, list: title.nextElementSibling }]);
     else title.textContent = setup ? 'Add your classes' : 'No more scheduled classes';
@@ -1137,9 +1137,11 @@ function renderPhoneLessons(timetable, clock, templates) {
   const remaining = timetable.lessons.filter((lesson) => lesson.dateKey === next.dateKey && lesson.startMinutes > next.startMinutes);
   panel.innerHTML = `
     <div class="phone-lesson-hero" style="--lesson-colour:${safeColor(color)}">
-      <div><strong>${label}</strong><span>Week ${next.weekType}</span></div>
+      <div>${iconHtml('lucide:clock', '')}<strong>${label}</strong><span>Week ${next.weekType}</span></div>
       <h2>${escapeHtml(displayName)}</h2>
-      <div><span>${formatMinutesLabel(next.startMinutes)} – ${formatMinutesLabel(next.endMinutes)}</span><strong>${escapeHtml(next.room)}</strong></div>
+      <div><span>${formatMinutesLabel(next.startMinutes)} – ${formatMinutesLabel(next.endMinutes)}</span>
+        ${next.room ? `<strong>${iconHtml('lucide:map-pin', '')}${escapeHtml(next.room)}</strong>` : ''}</div>
+      ${active ? `<progress aria-label="Class progress" value="${minutes - next.startMinutes}" max="${next.endMinutes - next.startMinutes}"></progress>` : ''}
     </div>
     ${remaining.length ? `<div class="phone-lesson-rest"><h2>${sameDay ? 'Later today' : 'Then'}</h2>
       <ol class="phone-lesson-list">${phoneLessonRows(remaining, timetable)}</ol></div>` : ''}`;
@@ -1154,9 +1156,9 @@ function renderPhoneTimetableDay(timetable, clock, templates) {
   }
   if (!panel.firstElementChild) {
     panel.innerHTML = `<div class="phone-day-nav">
-      <button type="button" data-day-step="-1" aria-label="Previous day">‹</button>
+      <button type="button" data-day-step="-1" aria-label="Previous day">${iconHtml('lucide:chevron-left', '')}</button>
       <h2 aria-live="polite"></h2>
-      <button type="button" data-day-step="1" aria-label="Next day">›</button>
+      <button type="button" data-day-step="1" aria-label="Next day">${iconHtml('lucide:chevron-right', '')}</button>
     </div><div class="phone-day-actions">
       <button type="button" data-day-step="0">Today</button>
       <span></span><button type="button" data-day-swap>Swap A/B</button>

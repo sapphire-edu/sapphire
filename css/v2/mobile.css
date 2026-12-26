@@ -4,17 +4,79 @@
 
 @media (max-width: 700px) {
   :root[data-ui="v2"] {
-    --phone-bottom: calc(74px + env(safe-area-inset-bottom));
+    --phone-bottom: calc(72px + env(safe-area-inset-bottom));
+    --phone-edge: clamp(16px, 5vw, 28px);
+    --phone-ink: color-mix(in srgb, var(--accent) 86%, var(--text-primary));
+    --phone-paper: color-mix(in srgb, var(--accent) 2%, var(--bg-primary));
+    --input-placeholder: var(--text-tertiary);
     scroll-padding-block: 68px var(--phone-bottom);
   }
+  :root[data-ui="v2"][data-theme="light"] {
+    --accent: #0068cc;
+    --grade-a: #10703a;
+    --grade-b: #1b50bf;
+    --grade-c: #954900;
+    --grade-d: #b92121;
+    --danger: #b92121;
+  }
+  :root[data-ui="v2"][data-theme-variant="mint"] { --accent: #087745; }
+  :root[data-ui="v2"][data-theme-variant="sunrise"] { --accent: #ac5200; }
+  :root[data-ui="v2"][data-theme-variant="sky"] { --accent: #007298; }
+  :root[data-ui="v2"][data-theme="dark"] { --text-on-accent: #05090e; }
+  :root[data-ui="v2"][data-theme-variant="sapphire"] { --accent: #579aff; }
+  :root[data-ui="v2"] .an-terms-none { color: var(--text-secondary); }
 
-  :root[data-ui="v2"] body { font-size: 16px; }
+  :root[data-ui="v2"] body { font-size: 16px; background: var(--phone-paper); }
+  :root[data-ui="v2"] button { -webkit-tap-highlight-color: transparent; }
+  :root[data-ui="v2"] button:active:not(:disabled) { opacity: .75; }
+  :root[data-ui="v2"][data-theme="dark"] .main {
+    --card-surface: #17181b;
+    --card-border: #292b31;
+  }
   #achievement-toast:not(:empty) { bottom: calc(var(--phone-bottom) + 12px); }
   #phone-title:focus, #phone-subject-name:focus { outline: none; }
-  :root[data-ui="v2"] .main { padding: 18px 16px calc(var(--phone-bottom) + 24px); }
+  :root[data-ui="v2"] .main { padding: 14px var(--phone-edge) calc(var(--phone-bottom) + 24px); }
   :root[data-ui="v2"] .app-bar {
     grid-template-areas: 'brand actions';
-    padding-top: env(safe-area-inset-top);
+    padding: env(safe-area-inset-top) var(--phone-edge) 0;
+    background: color-mix(in srgb, var(--phone-paper) 90%, transparent);
+    border: none;
+  }
+  :root[data-ui="v2"] .brand-title { font-size: 17px; letter-spacing: -.035em; }
+  :root[data-ui="v2"] .app-actions { gap: 0; margin-right: -6px; }
+  :root[data-ui="v2"] .app-actions :is(#auth-button, #notifications-open) {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 50%;
+    color: var(--text-primary);
+    font-size: 20px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :root[data-ui="v2"] #notifications-open.has-unread::after {
+    top: 10px;
+    right: 11px;
+    width: 6px;
+    height: 6px;
+    box-shadow: 0 0 0 2px var(--phone-paper);
+  }
+  :root[data-ui="v2"] #notifications-open:active,
+  :root[data-ui="v2"] #notifications-open:has(+ :popover-open) { color: var(--phone-ink); }
+  :root[data-ui="v2"] #auth-button .profile-ring {
+    border: 0;
+    background: var(--accent-control);
+    color: var(--phone-ink);
+  }
+  :root[data-ui="v2"] #auth-button[aria-label="Sign in"] .profile-fallback::before {
+    font-size: 18px;
+    color: var(--phone-ink);
   }
 
   :root[data-ui="v2"] :is(.app-nav, .page-header, #settings-open, #achievements-open, #wrapped-open),
@@ -33,13 +95,30 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 22px;
+    gap: 24px;
   }
   :root[data-ui="v2"] body[data-phone-page="subjects"] #week-summary { margin: 0; }
-  #phone-heading { margin-bottom: 18px; }
-  #phone-title { font-size: 32px; letter-spacing: -.04em; line-height: 1.15; margin: 0; }
-  #phone-date { color: var(--text-secondary); font-size: 15px; margin-bottom: 3px; }
+  #phone-heading { margin-bottom: 16px; }
+  body[data-phone-page="today"] #phone-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+  #phone-title { font-size: 32px; letter-spacing: -.045em; line-height: 1.2; margin: 0; }
+  #phone-date { order: 1; margin-left: auto; color: var(--text-secondary); font-size: 14px; }
   body:not([data-phone-page="today"]) #phone-date { display: none; }
+  :root[data-ui="v2"] .leaderboard-header .lb-v2-title { display: none; }
+  :root[data-ui="v2"] #year-review:not([hidden]) {
+    order: 4;
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 12px;
+    padding: 14px 16px;
+    border: none;
+    background: var(--accent-control);
+    border-radius: 16px;
+    font-size: 16px;
+  }
+  #year-review i { grid-row: 1 / 3; font-size: 21px; }
+  #year-review i:last-child { grid-column: 3; font-size: 16px; }
+  #year-review span { grid-column: 2; font-size: 14px; }
 
   :root[data-ui="v2"] :is(#phone-nav, #phone-sheet, #phone-planner, #phone-work) button {
     border: none;
@@ -60,22 +139,29 @@
     border-top: 1px solid var(--card-border);
     background: var(--bg-secondary);
     color: var(--text-secondary);
-    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+    padding: 4px 4px calc(5px + env(safe-area-inset-bottom));
   }
   :root[data-ui="v2"] #phone-nav button {
     display: grid;
     place-items: center;
     align-content: center;
-    gap: 2px;
+    gap: 4px;
     min-height: 62px;
     font-size: 12px;
     font-weight: 600;
     border-radius: 14px;
   }
-  #phone-nav i { display: grid; place-items: center; width: 42px; height: 30px; font-size: 22px; border-radius: 14px; }
-  :root[data-ui="v2"] #phone-nav [aria-current] { color: var(--text-primary); }
-  #phone-nav [aria-current] i { background: var(--accent-control); }
-  #phone-nav [data-phone-menu="add"] i { background: var(--accent); color: var(--accent-contrast, white); }
+  #phone-nav i { display: grid; place-items: center; height: 26px; font-size: 22px; }
+  :root[data-ui="v2"] #phone-nav [aria-current] { color: var(--phone-ink); }
+  :root[data-ui="v2"] #phone-nav [data-phone-menu="add"] { gap: 0; }
+  #phone-nav [data-phone-menu="add"] i {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    font-size: 26px;
+    background: var(--accent);
+    color: var(--text-on-accent);
+  }
   .past-year #phone-nav [data-phone-menu="add"] { visibility: hidden; }
   #phone-planner:not([hidden]) {
     display: grid;
@@ -89,6 +175,8 @@
     border-radius: 11px;
     background: var(--bg-secondary);
     font-weight: 600;
+    color: var(--phone-ink);
+    box-shadow: 0 1px 4px #0001;
   }
 
   #phone-work header, #phone-sheet header, .phone-task {
@@ -97,20 +185,37 @@
     justify-content: space-between;
   }
   #phone-work h2, #phone-sheet h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
-  #phone-work header { min-height: 48px; }
-  #phone-work p { color: var(--text-secondary); margin: 0; }
-  .phone-task { border-top: 1px solid var(--card-border); }
+  #phone-work header { min-height: 28px; margin-bottom: 10px; }
+  :root[data-ui="v2"] #phone-work header button { color: var(--phone-ink); font-size: 14px; margin-block: -10px; }
+  #phone-work p { color: var(--text-secondary); margin: 0; font-size: 15px; }
+  .phone-task { padding-inline: 6px 14px; background: var(--card-surface); gap: 6px; }
+  .phone-task:first-of-type { border-radius: 16px 16px 0 0; }
+  .phone-task:last-child { border-radius: 0 0 16px 16px; }
+  .phone-task:only-of-type { border-radius: 16px; }
   .phone-task button:first-child, #phone-sheet header button { width: 48px; flex: none; }
+  .phone-task button:first-child { display: grid; place-items: center; }
+  .phone-task i, #phone-options i:first-child {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--task-color, var(--accent)) 12%, var(--card-surface));
+    color: color-mix(in srgb, var(--task-color, var(--accent)) 75%, var(--text-primary));
+  }
   .phone-task i, #phone-sheet i { font-size: 21px; }
-  :root[data-ui="v2"] .phone-task button:last-child {
+  :root[data-ui="v2"] #phone-work .phone-task button:last-child {
     display: grid;
     grid-template-columns: minmax(0, 1fr) fit-content(34%);
     column-gap: 10px;
     flex: 1;
     min-width: 0;
-    padding-block: 12px;
+    padding-block: 14px;
+    row-gap: 2px;
+    line-height: 1.35;
     text-align: left;
   }
+  :root[data-ui="v2"] #phone-work .phone-task + .phone-task button:last-child { border-top: 1px solid var(--card-border); }
   .phone-task small, .phone-task span { color: var(--text-secondary); font-size: 14px; grid-column: 1; }
   .phone-task span { grid-area: 1 / 2 / 3; align-self: center; text-align: right; }
   .phone-task .is-overdue { color: var(--danger); }
@@ -131,9 +236,9 @@
   #phone-sheet::backdrop { background: rgb(0 0 0 / 48%); }
   :root[data-ui="v2"] #phone-options button {
     display: grid;
-    grid-template-columns: 24px 1fr 24px;
+    grid-template-columns: 36px 1fr 20px;
     width: 100%;
-    min-height: 60px;
+    min-height: 64px;
     align-items: center;
     text-align: left;
     gap: 14px;
@@ -142,15 +247,6 @@
   #phone-options i:last-child { color: var(--text-tertiary); font-size: 17px; }
   :root[data-ui="v2"] :is(#phone-nav, #phone-options, #phone-work) button:active { background: var(--bg-hover); }
 
-  :root[data-ui="v2"] :is(.app-actions, .modal, .view) :is(.ghost-button, .primary-button, .icon-button, .profile-menu-action),
-  :root[data-ui="v2"] :is(#auth-button, #notifications-open) { min-height: 48px; min-width: 48px; }
+  :root[data-ui="v2"] :is(.app-actions, .modal, .view) :is(.ghost-button, .primary-button, .icon-button, .profile-menu-action) { min-height: 48px; min-width: 48px; }
   :root[data-ui="v2"] .modal .field :is(input, textarea, select) { font-size: 16px; min-height: 48px; }
-  :root[data-ui="v2"] :is(#assessment-form, #upcoming-form) > .form-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
-    background: var(--bg-secondary);
-  }
-  :root[data-ui="v2"] :is(#assessment-form, #upcoming-form) .primary-button { min-height: 56px; white-space: normal; }
 }

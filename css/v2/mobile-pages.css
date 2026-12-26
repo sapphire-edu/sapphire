@@ -1,0 +1,114 @@
+@media (max-width: 700px) {
+  :root[data-ui="v2"] .modal:not(#confirm-modal) {
+    transition: none;
+    background: var(--modal-surface);
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) > .modal-backdrop { display: none; }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) > .modal-panel,
+  :root[data-ui="v2"] dialog:is(#achievements, #shared-calendars, #year-setup, #people-picker)[open] {
+    --modal-padding: var(--phone-edge);
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    inset: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+    overscroll-behavior: contain;
+    padding-bottom: max(var(--modal-padding), env(safe-area-inset-bottom));
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header,
+  #achievements .achievement-heading-row {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header,
+  :root[data-ui="v2"] #achievements header,
+  :root[data-ui="v2"] :is(#shared-calendars, #year-setup) > header {
+    padding: calc(10px + env(safe-area-inset-top)) var(--phone-edge) 10px;
+  }
+  :root[data-ui="v2"] #people-picker { padding-top: calc(16px + env(safe-area-inset-top)); }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header > .icon-button,
+  :root[data-ui="v2"] #achievements .achievement-heading-row button {
+    order: -1;
+    margin: 0 0 0 -10px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    min-width: 44px;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header .ph-x::before,
+  :root[data-ui="v2"] #achievements .achievement-heading-row .lu-x::before {
+    content: "\e04c";
+    font: 22px/1 "lucide";
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header .section-title,
+  #achievement-heading {
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header .section-eyebrow,
+  :root[data-ui="v2"] :is(#add-subject-modal, #edit-subject-modal, #settings-modal) .modal-meta { display: none; }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-body { margin-top: 20px; }
+  :root[data-ui="v2"] #assessment-form > .field:has(select[name="term"]) { grid-column: 1 / -1; }
+  :root[data-ui="v2"] :is(#add-subject-modal, #edit-subject-modal) :is(.modal-panel, .modal-body) {
+    display: flex;
+    flex-direction: column;
+  }
+  :root[data-ui="v2"] :is(#add-subject-form, #edit-subject-form) {
+    flex: 1 0 auto;
+    min-width: 0;
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-header { flex: none; }
+  :root[data-ui="v2"] :is(#add-subject-form, #edit-subject-form) > .form-actions {
+    margin-top: auto !important;
+  }
+  :root[data-ui="v2"] .modal .color-swatches {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 10px 4px;
+    justify-items: center;
+    padding-block: 4px;
+  }
+  :root[data-ui="v2"] .modal .color-swatch { width: min(100%, 32px); height: auto; aspect-ratio: 1; }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-body > .form-actions {
+    padding-block: 12px max(12px, env(safe-area-inset-bottom));
+    bottom: 0;
+    background: var(--modal-surface);
+    z-index: 4;
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-body > .form-actions > button {
+    min-height: 50px;
+    padding-inline: 8px;
+    font-size: 15px;
+    border-radius: 12px;
+    white-space: normal;
+  }
+  :root[data-ui="v2"] .modal:not(#confirm-modal) .form-actions > button[type="submit"] { flex-grow: 1.35; }
+  :root[data-ui="v2"] #subject-modal-body .modal-actions > * { flex: 1; }
+  :root[data-ui="v2"] #subject-modal-body .more-menu > button { width: 100%; }
+  :root[data-ui="v2"] #subject-modal-body .modal-actions button { border-radius: 12px; }
+  :root[data-ui="v2"] #achievement-years button { min-height: 40px; font-size: 14px; }
+  :root[data-ui="v2"] #friends-modal #friends-tabs { justify-content: space-between; gap: 6px; }
+  #friends-modal #friends-tabs button { min-height: 48px; font-size: 14px; }
+  :root[data-ui="v2"] #friends-add-input { font-size: 16px; min-width: 0; }
+  :root[data-ui="v2"] #friends-modal .friends-add-row { align-items: stretch; }
+  :root[data-ui="v2"] #friends-modal .friends-add-field { height: auto; min-height: 48px; }
+  :root[data-ui="v2"] #achievement-gallery { padding-inline: var(--phone-edge); }
+  :root[data-ui="v2"] #achievements footer:has(#achievement-sharing:empty):has(#achievement-status:empty) { display: none; }
+}
+
+@media (max-width: 380px) {
+  :root[data-ui="v2"] #assessment-form > .field:has(input[name="weight"], input[type="date"]),
+  :root[data-ui="v2"] #upcoming-form > .field { grid-column: 1 / -1; }
+}
