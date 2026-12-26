@@ -23,10 +23,20 @@ function setupAssessmentPicker(subject, item) {
     if (saved()) shareAssessment(subject, item);
     else form.requestSubmit(document.getElementById('save-to-share'));
   };
-  document.getElementById('assessment-add').onclick = () => openPeoplePicker({
-    title: form.elements.upcomingName.value.trim() || 'Upcoming assessment',
-    detail: form.elements.subjectId.selectedOptions[0]?.label || '', date: date.value, addOnly: true,
-  });
+  document.getElementById('assessment-add').onclick = () => {
+    if (!form.reportValidity() || form.elements.upcomingType.value !== 'assessment' || isPastDate(date.value)) return;
+    const title = form.elements.upcomingName.value.trim();
+    const course = state.data.subjects.find(s => s.id === form.elements.subjectId.value);
+    const weight = form.elements.upcomingWeight;
+    if (!course) return setUpcomingMessage('Choose a subject first.');
+    if (!title || [...title].length > 200) return setUpcomingMessage('Enter an assessment name of up to 200 characters.');
+    if (weight.valueAsNumber > 100) return setUpcomingMessage('Shared assessments can weigh up to 100%.');
+    setUpcomingMessage('');
+    openCalendarPicker({
+      title, subject: calendarSubjectName(course.name), date: date.value,
+      weight: weight.value === '' ? null : weight.valueAsNumber,
+    });
+  };
 }
 
 function shareAssessment(subject, item) {
@@ -47,24 +57,33 @@ function shareAssessment(subject, item) {
   });
 }
 
-async function openPeoplePicker({ title, detail, date, addOnly = false, calendar, send }) {
-  const user = cloudState.user;
-  if (!user || !cloudState.cloudReady) return;
-  const dialog = peoplePicker;
-  const current = () => user === cloudState.user && cloudState.cloudReady && dialog.open && dialog.contains(list);
+function showSharingPicker(heading, title, detail, date, content) {
   const due = date && calendarDateFromKey(date);
-  dialog.innerHTML = `
-    <header><h2 id="people-title">${addOnly ? 'Add friend' : calendar ? 'Invite a friend' : 'Share assessment'}</h2>
+  peoplePicker.innerHTML = `
+    <header><h2 id="people-title">${heading}</h2>
       <button class="icon-button" aria-label="Close">${iconHtml('lucide:x')}</button></header>
     <div class="people-context">
       <div>${due ? `<strong>${due.getDate()}</strong>${due.toLocaleString('en-AU', { month: 'short' })}` : iconHtml('lucide:calendar-days')}</div>
       <span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}${due ? ` · ${due.getFullYear()}` : ''}</small></span>
     </div>
-    <div class="people-tools" ${addOnly ? 'hidden' : ''}>
+    ${content}
+    <p class="people-status" role="status"></p>`;
+  peoplePicker.querySelector('header button').onclick = () => peoplePicker.close();
+  peoplePicker.onclose = () => { if (!peoplePicker.open) peoplePicker.replaceChildren(); };
+  peoplePicker.showModal();
+}
+
+async function openPeoplePicker({ title, detail, date, calendar, send }) {
+  const user = cloudState.user;
+  if (!user || !cloudState.cloudReady) return;
+  const dialog = peoplePicker;
+  const current = () => user === cloudState.user && cloudState.cloudReady && dialog.open && dialog.contains(list);
+  showSharingPicker(calendar ? 'Invite a friend' : 'Share assessment', title, detail, date, `
+    <div class="people-tools">
       <label class="field"><input type="search" autocomplete="off" aria-label="Search friends" placeholder="Search"></label>
       <button class="ghost-button with-icon" aria-expanded="false">${iconHtml('lucide:user-plus')}Add friend</button>
     </div>
-    <form class="friends-add" autocomplete="off" ${addOnly ? '' : 'hidden'}>
+    <form class="friends-add" autocomplete="off" hidden>
       <label class="friends-add-label" for="people-handle">Exact username</label>
       <div class="friends-add-row">
         <div class="profile-username-field friends-add-field"><span class="profile-username-prefix">@</span>
@@ -73,14 +92,13 @@ async function openPeoplePicker({ title, detail, date, addOnly = false, calendar
       </div>
       <p role="status" class="friends-note">A request won’t share this ${calendar ? 'calendar' : 'assessment'}.</p>
     </form>
-    <div class="people-list" ${addOnly ? 'hidden' : ''}></div>
+    <div class="people-list"></div>
     <button class="people-selection ghost-button" hidden></button>
-    <footer ${addOnly ? 'hidden' : ''}>
+    <footer>
       ${calendar ? `<label class="field">Access<select name="role">${roleOptions('reader')}</select></label>` : ''}
       <small>${calendar ? 'Readers can copy assessments. Editors can also add, edit and remove them.' : 'Notes and marks stay private.'}</small>
       <button class="primary-button" disabled>${calendar ? 'Send invite' : 'Send'}</button>
-    </footer>
-    <p class="people-status" role="status"></p>`;
+    </footer>`);
   const list = dialog.querySelector('.people-list');
   const status = dialog.querySelector('.people-status');
   const search = dialog.querySelector('input[type=search]');
@@ -134,10 +152,7 @@ async function openPeoplePicker({ title, detail, date, addOnly = false, calendar
     filter();
     update();
   }
-  dialog.querySelector('header button').onclick = () => dialog.close();
-  dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
-  dialog.showModal();
-  (addOnly ? input : search).focus();
+  search.focus();
   add.onclick = () => {
     form.hidden = !form.hidden;
     add.setAttribute('aria-expanded', String(!form.hidden));
@@ -153,12 +168,11 @@ async function openPeoplePicker({ title, detail, date, addOnly = false, calendar
       note.classList.toggle('is-error', error);
     });
     busy = false;
-    if (current() && !addOnly) {
+    if (current()) {
       if (result) renderRecipients(result.graph);
       else update();
     }
   };
-  if (addOnly) return;
   search.oninput = filter;
   selection.onclick = () => {
     search.value = '';

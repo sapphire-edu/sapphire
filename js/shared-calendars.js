@@ -161,6 +161,64 @@ function sharedSubjects(items) {
   return courses;
 }
 
+async function openCalendarPicker({ title, subject, date, weight }) {
+  const user = cloudState.user;
+  if (!user || !cloudState.cloudReady) return;
+  showSharingPicker('Add to shared calendar', title, subject + (weight == null ? '' : ` · ${weight}%`), date, `
+    <div class="people-list" role="radiogroup" aria-label="Choose a calendar"></div>
+    <footer><small>Everyone on the calendar can see these details. Notes and marks stay private.</small>
+      <button class="primary-button" disabled>Add</button></footer>`);
+  const list = peoplePicker.querySelector('.people-list');
+  const status = peoplePicker.querySelector('.people-status');
+  const submit = peoplePicker.querySelector('footer button');
+  const current = () => user === cloudState.user && cloudState.cloudReady && peoplePicker.open && peoplePicker.contains(list);
+  status.textContent = 'Loading calendars…';
+  let calendars;
+  try {
+    calendars = (await backend.calendars.list()).filter(c => c.role === 'host' || c.role === 'editor');
+  } catch {
+    if (current()) status.textContent = 'Could not load calendars. Reopen to retry.';
+    return;
+  }
+  if (!current()) return;
+  status.textContent = '';
+  if (!calendars.length) {
+    submit.closest('footer').hidden = true;
+    list.innerHTML = '<p>Create a shared calendar in Schedule or ask a host for editor access.</p>';
+    return;
+  }
+  list.innerHTML = calendars.map(c => `<label>
+    ${iconHtml('lucide:calendar-days')}
+    <span class="friend-identity"><strong>${escapeHtml(c.name)}</strong>
+      <small>${c.role === 'host' ? 'You host' : `Editor · Hosted by @${escapeHtml(c.host)}`}</small></span>
+    <input type="radio" name="calendar" value="${escapeAttr(c.id)}">
+  </label>`).join('');
+  list.onchange = () => { submit.disabled = false; };
+  submit.onclick = async () => {
+    const calendar = calendars.find(c => c.id === list.querySelector(':checked')?.value);
+    if (!current() || !calendar || submit.disabled) return;
+    list.onchange = null;
+    list.inert = submit.disabled = true;
+    status.textContent = 'Adding…';
+    try {
+      await backend.calendars.change(calendar.id, { action: 'save', title, subject, date, weight });
+      if (!current()) return;
+      status.textContent = `Added to ${calendar.name}. Your planner hasn’t changed.`;
+      refreshCalendars();
+    } catch (error) {
+      if (!current()) return;
+      status.textContent = error.code === 404 || error.code === 403
+        ? 'Your access changed. Reopen to choose another calendar.'
+        : error.code === 400 ? 'Check the assessment details and due date.'
+          : 'Could not confirm the addition. Check the calendar before trying again.';
+    }
+    submit.textContent = 'Done';
+    submit.disabled = false;
+    submit.onclick = () => peoplePicker.close();
+    submit.focus();
+  };
+}
+
 function showSharedEditor(item) {
   const courses = sharedSubjects(sharedCurrent.items);
   for (const subject of state.data.subjects) {

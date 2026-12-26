@@ -75,7 +75,8 @@
   align-items: center;
   gap: 10px;
 }
-#assessment-picker button { flex: 1; justify-content: center; }
+#assessment-picker { flex-wrap: wrap; }
+#assessment-picker button { flex: 1 0 auto; justify-content: center; }
 #assessment-picker #assessment-share { background: var(--accent-control); border-color: var(--accent-border); }
 #assessment-picker i { font-size: 16px; }
 #people-picker {
