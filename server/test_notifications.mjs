@@ -547,7 +547,47 @@ async function run({ chromium, debug, keep }) {
       form.elements.upcomingName.value = 'Revision';
       form.elements.upcomingNotes.value = 'Private';
       form.elements.upcomingDate.value = '2099-04-05';
+      form.elements.upcomingWeight.value = '0';
+      window.beforeAdd = JSON.stringify(state.data.subjects);
+      window.calendarWrites = [];
+      window.readOnly = [{role:'reader'}, {role:'pending', access:'editor'}];
+      backend.calendars.list = async () => readOnly;
+      backend.calendars.change = async (id, body) => {
+        calendarWrites.push({id, body});
+        if (id === 'class') throw Object.assign(Error('Revoked'), {code:404});
+      };
       form.querySelector('#assessment-add').click();
+    })()`);
+    await page.waitFor('no writable calendars', 'peoplePicker.textContent.includes("editor access")');
+    await page.evaluate(`(() => {
+      if (peoplePicker.querySelector('input')) throw Error('Non-writable calendar offered');
+      peoplePicker.close();
+      backend.calendars.list = async () => [...readOnly, hostCalendar,
+        {id:'study', name:'Study group', role:'editor', host:'alex'}];
+      document.getElementById('assessment-add').click();
+    })()`);
+    await page.waitFor('writable calendars', 'peoplePicker.querySelectorAll("[name=calendar]").length === 2');
+    await page.evaluate(`(() => {
+      peoplePicker.querySelector('[value=study]').click();
+      if (calendarWrites.length || peoplePicker.textContent.includes('Private')) throw Error('Unconfirmed or private data');
+      const add = peoplePicker.querySelector('footer button');
+      add.click();
+      add.click();
+    })()`);
+    await page.waitFor('calendar addition', 'peoplePicker.textContent.includes("Added to Study group")');
+    await page.evaluate(`(() => {
+      const [{id, body}] = calendarWrites;
+      if (calendarWrites.length !== 1 || id !== 'study' || body.action !== 'save' ||
+          Object.keys(body).sort().join() !== 'action,date,subject,title,weight' ||
+          body.title !== 'Revision' || body.date !== '2099-04-05' || body.weight !== 0 ||
+          body.subject !== ${JSON.stringify(BENIGN)} || JSON.stringify(state.data.subjects) !== beforeAdd)
+        throw Error('Unexpected calendar write or planner mutation');
+      peoplePicker.close();
+      document.getElementById('assessment-share').click();
+    })()`);
+    await page.waitFor('direct share picker', 'peoplePicker.querySelector("[name=recipient]")');
+    await page.evaluate(`(() => {
+      peoplePicker.querySelector('.people-tools button').click();
       peoplePicker.querySelector('#people-handle').value = '@casey';
       peoplePicker.querySelector('form').requestSubmit();
     })()`);
@@ -573,6 +613,20 @@ async function run({ chromium, debug, keep }) {
           payload.title !== 'Revision' || payload.subject !== ${JSON.stringify(BENIGN)} ||
           payload.date !== '2099-04-05' || payload.recipients.join() !== 'li')
         throw Error('Unexpected assessment payload');
+      peoplePicker.close();
+      window.savedPlanner = JSON.stringify(state.data.subjects);
+      document.getElementById('assessment-add').click();
+    })()`);
+    await page.waitFor('saved calendar picker', 'peoplePicker.querySelector("[value=class]")');
+    await page.evaluate(`(() => {
+      peoplePicker.querySelector('[value=class]').click();
+      peoplePicker.querySelector('footer button').click();
+    })()`);
+    await page.waitFor('revoked calendar', 'peoplePicker.textContent.includes("access changed")');
+    await page.evaluate(`(() => {
+      peoplePicker.querySelector('footer button').click();
+      if (calendarWrites.length !== 2 || sent.length !== 1 || JSON.stringify(state.data.subjects) !== savedPlanner)
+        throw Error('Revoked save retried or changed the planner');
     })()`);
 
     if (problems.length) {
