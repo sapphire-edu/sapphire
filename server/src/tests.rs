@@ -1916,6 +1916,70 @@ async fn assessment_invitations_require_a_live_friendship_and_the_recipient() {
 }
 
 #[tokio::test]
+async fn badge_pins_are_opt_in_and_only_accepted_friends_see_them() {
+    let app = TestApp::new();
+    let one = app.student("one", "one_student").await;
+    let two = app.student("two", "two_student").await;
+    let put = || Request::put("/me/badges");
+    for invalid in [
+        json!(["made-up"]),
+        json!(["first", "first"]),
+        json!(["first", "ten", "fifty", "veteran"]),
+    ] {
+        assert_eq!(
+            app.send(put(), &one, invalid).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let pins = json!(["first", "scholar", "roll"]);
+    assert_eq!(
+        app.send(put(), &one, pins.clone()).await.status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(app.get("/me/profile", &one).await["badges"], pins);
+    app.send(
+        Request::post("/friends"),
+        &one,
+        json!({"username":"two_student"}),
+    )
+    .await;
+    assert!(
+        app.get("/friends", &two).await["incoming"][0]
+            .get("badges")
+            .is_none()
+    );
+    app.send(
+        Request::post("/friends/one_student/accept"),
+        &two,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        app.get("/friends", &two).await["friends"][0]["badges"],
+        pins
+    );
+    assert!(
+        app.get("/friends", &one).await["friends"][0]
+            .get("badges")
+            .is_none()
+    );
+    app.send(
+        Request::put("/friends/one_student/block"),
+        &two,
+        Value::Null,
+    )
+    .await;
+    assert!(
+        app.get("/friends", &two).await["blocked"][0]
+            .get("badges")
+            .is_none()
+    );
+    app.send(Request::delete("/me/data"), &one, Value::Null)
+        .await;
+    assert!(app.get("/me/profile", &one).await.get("badges").is_none());
+}
+
+#[tokio::test]
 async fn a_friend_request_is_mutual_only_after_it_is_accepted() {
     let app = TestApp::new();
     let one = app.student("one", "one_student").await;

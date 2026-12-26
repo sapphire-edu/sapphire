@@ -43,6 +43,7 @@
     <link rel="stylesheet" href="css/v2/social.css" />
     <link rel="stylesheet" href="css/v2/school-year.css" />
     <link rel="stylesheet" href="css/v2/pickers.css" />
+    <link rel="stylesheet" href="css/v2/achievements.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -93,7 +94,11 @@
           </button>
         </nav>
         <div class="app-actions">
-          <button id="wrapped-open" class="ghost-button with-icon" type="button" hidden>
+          <button id="achievements-open" class="ghost-button with-icon" type="button" aria-haspopup="dialog" title="Achievements" aria-label="Achievements">
+            <i class="ph lu lu-award button-icon" aria-hidden="true"></i>
+            Achievements
+          </button>
+          <button id="wrapped-open" class="ghost-button with-icon" type="button" title="Wrapped" aria-label="Wrapped" hidden>
             <i class="ph ph-sparkle button-icon" aria-hidden="true"></i>
             Wrapped
           </button>
@@ -1394,6 +1399,24 @@
       </div>
     </div>
 
+    <div id="achievement-toast" role="status" aria-atomic="true"></div>
+    <dialog id="achievements" aria-labelledby="achievement-heading">
+      <header>
+        <div class="achievement-heading-row">
+          <h2 id="achievement-heading">Achievements</h2>
+          <button type="button" class="icon-button" aria-label="Close achievements" autofocus>
+            <i class="ph lu lu-x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="achievement-years" role="group" aria-label="Achievement period"></div>
+      </header>
+      <div id="achievement-gallery" tabindex="0" role="region" aria-label="Badge collection"></div>
+      <footer>
+        <div id="achievement-sharing"></div>
+        <div id="achievement-status" role="status"></div>
+      </footer>
+    </dialog>
+
     <dialog id="people-picker" aria-labelledby="people-title"></dialog>
     <dialog id="shared-calendars" aria-labelledby="shared-title">
       <header>
@@ -2536,6 +2559,8 @@
     <script defer src="js/countdown.js"></script>
     <script defer src="js/theme.js"></script>
     <script defer src="js/subjects.js"></script>
+    <script defer src="js/achievements.js"></script>
+    <script defer src="js/achievement-gallery.js"></script>
     <script defer src="js/wrapped.js"></script>
     <script defer src="js/analytics.js"></script>
     <script defer src="js/report.js"></script>

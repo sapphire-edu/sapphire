@@ -12,7 +12,7 @@ function app(instant) {
       constructor(...args) { super(...(args.length ? args : [instant])); }
     },
   });
-  for (const name of ['constants', 'storage', 'school-year', 'year-setup', 'utils', 'ui', 'timetable', 'sync', 'wrapped', 'leaderboard', 'subjects', 'analytics', 'report']) {
+  for (const name of ['constants', 'storage', 'school-year', 'year-setup', 'utils', 'ui', 'timetable', 'sync', 'achievements', 'achievement-gallery', 'wrapped', 'leaderboard', 'subjects', 'analytics', 'report']) {
     runInContext(readFileSync(new URL(`../js/${name}.js`, import.meta.url), 'utf8'), context, { filename: name });
   }
   return context;
@@ -344,4 +344,63 @@ test('same-date, all-year and term comparisons use different real marks and neve
   assert.match(a.yearDelta(overall), /lu-trending-down/);
   assert.match(a.yearDelta(0), /data-dir="flat"/);
   assert.equal(a.yearDelta(null), '');
+});
+
+
+test('achievement history counts real marks, keeps lifetime milestones and resets annual streaks', () => {
+  const a = app('2027-03-23T03:00:00Z');
+  const data = a.normalizeData({ subjects: [{ name: 'Music', id: 'music', assessments: [
+    mark('2025-12-12', 60), mark('2026-12-12', 100), mark('2026-09-01', 100),
+    mark('2027-02-02', 100), { ...mark('2027-02-01', 10), total: 0 }, mark('2028-02-02', 100),
+  ] }] });
+  const snapshot = JSON.stringify(data);
+  const book = a.achievementBook(data);
+  assert.equal(JSON.stringify(data), snapshot);
+  assert.equal(book.lifetime.get('first').date, '2025-12-12');
+  assert.equal(book.lifetime.get('veteran').date, '2026-09-01');
+  assert.equal(book.lifetime.get('ten').best, 4);
+  assert.equal(book.years.has(2028), false);
+  const prior = book.years.get(2026), now = book.years.get(2027);
+  assert.equal(prior.get('growth').date, '2026-12-31');
+  assert.equal(prior.get('ending').date, '2026-12-31');
+  assert.equal(now.get('ending').date, undefined);
+  assert.equal(now.get('untouchable').best, 1);
+  assert.equal(now.get('flawless').date, '2027-02-02');
+  assert.deepEqual(Array.from(a.earnedInYear(book, 2027), b => b.id), ['flawless']);
+  data.subjects[0].assessments[0].score = 50;
+  assert.equal(a.achievementBook(data).years.get(2027).get('flawless').date, undefined);
+});
+
+test('subject achievements respect assessment order, percentages, targets and weights', () => {
+  const a = app('2026-11-01T03:00:00Z');
+  const data = a.normalizeData({ subjects: [
+    { name: 'English', target: 78, assessments: [
+      mark('2026-03-01', 95, 0), { ...mark('2026-02-01', 45, 75), total: 50 }, mark('2026-01-01', 42, 25),
+    ] },
+    { name: 'Music', assessments: [mark('2026-01-15', 80), mark('2026-02-14', 80)] },
+  ] });
+  const year = a.achievementBook(data).years.get(2026);
+  assert.equal(year.get('answer').date, '2026-01-01');
+  for (const id of ['comeback', 'bullseye', 'thread', 'armour']) assert.equal(year.get(id).date, '2026-02-01');
+  assert.equal(year.get('roll').date, '2026-03-01');
+  assert.equal(year.get('locked-in').best, 1);
+  assert.equal(year.get('deja-vu').date, undefined);
+});
+
+test('high marks unlock at their exact thresholds and the badge catalogue matches the API and Lucide', () => {
+  const a = app('2026-11-01T03:00:00Z');
+  const data = a.normalizeData({ subjects: Array.from({ length: 8 }, (_, i) => ({
+    name: `Course ${i}`, assessments: Array.from({ length: 13 }, (_, j) => mark(`2026-01-${String(j + 1).padStart(2, '0')}`, j ? 90 : 100)),
+  })) });
+  const book = a.achievementBook(data);
+  const year = book.years.get(2026);
+  for (const id of ['straight-as', 'locked-in', 'untouchable', 'deja-vu', 'rounded']) assert.equal(year.get(id).date, '2026-01-01');
+  assert.equal(year.get('scholar').date, '2026-01-03');
+  assert.equal(book.lifetime.get('centurion').date, '2026-01-13');
+  const icons = readFileSync(new URL('../css/v2/lucide-icons.css', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('src/profile.rs', import.meta.url), 'utf8').split('const BADGES:')[1].split('];')[0];
+  for (const badge of [...year.values(), ...book.lifetime.values()]) {
+    assert.ok(icons.includes(`.lu-${badge.icon}::before`), badge.icon);
+    assert.ok(api.includes(`"${badge.id}"`), badge.id);
+  }
 });

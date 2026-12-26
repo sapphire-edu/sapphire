@@ -33,6 +33,7 @@ const USERNAME_RESERVED = new Set([
 
 const socialProfile = {
   loaded: false,
+  badges: [],
   username: null,
   realName: null,
   changesRemaining: 0,
@@ -264,6 +265,7 @@ async function saveProfile() {
 
 function applyProfile(value) {
   socialProfile.loaded = true;
+  socialProfile.badges = Array.isArray(value?.badges) ? value.badges : [];
   socialProfile.username = value?.username || null;
   socialProfile.realName = value?.realName || null;
   socialProfile.changesRemaining = Number.isFinite(value?.changesRemaining) ? value.changesRemaining : 0;
@@ -306,6 +308,9 @@ function pushRealNameToProfile(name) {
 
 function clearProfile() {
   socialProfile.loaded = false;
+  socialProfile.badges = [];
+  document.getElementById('achievements')?.close();
+  document.getElementById('achievement-toast')?.replaceChildren();
   socialProfile.username = null;
   socialProfile.realName = null;
   socialProfile.changesRemaining = 0;

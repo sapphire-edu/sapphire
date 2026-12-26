@@ -981,6 +981,21 @@ function buildWrappedSlides(stats) {
     });
   }
 
+  const badges = earnedInYear(achievementBook(state.data), stats.year);
+  if (badges.length) {
+    const highlights = badges.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+    slides.push({
+      id: 'achievements',
+      tone: 'paper',
+      label: 'Achievements',
+      html: `<div class="w-frame">
+        ${wrappedRise(wrappedHead('Achievements'), 0)}
+        ${wrappedRise(`<p class="w-big w-big--mid">${badges.length} <span class="w-unit">${badges.length === 1 ? 'badge' : 'badges'} earned in ${stats.year}</span></p>`, 1)}
+        ${wrappedRise(`<div class="wrapped-badges">${highlights.map(b => `<div>${achievementIcon(b)}${b.name}</div>`).join('')}</div>`, 2)}
+      </div>`,
+    });
+  }
+
   slides.push({
     id: 'card',
     tone: 'paper',

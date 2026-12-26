@@ -152,19 +152,21 @@ function sortAssessments(items) {
     });
 }
 
+// A running average lets the badge history use the same weighting as the gradebook.
+function includeInAverage(stats, item) {
+  if (item.total > 0) {
+    const weight = item.weight ?? 1;
+    stats.sum += (item.score / item.total) * weight;
+    stats.weight += weight;
+  }
+  stats.average = stats.weight ? (stats.sum / stats.weight) * 100 : null;
+  return stats.average;
+}
+
 function weightedAverage(items) {
-  if (items.length === 0) return null;
-  let totalWeight = 0;
-  let sum = 0;
-  items.forEach((item) => {
-    const weight = item.weight === null ? 1 : item.weight;
-    if (item.total > 0) {
-      sum += (item.score / item.total) * weight;
-      totalWeight += weight;
-    }
-  });
-  if (!totalWeight) return null;
-  return (sum / totalWeight) * 100;
+  const stats = { sum: 0, weight: 0, average: null };
+  for (const item of items) includeInAverage(stats, item);
+  return stats.average;
 }
 
 function getAllAssessments(subjects = state.data.subjects) {

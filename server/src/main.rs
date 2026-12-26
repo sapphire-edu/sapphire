@@ -143,6 +143,7 @@ fn router(app: App, origin: HeaderValue) -> Router {
             "/me/profile",
             get(profile::get_profile).put(profile::save_profile),
         )
+        .route("/me/badges", put(profile::save_badges))
         .route("/leaderboard", get(api::list_marks))
         .route(
             "/leaderboard/{id}",

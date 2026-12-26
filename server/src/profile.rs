@@ -117,6 +117,8 @@ pub(crate) struct Profile {
     username: Option<String>,
     /// The caller's own real name, never another student's.
     real_name: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    badges: Vec<String>,
     changes_remaining: u32,
     /// Set only when no change is left, so the app can say when the next one is allowed.
     can_change_at: Option<String>,
@@ -130,7 +132,7 @@ pub(crate) struct ProfileInput {
     real_name: Option<String>,
 }
 
-const SELECT_PROFILE: &str = "SELECT username,real_name FROM profiles WHERE user_id=?1";
+const SELECT_PROFILE: &str = "SELECT username,real_name,badges FROM profiles WHERE user_id=?1";
 const WINDOW: &str = "SELECT count(*),
         COALESCE(CAST(MAX(1,(julianday(MIN(changed_at))+1-julianday('now'))*86400) AS INTEGER),0)
     FROM username_changes WHERE user_id=?1 AND changed_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')";
@@ -149,9 +151,9 @@ fn window(conn: &Connection, user_id: &str) -> Result<(u32, u64)> {
 }
 
 fn read(conn: &Connection, user_id: &str, limit: u32) -> Result<Profile> {
-    let stored: Option<(String, String)> = conn
+    let stored: Option<(String, String, String)> = conn
         .prepare_cached(SELECT_PROFILE)?
-        .query_row([user_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row([user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .optional()?;
     let (count, _) = window(conn, user_id)?;
     let remaining = limit.saturating_sub(count);
@@ -163,10 +165,68 @@ fn read(conn: &Connection, user_id: &str, limit: u32) -> Result<Profile> {
     };
     Ok(Profile {
         username: stored.as_ref().map(|profile| profile.0.clone()),
+        badges: stored.as_ref().map(|p| badge_ids(&p.2)).unwrap_or_default(),
         real_name: stored.map(|profile| profile.1),
         changes_remaining: remaining,
         can_change_at,
     })
+}
+
+// Like shared marks these are self-reported. Never accept free text as a badge.
+const BADGES: &[&str] = &[
+    "first",
+    "ten",
+    "fifty",
+    "centurion",
+    "veteran",
+    "rounded",
+    "growth",
+    "bullseye",
+    "flawless",
+    "roll",
+    "comeback",
+    "locked-in",
+    "straight-as",
+    "scholar",
+    "untouchable",
+    "deja-vu",
+    "answer",
+    "thread",
+    "armour",
+    "ending",
+];
+
+pub(crate) fn badge_ids(value: &str) -> Vec<String> {
+    value.split_terminator(',').map(str::to_owned).collect()
+}
+
+pub(crate) async fn save_badges(
+    State(app): State<App>,
+    user: User,
+    Json(ids): Json<Vec<String>>,
+) -> Result<StatusCode> {
+    if ids.len() > 3
+        || ids
+            .iter()
+            .enumerate()
+            .any(|(i, id)| !BADGES.contains(&id.as_str()) || ids[..i].contains(id))
+    {
+        return Err(Error::new(StatusCode::BAD_REQUEST));
+    }
+    app.db
+        .run_write(move |db| {
+            if db.execute(
+                "UPDATE profiles SET badges=?1 WHERE user_id=?2",
+                params![ids.join(","), user.id],
+            )? == 0
+            {
+                return Err(Error::new(StatusCode::NOT_FOUND));
+            }
+            Ok(())
+        })
+        .await?;
+    let _ = app.changes.send("refresh");
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(crate) async fn get_profile(State(app): State<App>, user: User) -> Result<Json<Profile>> {

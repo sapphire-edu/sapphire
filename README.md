@@ -15,7 +15,8 @@ Access it here: https://app.sapphire.neonxsl.dev/
 - Add subjects and assessments (score, total, weight, date).
 - Calendar for upcoming assessments and reminders.
 - Analytics with weighted average trend and per-subject score lines (canvas charts).
-- Sapphire Wrapped: a full-screen year in review, 16 slides computed from your own marks, in your theme's light or dark palette and accent, ending in a report card you can save as an image or copy as text.
+- Achievements: 20 badges calculated from current and archived marks, including annual challenges and five secrets. Works offline and as a guest.
+- Sapphire Wrapped: a full-screen year in review, with slides computed from your own marks and achievements, in your theme's light or dark palette and accent, ending in a report card you can save as an image or copy as text.
 - In-app notifications for friend requests, shared assessments and upcoming work.
 - Settings panel to update name, theme, graph smoothing, and reset data (local + cloud).
 
@@ -50,6 +51,8 @@ On a phone:
 - Visit the Analytics tab to see your weighted trend and per-subject lines.
 - Use the Settings panel to update your name, pick a theme, and adjust graph smoothing.
 - Open the bell to answer friend requests, add or dismiss shared assessments, or review due work. Opening it clears the unread dot without dismissing anything. Browser notifications are optional.
+- Open **Achievements** in the header (the award icon on a phone). **All time** includes lifetime milestones; pick a year to see its annual badges. Dates are based on assessment dates, so corrections to marks or targets can change your collection.
+- Badges are private by default. To show up to three to accepted friends, pin them and choose **Save pins**. Only the badge names and icons appear in Friends. Pins stay on your profile until you remove them and save, even if you edit a mark.
 - Open Wrapped from the header (it appears once you have marks) to see the year in review, or add `?wrapped=1` to the URL.
 
 **Contributing**
@@ -58,7 +61,7 @@ On a phone:
 
 **Tests**
 
-- `bash server/test.sh` runs the API, packaging and school-year tests, then checks notification actions and safe rendering of untrusted names and titles in Chromium.
+- `bash server/test.sh` runs the API, packaging and school-year tests, then checks achievements, notification actions and safe rendering of untrusted names and titles in Chromium.
 - The browser test uses Chromium or Chrome; set `CHROME=/path/to/browser` if it is not in a usual place.
 
 **License**

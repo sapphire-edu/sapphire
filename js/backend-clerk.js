@@ -316,6 +316,7 @@ function createClerkBackend(apiBase) {
     },
     profile: {
       get() { return get('/me/profile'); },
+      pin(badges) { return request('/me/badges', { method: 'PUT', body: badges }); },
       async save(fields) {
         const response = await request('/me/profile', { method: 'PUT', body: fields });
         return response.json();

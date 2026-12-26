@@ -1,0 +1,144 @@
+function achievementIcon(badge, locked = false) {
+  const icon = locked && badge.rarity === 'Secret' ? 'badge-help' : badge.icon;
+  return `<span class="achievement-icon${locked ? ' is-locked' : ''}" data-rarity="${badge.rarity}" aria-hidden="true">
+    ${iconHtml(`lucide:${icon}`, '')}
+  </span>`;
+}
+
+function friendBadgesHtml(ids) {
+  if (!Array.isArray(ids)) return '';
+  const pins = ids.map(id => achievementList.find(b => b.id === id)).filter(Boolean);
+  if (!pins.length) return '';
+  return `<span class="friend-badges">${pins.map(b => `<span>${achievementIcon(b)}${b.name}</span>`).join('')}</span>`;
+}
+
+function currentAchievementIds() {
+  return new Set(earnedInYear(achievementBook(state.data), state.data.schoolYear).map(b => b.id));
+}
+
+let achievementTimer;
+function notifyAchievements(before) {
+  const earned = earnedInYear(achievementBook(state.data), state.data.schoolYear).filter(b => !before.has(b.id));
+  if (!earned.length) return;
+  const toast = document.getElementById('achievement-toast');
+  const latest = earned.at(-1);
+  toast.innerHTML = `${achievementIcon(latest)}<div>Achievement unlocked<strong>${latest.name}${earned.length > 1 ? ` + ${earned.length - 1} more` : ''}</strong></div>`;
+  clearTimeout(achievementTimer);
+  achievementTimer = setTimeout(() => toast.replaceChildren(), 4800);
+}
+
+function achievementCard(badge, sharing) {
+  const { date, name, rarity, goal, best } = badge;
+  const secret = !date && rarity === 'Secret';
+  const progress = goal ? `${best} of ${goal}` : 'Locked';
+  const detail = date ? `Earned ${formatDate(date)} ${date.slice(0, 4)}` : progress;
+  return `<article class="achievement-card${date ? ' earned' : ''}">
+    ${achievementIcon(badge, !date)}
+    <div>
+      <small>${rarity}</small>
+      <h4>${secret ? '???' : name}</h4>
+      <p>${secret ? 'Hidden until you unlock it.' : badge.description}</p>
+      <span class="achievement-detail">${iconHtml(date ? 'lucide:check' : 'lucide:lock-keyhole', '')} ${detail}</span>
+    </div>
+    ${date && sharing ? `<button type="button" class="icon-button" data-pin="${badge.id}" aria-label="Pin ${name} for friends" title="Pin for friends">${iconHtml('lucide:pin', '')}</button>` : ''}
+  </article>`;
+}
+
+function bindAchievements() {
+  const dialog = document.getElementById('achievements');
+  const gallery = document.getElementById('achievement-gallery');
+  const periods = document.getElementById('achievement-years');
+  const sharing = document.getElementById('achievement-sharing');
+  const status = document.getElementById('achievement-status');
+  let book, owner, pins, saving = false;
+
+  function showPins() {
+    if (!owner) {
+      sharing.textContent = 'Private to you. Sign in and set up a profile to pin badges for friends.';
+      return;
+    }
+    for (const button of gallery.querySelectorAll('[data-pin]')) {
+      const selected = pins.includes(button.dataset.pin);
+      button.setAttribute('aria-pressed', String(selected));
+      button.disabled = saving || (!selected && pins.length >= 3);
+      button.title = selected ? 'Unpin' : 'Pin for friends';
+    }
+    const changed = pins.join() !== socialProfile.badges.join();
+    // Pins are profile choices, not live marks. They can always be removed, even
+    // when a corrected grade no longer qualifies for the corresponding badge.
+    sharing.innerHTML = `<div>
+      <strong>Pins for accepted friends · ${pins.length}/3</strong>
+      ${pins.length ? `<div class="badge-pins">${pins.map(id => {
+        const badge = achievementList.find(b => b.id === id);
+        return `<button type="button" data-pin="${escapeAttr(id)}" ${saving ? 'disabled' : ''} aria-label="Remove ${badge?.name || 'badge'}">${badge?.name || 'Badge'} ${iconHtml('lucide:x', '')}</button>`;
+      }).join('')}</div>` : '<p>Only saved pins are shared. Marks and dates stay private.</p>'}
+    </div><button class="primary-button" type="button" id="save-pins" ${!changed || saving ? 'disabled' : ''}>${saving ? 'Saving…' : 'Save pins'}</button>`;
+  }
+
+  function showPeriod(year) {
+    for (const button of periods.children) button.setAttribute('aria-pressed', String(Number(button.dataset.period) === year));
+    const collection = new Map(book.years.get(year || state.data.schoolYear));
+    if (!year) {
+      // Start with current progress, but keep every earlier unlock on the shelf.
+      for (const annual of book.years.values()) {
+        for (const [id, badge] of annual) if (badge.date) collection.set(id, badge);
+      }
+      for (const [id, badge] of book.lifetime) collection.set(id, badge);
+    }
+    const badges = [...collection.values()];
+    const unlocked = badges.filter(b => b.date).sort((a, b) => b.date.localeCompare(a.date));
+    const group = (title, items) => items.length ? `<section><h3>${title}</h3><div class="achievement-grid">${items.map(b => achievementCard(b, owner)).join('')}</div></section>` : '';
+    gallery.innerHTML = `<p class="achievement-summary"><strong>${unlocked.length} of ${badges.length} earned</strong> · ${year ? 'Annual badges only' : 'Lifetime and annual badges'}</p>
+      ${group('Earned', unlocked)}
+      ${group('Still to earn', badges.filter(b => !b.date && b.rarity !== 'Secret'))}
+      ${group('Secrets', badges.filter(b => !b.date && b.rarity === 'Secret'))}`;
+    gallery.scrollTop = 0;
+    showPins();
+  }
+
+  document.getElementById('achievements-open').addEventListener('click', () => {
+    book = achievementBook(state.data);
+    owner = profileUsername() && cloudState.user?.id;
+    pins = [...socialProfile.badges];
+    periods.innerHTML = [0, ...Array.from(book.years.keys()).reverse()].map(year =>
+      `<button type="button" data-period="${year}">${year || 'All time'}</button>`).join('');
+    status.textContent = '';
+    showPeriod(state.viewYear || 0);
+    dialog.showModal();
+  });
+  dialog.querySelector('header button').onclick = () => dialog.close();
+  dialog.addEventListener('click', async event => {
+    if (event.target === dialog) return dialog.close();
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.period) return showPeriod(Number(button.dataset.period));
+    if (!owner || owner !== cloudState.user?.id || saving) return;
+    const id = button.dataset.pin;
+    if (id) {
+      if (pins.includes(id)) pins = pins.filter(pin => pin !== id);
+      else if (pins.length < 3) pins.push(id);
+      status.textContent = 'Unsaved changes';
+      showPins();
+      if (!button.isConnected) document.getElementById('save-pins').focus();
+    } else if (button.id === 'save-pins') {
+      const user = owner;
+      const selected = pins.slice();
+      saving = true;
+      status.textContent = '';
+      showPins();
+      try {
+        await backend.profile.pin(selected);
+        if (user !== cloudState.user?.id) return;
+        socialProfile.badges = selected;
+        pins = selected;
+        status.textContent = selected.length ? 'Pins saved.' : 'All badges are private.';
+      } catch {
+        if (user !== cloudState.user?.id) return;
+        status.textContent = 'Could not save pins. Check your connection and try again.';
+      } finally {
+        saving = false;
+        if (dialog.open) showPins();
+      }
+    }
+  });
+}

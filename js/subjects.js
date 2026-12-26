@@ -1969,6 +1969,7 @@ function bindSubjectsEvents() {
         return;
       }
 
+      const before = currentAchievementIds();
       subject.name = nextName;
       subject.color = nextColor;
       subject.icon = nextIcon;
@@ -1979,6 +1980,7 @@ function bindSubjectsEvents() {
         openSubjectModal(subjectId);
       }
       closeEditSubjectModal();
+      notifyAchievements(before);
     });
   }
 
@@ -2077,6 +2079,7 @@ function bindSubjectsEvents() {
         return setAssessmentMessage('Weighting is required when converting an upcoming assessment.');
       }
 
+      const before = currentAchievementIds();
       if (assessmentId) {
         const existing = subject.assessments.find((a) => a.id === assessmentId);
         if (existing) {
@@ -2114,6 +2117,7 @@ function bindSubjectsEvents() {
       saveData(state.data);
       render();
       closeAssessmentModal();
+      notifyAchievements(before);
       if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId === subjectId) {
         openSubjectModal(subjectId);
       }

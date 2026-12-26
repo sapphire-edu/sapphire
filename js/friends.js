@@ -36,6 +36,7 @@ function friendRowHtml(name, actions, options = {}) {
       <span class="friend-avatar" aria-hidden="true">${escapeHtml(letters || '?')}</span>
       <span class="friend-identity">
         ${identity}
+        ${friendBadgesHtml(options.badges)}
         ${status ? `<span class="friend-status">${escapeHtml(status)}</span>` : ''}
       </span>
       <span class="friend-actions">${actions}</span>
@@ -100,7 +101,7 @@ function renderFriends() {
             `<details name="manage-friend"><summary aria-label="Manage @${escapeAttr(friend.username)}">${iconHtml('lucide:ellipsis')}</summary>
               ${button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username)}
               ${button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username)}</details>`,
-            { name: friend.name },
+            { name: friend.name, badges: friend.badges },
           ),
         )
         .join(''),

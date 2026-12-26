@@ -50,7 +50,8 @@ CREATE TABLE profiles (
     username_key TEXT NOT NULL UNIQUE,
     real_name TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    badges TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX profiles_real_name ON profiles(real_name COLLATE NOCASE);
 
@@ -159,4 +160,4 @@ CREATE VIEW IF NOT EXISTS visible_calendar_items AS
         AND max(f.requester,f.addressee)=max(a.viewer,i.writer)
     );
 
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;

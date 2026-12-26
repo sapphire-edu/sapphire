@@ -99,8 +99,10 @@ pub(crate) async fn save_data(
 pub(crate) async fn delete_data(State(app): State<App>, user: User) -> Result<StatusCode> {
     app.db
         .run_write(move |db| {
-            db.prepare_cached("DELETE FROM user_data WHERE user_id=?1")?
-                .execute([&user.id])?;
+            let tx = db.transaction()?;
+            tx.execute("DELETE FROM user_data WHERE user_id=?1", [&user.id])?;
+            tx.execute("UPDATE profiles SET badges='' WHERE user_id=?1", [&user.id])?;
+            tx.commit()?;
             Ok(StatusCode::NO_CONTENT)
         })
         .await

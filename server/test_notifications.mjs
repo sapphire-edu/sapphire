@@ -284,6 +284,68 @@ class Page {
   }
 }
 
+async function checkAchievements(page) {
+  await page.evaluate(`(async () => {
+    const open = document.getElementById('achievements-open');
+    const dialog = document.getElementById('achievements');
+    const gallery = document.getElementById('achievement-gallery');
+    const toast = document.getElementById('achievement-toast');
+    open.click();
+    if (!dialog.open || gallery.querySelectorAll('article').length !== 20 || gallery.textContent.includes('Déjà Vu'))
+      throw Error('Missing badges or unrevealed secrets exposed');
+    dialog.close();
+    openAssessmentModal('benign-subject');
+    const form = elements.assessmentForm;
+    form.elements.assessment.value = 'Test';
+    form.elements.score.value = '20';
+    form.elements.total.value = '20';
+    form.elements.date.value = schoolDate();
+    form.requestSubmit();
+    if (!toast.textContent.includes('Flawless')) throw Error('New achievement not announced');
+    open.click();
+    if (gallery.querySelectorAll('.earned').length !== 2 || gallery.querySelector('[data-pin]'))
+      throw Error('Unexpected guest achievements or pin controls');
+    await document.fonts.ready;
+    const glyph = gallery.querySelector('.earned .lu');
+    if (!getComputedStyle(glyph, '::before').fontFamily.includes('lucide') || !document.fonts.check('22px lucide'))
+      throw Error('Badge icon did not use Lucide');
+    dialog.querySelector('[data-period="' + state.data.schoolYear + '"]').click();
+    if (gallery.querySelectorAll('.earned').length !== 1) throw Error('Lifetime badge in annual list');
+    dialog.close();
+    const slides = buildWrappedSlides(buildWrappedStats(state.data.schoolYear));
+    if (!slides.find(s => s.id === 'achievements')?.html.includes('Flawless')) throw Error('Missing Wrapped badges');
+    state.data.subjects[1].target = 100;
+    cloudState.user = { id: 'test' };
+    socialProfile.username = 'tester';
+    const writes = [];
+    backend.profile.pin = async ids => writes.push(ids);
+    open.click();
+    for (const pin of Array.from(gallery.querySelectorAll('[data-pin]'))) pin.click();
+    if (writes.length || gallery.querySelectorAll('[data-pin][aria-pressed=true]').length !== 3)
+      throw Error('Pins not opt-in or cap missing');
+    document.getElementById('save-pins').click();
+    await Promise.resolve();
+    if (writes.length !== 1 || writes[0].length !== 3 || !friendBadgesHtml(writes[0]).includes('Flawless'))
+      throw Error('Badge showcase did not save');
+    dialog.close();
+    open.click();
+    if (dialog.querySelectorAll('.badge-pins button').length !== 3) throw Error('Missing saved pins');
+    for (let i = 0; i < 3; i++) dialog.querySelector('.badge-pins button').click();
+    backend.profile.pin = async () => { throw Error('Offline'); };
+    document.getElementById('save-pins').click();
+    await Promise.resolve();
+    if (!dialog.textContent.includes('Could not save') || socialProfile.badges.length !== 3)
+      throw Error('Failed unpin changed the saved profile');
+    backend.profile.pin = async ids => writes.push(ids);
+    document.getElementById('save-pins').click();
+    await Promise.resolve();
+    if (writes[1].length !== 0 || socialProfile.badges.length) throw Error('Unable to clear pins');
+    clearProfile();
+    cloudState.user = null;
+    if (dialog.open || socialProfile.badges.length) throw Error('Pins survived sign-out');
+  })()`);
+}
+
 async function run({ chromium, debug, keep }) {
   const server = await startServer();
   const { port } = server.address();
@@ -629,13 +691,21 @@ async function run({ chromium, debug, keep }) {
         throw Error('Revoked save retried or changed the planner');
     })()`);
 
+    // Start a fresh local-only page for the badge UI and a simulated profile.
+    await page.navigate(`${origin}/__blank`);
+    await page.waitFor('badge seed page', 'document.title === "seed"');
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(STORAGE_KEY)}, ${JSON.stringify(JSON.stringify(gradebook()))})`);
+    await page.navigate(`${origin}/index.html`);
+    await page.waitFor('badge UI', 'document.readyState === "complete" && typeof bindAchievements === "function"');
+    await checkAchievements(page);
+
     if (problems.length) {
       process.stderr.write(`  rendered: ${JSON.stringify(state.names)}\n`);
       process.stderr.write(`  stored:   ${JSON.stringify(storedSubjects)}\n`);
       for (const line of page.console.slice(-10)) process.stderr.write(`  console ${line}\n`);
       return { code: 1, detail: problems.join('; ') };
     }
-    return { code: 0, detail: `notification actions passed, payload stayed text` };
+    return { code: 0, detail: `notifications and achievements passed, payload stayed text` };
   } catch (error) {
     for (const line of page?.console.slice(-10) ?? []) process.stderr.write(`  console ${line}\n`);
     return { code: 1, detail: `harness error: ${error.message}` };
