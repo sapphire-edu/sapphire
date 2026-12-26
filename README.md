@@ -40,7 +40,7 @@ Calendar and timetable: upcoming assessments and homework, and your Week A / Wee
 
 On a phone:
 
-<img src="docs/screenshots/mobile-dark.webp" alt="Dashboard on a phone" width="320" />
+<img src="docs/screenshots/mobile-dark.webp" alt="Today on a phone" width="320" />
 
 **How to use**
 
