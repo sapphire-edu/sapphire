@@ -92,12 +92,12 @@ function studyWeekHtml(summary, selected) {
     </div>`;
   }).join('');
   return `<div>
-      <div class="si-line"><h3>This week</h3><strong>${studyDuration(week.seconds)}</strong></div>
+      <div class="si-line"><h2>This week</h2><strong>${studyDuration(week.seconds)}</strong></div>
       <div class="si-bars">${bars}</div>
     </div>
     <div>
-      <div class="si-line"><h3>By subject</h3>
-        ${selected == null ? '<span>This week</span>' : `<button type="button" data-reset>${formatDate(selected * studyDayMs)} ${iconHtml('lucide:x')}</button>`}
+      <div class="si-line"><h2>By subject</h2>
+        ${selected == null ? '<span>This week</span>' : `<button type="button" data-reset aria-label="Show all of this week">${formatDate(selected * studyDayMs)} ${iconHtml('lucide:x')}</button>`}
       </div>
       ${rows || '<p>Start a session in Focus to see your study time by subject.</p>'}
     </div>`;
@@ -123,13 +123,13 @@ function studyActivityHtml({ days, today, streak, best }) {
       const seconds = days.get(day)?.seconds || 0;
       if (seconds) count++;
       const level = seconds >= 3600 ? 4 : seconds >= 1800 ? 3 : seconds >= 900 ? 2 : seconds > 0 ? 1 : 0;
-      const text = `${formatDate(day * studyDayMs)}: ${studyDuration(seconds)}`;
-      grid += `<button type="button" aria-label="${text}" data-date="${day}" data-level="${level}" tabindex="${day === today ? 0 : -1}"></button>`;
+      const text = `${formatDate(day * studyDayMs)} ${new Date(day * studyDayMs).getUTCFullYear()}: ${studyDuration(seconds)}`;
+      grid += `<button type="button" aria-label="${text}" aria-pressed="${day === today}" data-date="${day}" data-level="${level}" tabindex="${day === today ? 0 : -1}"></button>`;
     }
     grid += '</div>';
   }
-  return `<div class="si-line"><h3>Past year</h3><span>${count} ${count === 1 ? 'day' : 'days'} studied</span></div>
-    <div class="si-grid" role="group" aria-label="Daily study time. Use arrow keys to explore." style="--weeks:${weeks}">${grid}</div>
+  return `<div class="si-line"><h2>Past year</h2><span>${count} ${count === 1 ? 'day' : 'days'} studied</span></div>
+    <div class="si-grid-wrap"><div class="si-grid" role="group" aria-label="Daily study time. Use arrow keys to explore." style="--weeks:${weeks}">${grid}</div></div>
     <div class="si-line si-key"><span data-detail></span><span>Less ${[0, 1, 2, 3, 4].map(level => `<i data-level="${level}"></i>`).join('')} More</span></div>
     <div class="si-streak">${iconHtml('lucide:flame')}<strong>${streak}-day streak</strong><span>Best: ${best} ${best === 1 ? 'day' : 'days'}</span></div>`;
 }
@@ -143,13 +143,16 @@ function studyAssessmentsHtml({ week, linked, today }) {
       const date = dateStringValue(item.date) / studyDayMs;
       const due = date === today ? 'Today' : date === today + 1 ? 'Tomorrow' : formatDate(item.date);
       const result = marks ? `${formatPercentValue(item.score / item.total * 100)}%` : due;
-      return `<div class="si-item">
+      const action = marks
+        ? `data-insight-mark="${escapeAttr(item.id)}" data-insight-subject="${escapeAttr(item.subjectId)}"`
+        : `data-insight-upcoming="${escapeAttr(item.id)}" data-insight-subject="${escapeAttr(item.subjectId)}"`;
+      return `<button type="button" class="si-item si-item-action" aria-haspopup="dialog" ${action}>
         ${subjectMarkHtml(item.subjectIcon, item.subjectName, item.subjectColor)}
-        <div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subjectName)}</span></div>
-        <div><strong>${result}</strong><span>${marks && !time ? 'No linked time' : `${studyDuration(time || 0)} ${marks ? 'linked' : 'this week'}`}</span></div>
-      </div>`;
+        <span class="si-item-copy"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subjectName)}</span></span>
+        <span class="si-item-stat"><strong>${result}</strong><span>${marks && !time ? 'No linked time' : `${studyDuration(time || 0)} ${marks ? 'linked' : 'this week'}`}</span></span>
+      </button>`;
     });
-    return `<div><h3>${title}</h3>${rows.slice(0, 3).join('') || `<p>${empty}</p>`}
+    return `<div><h2>${title}</h2>${rows.slice(0, 3).join('') || `<p>${empty}</p>`}
       ${rows.length > 3 ? `<details><summary>${iconHtml('lucide:chevron-down')}<span>Show ${rows.length - 3} more</span><span>Show fewer</span></summary>${rows.slice(3).join('')}</details>` : ''}</div>`;
   }
   return group('Coming up', upcoming, false, 'Add a deadline in Calendar to compare it with your study time this week.') +
@@ -163,48 +166,67 @@ function renderStudyInsights(root, data, saveGoal) {
   const percent = goal ? Math.min(100, seconds / (goal * 60) * 100) : 0;
   root.innerHTML = `<div class="study-insights">
     <section class="si-goal">
-      <div class="si-line"><h3>Today</h3><button type="button" data-edit>${goal ? `${iconHtml('lucide:pencil')} Edit goal` : `${iconHtml('lucide:target')} Set daily goal`}</button></div>
+      <div class="si-line"><h2>Today</h2><button type="button" data-edit>${goal ? `${iconHtml('lucide:pencil')} Edit goal` : `${iconHtml('lucide:target')} Set daily goal`}</button></div>
       <div class="si-total"><strong>${studyDuration(seconds)}</strong>${goal ? ` of ${studyDuration(goal * 60)}` : ' studied'}</div>
       ${goal ? `<div class="si-progress" role="progressbar" aria-label="Daily study goal" aria-valuenow="${Math.floor(percent)}"><div style="width:${percent}%"></div></div>` : ''}
       <form hidden>
         <label>Daily goal <input name="minutes" type="number" inputmode="numeric" value="${goal || 30}" min="0" max="1440" required> min</label>
-        <button type="submit">Save</button><button type="button" data-cancel>Cancel</button>
+        <div class="si-goal-actions"><button type="submit">Save</button><button type="button" data-cancel>Cancel</button></div>
         ${goal ? '<small>Set to 0 to remove your goal.</small>' : ''}
         <span role="alert"></span>
       </form>
     </section>
     <section class="si-pair" data-week>${studyWeekHtml(summary, null)}</section>
     <section class="si-activity">${studyActivityHtml(summary)}</section>
-    <section class="si-pair">${studyAssessmentsHtml(summary)}</section>
+    <section class="si-pair" data-assessments>${studyAssessmentsHtml(summary)}</section>
   </div>`;
   const form = root.querySelector('form');
   const edit = root.querySelector('[data-edit]');
+  const input = form.elements.minutes;
+  const submit = form.querySelector('[type=submit]');
+  const cancel = form.querySelector('[data-cancel]');
+  const alert = form.querySelector('[role=alert]');
+  let saving = false;
   const close = () => {
+    if (saving) return;
     form.hidden = true;
     edit.hidden = false;
     edit.focus();
   };
   edit.onclick = () => {
     form.reset();
-    form.querySelector('[role=alert]').textContent = '';
+    alert.textContent = '';
     form.hidden = false;
     edit.hidden = true;
-    form.elements.minutes.focus();
-    form.elements.minutes.select();
+    input.focus();
+    input.select();
   };
-  form.querySelector('[data-cancel]').onclick = close;
+  cancel.onclick = close;
   form.onkeydown = event => {
-    if (event.key === 'Escape' && !form.elements.minutes.disabled) close();
+    if (event.key === 'Escape') close();
   };
   form.onsubmit = async event => {
     event.preventDefault();
-    const minutes = form.elements.minutes.valueAsNumber;
-    for (const control of form.elements) control.disabled = true;
+    if (saving) return;
+    saving = true;
+    const minutes = input.valueAsNumber;
+    input.readOnly = true;
+    submit.setAttribute('aria-disabled', 'true');
+    cancel.setAttribute('aria-disabled', 'true');
+    form.setAttribute('aria-busy', 'true');
+    submit.textContent = 'Saving…';
+    alert.textContent = '';
     try {
       if (await saveGoal(minutes) === false) throw new Error('Goal not saved');
     } catch {
-      for (const control of form.elements) control.disabled = false;
-      form.querySelector('[role=alert]').textContent = 'Couldn’t save your goal. Try again.';
+      saving = false;
+      input.readOnly = false;
+      submit.removeAttribute('aria-disabled');
+      cancel.removeAttribute('aria-disabled');
+      form.removeAttribute('aria-busy');
+      submit.textContent = 'Save';
+      alert.textContent = 'Couldn’t save your goal. Try again.';
+      input.focus();
       return;
     }
     if (root.contains(form)) {
@@ -224,8 +246,21 @@ function renderStudyInsights(root, data, saveGoal) {
   const grid = root.querySelector('.si-grid');
   const cells = [...grid.querySelectorAll('button')];
   const detail = root.querySelector('[data-detail]');
-  const show = cell => { detail.textContent = cell.getAttribute('aria-label'); };
-  show(cells.at(-1));
+  let picked = cells.at(-1);
+  const show = cell => {
+    if (picked && picked !== cell) picked.setAttribute('aria-pressed', 'false');
+    picked = cell;
+    cell.setAttribute('aria-pressed', 'true');
+    detail.textContent = cell.getAttribute('aria-label');
+  };
+  show(picked);
+  const scroller = grid.closest('.si-grid-wrap');
+  if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+    const column = parseFloat(getComputedStyle(grid).gridTemplateColumns);
+    const step = column + (parseFloat(getComputedStyle(grid).columnGap) || 0);
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    scroller.scrollLeft = step ? Math.max(0, Math.floor(max / step) * step) : max;
+  }
   const inspect = event => {
     if (event.target.matches('button')) show(event.target);
   };
@@ -241,5 +276,17 @@ function renderStudyInsights(root, data, saveGoal) {
     grid.querySelector('[tabindex="0"]').tabIndex = -1;
     next.tabIndex = 0;
     next.focus();
+  };
+  root.querySelector('[data-assessments]').onclick = event => {
+    const target = event.target.closest('[data-insight-mark], [data-insight-upcoming]');
+    if (!target) return;
+    const subjectId = target.dataset.insightSubject;
+    if (target.dataset.insightMark) {
+      const subject = state.data.subjects.find(item => item.id === subjectId);
+      const assessment = subject?.assessments.find(item => item.id === target.dataset.insightMark);
+      if (assessment) openAssessmentModal(subjectId, { edit: assessment });
+    } else {
+      openUpcomingEditor(subjectId, target.dataset.insightUpcoming);
+    }
   };
 }

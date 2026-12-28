@@ -15,6 +15,11 @@ const study = (() => {
   const picker = (key, label, items, value, disabled = false) =>
     `<select data-setting="${key}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${items.map(([id, name]) =>
       `<option value="${escapeAttr(id)}" ${id === value ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
+  const insightsState = (title, text, retry = false) =>
+    `<div class="study-insights-state" role="${retry ? 'alert' : 'status'}"${retry ? '' : ' aria-live="polite"'}>
+      <h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p>
+      ${retry ? button('retry', 'Try again', 'refresh-cw') : ''}
+    </div>`;
   let account, data, unsubscribe, busy, ticker, pendingRefresh;
   let journal, sending, retryTimer, pendingTimer, noticeTimer, syncNotice = '', failures = 0;
   let revision = 0;
@@ -286,12 +291,21 @@ const study = (() => {
       busy = false;
       retryAfter = Date.now() + 30000;
       if (account && data) clearLive();
-      if (!data || (view === 'insights' && !data.history)) panel.innerHTML = button('retry', 'Try again', 'refresh-cw');
       const rejected = [400, 403, 404, 409, 422].includes(error.code);
-      message(!account ? 'Could not save on this device. Check your browser storage.'
+      const errorText = !account ? 'Could not save on this device. Check your browser storage.'
         : rejected ? 'That session or circle changed. Refresh to check your access.'
         : body ? 'Could not confirm the change. Check Study before trying again.'
-        : 'Study is offline. Live updates are unavailable.');
+        : 'Study is offline. Live updates are unavailable.';
+      if (!data || (view === 'insights' && !data.history)) {
+        if (view === 'insights') {
+          panel.removeAttribute('aria-busy');
+          panel.innerHTML = insightsState('Couldn’t load Study insights', errorText, true);
+          message('');
+        } else {
+          panel.innerHTML = button('retry', 'Try again', 'refresh-cw');
+          message(errorText);
+        }
+      } else message(errorText);
       if (account && !rejected) retry();
       if (body && account && rejected) scheduleRefresh();
       return false;
@@ -305,6 +319,7 @@ const study = (() => {
     data.live = [];
     data.circles = [];
     join.close('cancel');
+    if (view === 'insights' && panel.querySelector('.si-goal form:not([hidden])')) return;
     render();
   }
 
@@ -575,11 +590,18 @@ const study = (() => {
   function render() {
     clearInterval(ticker);
     ticker = null;
+    for (const tab of root.querySelectorAll('[data-panel]')) tab.setAttribute('aria-pressed', String(tab.dataset.panel === view));
     if (!data) {
-      if (visible && !panel.firstChild) message('Loading Study…');
+      if (visible) {
+        if (view === 'insights') {
+          panel.setAttribute('aria-busy', 'true');
+          panel.innerHTML = insightsState('Loading study history…', 'Getting your saved sessions and goals.');
+          message('');
+        } else if (!panel.firstChild) message('Loading Study…');
+      }
       return;
     }
-    for (const tab of root.querySelectorAll('[data-panel]')) tab.setAttribute('aria-pressed', String(tab.dataset.panel === view));
+    panel.removeAttribute('aria-busy');
     const count = data.circles.filter(c => c.status === 'pending').length;
     invites.hidden = !count;
     invites.textContent = count;
@@ -596,7 +618,11 @@ const study = (() => {
         if (typing && field) field.focus({ preventScroll: true });
         renderLive();
       } else if (data.history) renderStudyInsights(panel, { ...data, now: now() }, goal => request({ action: 'goal', goal }));
-      else panel.innerHTML = `<p>${!navigator.onLine || syncNotice ? 'Reconnect to load your study history.' : 'Loading study history…'}</p>`;
+      else if (!navigator.onLine || syncNotice) {
+        panel.innerHTML = insightsState('Study history unavailable', 'Reconnect to load your study history. Your saved sessions stay on this device.', true);
+      } else {
+        panel.innerHTML = insightsState('Loading study history…', 'Getting your saved sessions and goals.');
+      }
     }
     if (zen.open) {
       zen.innerHTML = timer(true);
