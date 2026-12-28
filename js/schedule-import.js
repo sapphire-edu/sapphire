@@ -380,6 +380,8 @@ function parseScheduleImportInput() {
 
 let scheduleSources = null;
 
+let scheduleSourcesError = '';
+
 let selectedScheduleFile = null;
 
  // id of the picked schedule document
@@ -392,6 +394,8 @@ function isScheduleFriend() {
 async function loadScheduleSources() {
   const list = document.getElementById('schedule-import-list');
   if (list) list.innerHTML = '<div class="import-summary">Loading schedules…</div>';
+  scheduleSourcesError = '';
+  setScheduleImportMessage('');
   try {
     if (!isScheduleFriend()) throw new Error('not signed in as a friend');
     const docs = await backend.schedules.list(50);
@@ -403,11 +407,9 @@ async function loadScheduleSources() {
     }));
   } catch (error) {
     scheduleSources = [];
-    setScheduleImportMessage(
-      isScheduleFriend()
-        ? "Couldn't load the schedules. You can paste a schedule JSON below instead."
-        : 'Sign in with a friends account to load schedules, or paste a schedule JSON below.'
-    );
+    scheduleSourcesError = isScheduleFriend()
+      ? "Couldn't load the schedules. You can paste a schedule JSON below instead."
+      : 'Sign in with a friends account to load schedules, or paste a schedule JSON below.';
     const paste = document.getElementById('schedule-import-paste');
     if (paste) paste.open = true;
   }
@@ -417,6 +419,11 @@ async function loadScheduleSources() {
 function renderScheduleSources() {
   const list = document.getElementById('schedule-import-list');
   if (!list || !scheduleSources) return;
+  if (scheduleSourcesError) {
+    list.innerHTML = `<div class="import-summary">${escapeHtml(scheduleSourcesError)}</div>
+      <button class="ghost-button ghost-button--small" type="button" data-schedule-retry>Retry</button>`;
+    return;
+  }
   if (!scheduleSources.length) {
     list.innerHTML = '<div class="import-summary">No schedules available.</div>';
     return;
@@ -562,6 +569,10 @@ function initScheduleImport() {
     loadScheduleSources();
   });
   list.addEventListener('click', (event) => {
+    if (event.target.closest('[data-schedule-retry]')) {
+      loadScheduleSources();
+      return;
+    }
     const option = event.target.closest('[data-schedule-file]');
     if (option) selectScheduleSource(option.dataset.scheduleFile);
   });

@@ -69,10 +69,9 @@ function updateThemeButtons() {
   const mode = document.documentElement.dataset.theme;
   const variant = document.documentElement.dataset.themeVariant;
   elements.themeButtons.forEach((button) => {
-    button.classList.toggle(
-      'is-active',
-      button.dataset.themeMode === mode && button.dataset.themeVariant === variant
-    );
+    const active = button.dataset.themeMode === mode && button.dataset.themeVariant === variant;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
   });
 }
 

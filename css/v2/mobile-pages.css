@@ -83,7 +83,7 @@
   :root[data-ui="v2"] .modal .color-swatch { width: min(100%, 32px); height: auto; aspect-ratio: 1; }
   :root[data-ui="v2"] .modal:not(#confirm-modal) .modal-body > .form-actions {
     padding-block: 12px max(12px, env(safe-area-inset-bottom));
-    bottom: 0;
+    bottom: calc(-1 * var(--modal-padding));
     background: var(--modal-surface);
     z-index: 4;
   }
