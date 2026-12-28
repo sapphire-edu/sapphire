@@ -1,0 +1,1 @@
+ALTER TABLE calendar_items ADD COLUMN date_revision INTEGER NOT NULL DEFAULT 0;

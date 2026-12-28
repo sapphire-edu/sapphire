@@ -61,9 +61,73 @@ function sharedButton(action, label, primary = false, value = '', icon = '') {
     value="${escapeAttr(value)}">${icon ? iconHtml(`lucide:${icon}`) : ''}${escapeHtml(label)}</button>`;
 }
 
+function plannerDateChanges() {
+  const copies = new Map();
+  for (const subject of state.data.subjects) {
+    for (const item of subject.upcoming) {
+      if (typeof item.id === 'string' && item.id.startsWith('shared-')) {
+        copies.set(item.id, copies.has(item.id) ? null : item);
+      }
+    }
+  }
+  const changes = [];
+  for (const calendar of sharedList) {
+    if (!['reader', 'editor', 'host'].includes(calendar.role)) continue;
+    for (const change of calendar.dateChanges || []) {
+      const copy = copies.get(`shared-${change.id}`);
+      if (!copy) continue;
+      const key = `date:${calendar.id}:${change.id}:${change.revision}:${change.date}:${copy.date}:${copy.createdAt}`;
+      const pending = change.revision > (copy.sharedDateRevision || 0) && change.date !== copy.date;
+      changes.push({ calendar, change, copy, key, pending });
+    }
+  }
+  return changes;
+}
+
+function dateChangeRow({ calendar, change, copy, key }) {
+  const crossYear = copy.date.slice(0, 4) !== change.date.slice(0, 4);
+  const label = date => formatDate(date) + (crossYear ? ` ${date.slice(0, 4)}` : '');
+  return `<div class="notice-row">
+    <i class="ph lu lu-calendar" aria-hidden="true"></i>
+    <div><strong>${escapeHtml(copy.name)}</strong>
+      <small>${escapeHtml(calendar.name)} · Due ${escapeHtml(label(copy.date))} → ${escapeHtml(label(change.date))}</small>
+      <div class="invite-actions">${sharedButton('update-date', 'Update my planner', true, key)}
+        ${sharedButton('keep-date', 'Keep my date', false, key)}</div>
+    </div>
+  </div>`;
+}
+
+function resolvePlannerDate(key, update) {
+  const original = plannerDateChanges().find(row => row.key === key && row.pending);
+  if (!original) return renderNotices();
+  return sharedTask(async current => {
+    const list = await refreshCalendars();
+    if (!current()) return;
+    if (!list) {
+      noticeStatus.textContent = 'Could not check the latest date. Try again.';
+      return;
+    }
+    const fresh = plannerDateChanges().find(row => row.key === key && row.pending);
+    if (fresh?.copy !== original.copy) {
+      noticeStatus.textContent = 'This assessment changed. Your planner hasn’t been updated.';
+      return;
+    }
+    if (update) fresh.copy.date = fresh.change.date;
+    fresh.copy.sharedDateRevision = fresh.change.revision;
+    saveData(state.data, { skipLeaderboardSync: true });
+    if (update) render();
+    renderNotices();
+    noticeStatus.textContent = update ? 'Planner date updated.' : 'Your date was kept.';
+    if (noticePanel.matches(':popover-open')) noticePanel.querySelector('.icon-button').focus();
+  });
+}
+
 function renderCalendarNotices() {
   sharedOpen.hidden = !cloudState.user || !cloudState.cloudReady;
-  const notices = sharedOpen.hidden ? [] : sharedList.filter(c => c.role === 'pending' || c.revision);
+  const changes = sharedOpen.hidden ? [] : plannerDateChanges();
+  const pending = changes.filter(row => row.pending);
+  const notices = sharedOpen.hidden ? [] : sharedList.filter(c => c.role === 'pending' ||
+    (c.revision && !changes.some(row => row.calendar === c && row.change.revision === c.revision)));
   const invites = sharedList.filter(c => c.role === 'pending').length;
   const count = sharedList.length - invites;
   sharedOpen.classList.toggle('has-invites', invites > 0);
@@ -71,7 +135,7 @@ function renderCalendarNotices() {
     count ? `${count} calendar${count === 1 ? '' : 's'}` : '',
     invites ? `${invites} invitation${invites === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' · ') || 'Plan with friends';
-  const html = notices.map(c => `
+  const html = pending.map(dateChangeRow).join('') + notices.map(c => `
     <div class="notice-row">
       <i class="ph lu lu-calendar-plus" aria-hidden="true"></i>
       <div><strong>${escapeHtml(c.name)}</strong>
@@ -84,7 +148,7 @@ function renderCalendarNotices() {
       </div>
     </div>`).join('');
   if (calendarInbox.innerHTML !== html) calendarInbox.innerHTML = html;
-  return notices.map(c => `calendar:${c.id}:${c.role}:${c.access}:${c.revision}`);
+  return [...pending.map(row => row.key), ...notices.map(c => `calendar:${c.id}:${c.role}:${c.access}:${c.revision}`)];
 }
 
 function sharedScreen(title, html, back = '', subtitle = '') {
@@ -291,7 +355,7 @@ function sharedAgenda(items, courses, edit, past) {
     return `${heading}<details name="shared-assessment" data-entry="${id}">
       <summary class="shared-event">${row}${iconHtml('lucide:chevron-down')}</summary>
       <div class="shared-copy">
-        ${copy ? `<p>${subjects.length ? 'Your private copy won’t change if someone edits this assessment.' : 'Create a subject on your dashboard to add this to your planner.'}</p>
+        ${copy ? `<p>${subjects.length ? 'If the due date changes, you can choose whether to update your private copy in Notifications.' : 'Create a subject on your dashboard to add this to your planner.'}</p>
           ${subjects.length ? `<label class="field">Your subject<select aria-label="Your subject for ${escapeAttr(item.title)}">
             <option value="">Choose a subject</option>
             ${subjects.map(s => `<option value="${escapeAttr(s.id)}" ${s === match ? 'selected' : ''}>${escapeHtml(calendarSubjectName(s.name))}</option>`).join('')}
@@ -498,7 +562,7 @@ function copyShared(id, subjectId) {
     const added = !plannerCopy(item) && !alreadyScheduled(subject, item);
     if (added) {
       subject.upcoming.push({ id: `shared-${id}`, name: item.title, type: 'assessment', date: item.date,
-        weight: item.weight, notes: '', createdAt: Date.now() });
+        weight: item.weight, notes: '', createdAt: Date.now(), sharedDateRevision: item.dateRevision || 0 });
       saveData(state.data, { skipLeaderboardSync: true });
       render();
     }
@@ -519,6 +583,7 @@ function handleSharedClick(event) {
   const button = event.target.closest('[data-shared]');
   if (!button) return;
   const { value, dataset: { shared: action } } = button;
+  if (action === 'update-date' || action === 'keep-date') return resolvePlannerDate(value, action === 'update-date');
   if (action === 'close') return sharedDialog.close();
   if (action === 'create') return showSharedCreate();
   if (action === 'retry') return openSharedCalendars();

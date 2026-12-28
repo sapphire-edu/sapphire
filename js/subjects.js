@@ -1686,6 +1686,12 @@ function bindSubjectsEvents() {
           notes: upcomingNotes,
           createdAt: Number.isFinite(existingItem.createdAt) ? existingItem.createdAt : Date.now(),
         };
+        if (String(existingItem.id).startsWith('shared-')) {
+          const linked = plannerDateChanges().find(row => row.copy === existingItem);
+          const matched = linked && [existingItem.date, upcomingDate].includes(linked.change.date);
+          updatedUpcoming.sharedDateRevision = Math.max(existingItem.sharedDateRevision || 0,
+            matched ? linked.change.revision : 0);
+        }
 
         if (subjectId === editContext.subjectId) {
           sourceSubject.upcoming[sourceIndex] = updatedUpcoming;

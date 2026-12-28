@@ -1624,7 +1624,7 @@ async fn shared_calendars_enforce_invites_roles_and_private_planners() {
     assert_eq!(
         app.get(&path, &reader).await["items"],
         json!([{"id":item,"title":"Test",
-        "date":"2099-05-02","subject":"Physics","weight":25.0}])
+        "date":"2099-05-02","subject":"Physics","weight":25.0,"dateRevision":0}])
     );
     assert_eq!(app.get(root, &reader).await[0]["revision"], 2);
     assert_eq!(app.get(root, &reader).await[0]["title"], "Test");
@@ -1763,6 +1763,52 @@ async fn stale_calendar_controls_follow_the_friendship_not_a_reassigned_username
         change(invite(original)).await.status(),
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn calendar_dates_track_only_visible_reschedules() {
+    let app = TestApp::new();
+    let host = app.student("host", "host_student").await;
+    let guest = app.student("guest", "guest_student").await;
+    app.befriend(&host, "host_student", &guest, "guest_student")
+        .await;
+    let root = "/calendars";
+    app.send(Request::post(root), &host, json!({"name":"Class"}))
+        .await;
+    let path = format!(
+        "{root}/{}",
+        app.get(root, &host).await[0]["id"].as_str().unwrap()
+    );
+    let edge = app.get("/friends", &host).await["friends"][0]["friendship"].clone();
+    let change = |who, body| app.send(Request::post(&path), who, body);
+    change(
+        &host,
+        json!({"action":"invite","friendship":edge,"role":"reader"}),
+    )
+    .await;
+    let mut save = json!({"action":"save","title":"Exam","subject":"Physics","date":"2099-11-04"});
+    change(&host, save.clone()).await;
+    let item = app.get(&path, &host).await["items"][0]["id"].clone();
+    save["item"] = item.clone();
+    save["date"] = json!("2099-11-08");
+    change(&host, save.clone()).await;
+    assert!(app.get(root, &guest).await[0]["dateChanges"].is_null());
+    change(&guest, json!({"action":"join"})).await;
+    save["title"] = json!("Final exam");
+    change(&host, save.clone()).await;
+    assert_eq!(
+        app.get(root, &guest).await[0]["dateChanges"],
+        json!([{"id":item,"date":"2099-11-08","revision":2}])
+    );
+    save["date"] = json!("2099-11-04");
+    change(&host, save).await;
+    assert_eq!(app.get(&path, &guest).await["items"][0]["dateRevision"], 4);
+    assert_eq!(
+        app.get(root, &guest).await[0]["dateChanges"],
+        json!([{"id":item,"date":"2099-11-04","revision":4}])
+    );
+    change(&host, json!({"action":"erase","item":item})).await;
+    assert!(app.get(root, &guest).await[0]["dateChanges"].is_null());
 }
 
 #[tokio::test]
