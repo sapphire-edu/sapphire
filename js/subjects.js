@@ -387,6 +387,21 @@ function drawSubjectModalChart(subject) {
     });
     addTimelineEdgeLabels(points);
   }
+  if (!points.length) {
+    const ctx = chartCanvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const width = chartCanvas.clientWidth || 300;
+    const height = chartCanvas.clientHeight || 120;
+    if (ctx && width && height) {
+      chartCanvas.width = width * dpr;
+      chartCanvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      drawV2EmptyChart(ctx, width, height, getV2ChartColors(), 'No marks yet. Add a mark to see your trend.');
+    }
+    chartCanvas._chartPoints = [];
+    return;
+  }
   drawLineChart(chartCanvas, points, { stroke: subject.color, showAxis: true, chartLabel: `${subject.name} mark history` });
 }
 
@@ -563,6 +578,14 @@ function describeRequiredForTarget(subject) {
     : result.pending.length === 1
     ? `"${result.pending[0].name}"`
     : `your ${result.pending.length} upcoming assessments`;
+  const average = weightedAverage(subject.assessments);
+  const onTarget = average !== null && average >= result.target;
+  if (onTarget) {
+    if (result.needed <= 0) return `You'd stay on target even with 0 on ${label}.`;
+    if (result.needed > 100) return `You're on target for now, but ${label} could still bring your average below it.`;
+    const prefix = result.pending.length > 1 ? 'You can average' : 'You can score';
+    return `${prefix} ${result.needed.toFixed(1)}% on ${label} and stay on target.`;
+  }
   if (result.needed > 100) return `You'd need over 100% on ${label}, so the target is out of reach for now. Keep going!`;
   if (result.needed <= 0) return `You'd stay on target even with 0 on ${label}.`;
   const prefix = result.pending.length > 1 ? 'You need an average of' : 'You need';
@@ -601,8 +624,10 @@ function validWhatIfRows() {
     .filter(
       (row) =>
         Number.isFinite(row.score) &&
+        row.score >= 0 &&
         Number.isFinite(row.total) &&
         row.total > 0 &&
+        row.score <= row.total &&
         Number.isFinite(row.weight) &&
         row.weight >= 0
     );
@@ -617,11 +642,23 @@ function renderWhatIfRows() {
     .map(
       (row, index) => `
         <div class="what-if-row">
-          <input class="what-if-name" data-what-if-index="${index}" data-what-if-field="name" value="${escapeHtml(row.name)}" placeholder="Hypothetical mark" aria-label="Name" maxlength="60" />
-          <input data-what-if-index="${index}" data-what-if-field="score" value="${escapeHtml(row.score)}" type="number" min="0" step="any" inputmode="decimal" placeholder="Mark" aria-label="Mark" />
-          <span class="muted">/</span>
-          <input data-what-if-index="${index}" data-what-if-field="total" value="${escapeHtml(row.total)}" type="number" min="0" step="any" inputmode="decimal" placeholder="Total" aria-label="Total" />
-          <input data-what-if-index="${index}" data-what-if-field="weight" value="${escapeHtml(row.weight)}" type="number" min="0" step="any" inputmode="decimal" placeholder="W ${typicalWeight}" title="Weight (blank = ${typicalWeight}, like your other marks)" aria-label="Weight" />
+          <label class="what-if-field what-if-name-field">
+            <span class="what-if-label">Name</span>
+            <input class="what-if-name" data-what-if-index="${index}" data-what-if-field="name" value="${escapeHtml(row.name)}" placeholder="Hypothetical mark" maxlength="60" />
+          </label>
+          <label class="what-if-field">
+            <span class="what-if-label">Mark</span>
+            <input data-what-if-index="${index}" data-what-if-field="score" value="${escapeHtml(row.score)}" type="number" min="0" step="any" inputmode="decimal" placeholder="0" />
+          </label>
+          <span class="muted what-if-slash" aria-hidden="true">/</span>
+          <label class="what-if-field">
+            <span class="what-if-label">Out of</span>
+            <input data-what-if-index="${index}" data-what-if-field="total" value="${escapeHtml(row.total)}" type="number" min="0" step="any" inputmode="decimal" placeholder="100" />
+          </label>
+          <label class="what-if-field">
+            <span class="what-if-label">Weight</span>
+            <input data-what-if-index="${index}" data-what-if-field="weight" value="${escapeHtml(row.weight)}" type="number" min="0" step="any" inputmode="decimal" placeholder="${typicalWeight}" title="Weight (blank = ${typicalWeight}, like your other marks)" />
+          </label>
           <button class="delete-button" type="button" data-action="what-if-remove" data-what-if-index="${index}" aria-label="Remove">${iconHtml('x', 'button-icon')}</button>
         </div>
       `
@@ -635,6 +672,15 @@ function renderWhatIfResult() {
   drawSubjectModalChart(subject);
   const resultEl = elements.subjectModalBody?.querySelector('#what-if-result');
   if (!resultEl) return;
+  const hasInvalidMark = whatIfState.rows.some((row) => {
+    const score = Number(row.score);
+    const total = Number(row.total);
+    return String(row.score).trim() !== '' && Number.isFinite(score) && Number.isFinite(total) && total > 0 && (score < 0 || score > total);
+  });
+  if (hasInvalidMark) {
+    resultEl.innerHTML = '<span class="muted">A mark can’t be more than its total.</span>';
+    return;
+  }
   const rows = validWhatIfRows();
   if (!rows.length) {
     resultEl.innerHTML = '<span class="muted">Enter a mark to see how your average would change.</span>';
@@ -2169,6 +2215,9 @@ function bindSubjectsEvents() {
           if (!comp.name || !Number.isFinite(comp.score) || !Number.isFinite(comp.total) || comp.total <= 0) {
             return setAssessmentMessage('Please complete all component fields correctly.');
           }
+          if (comp.score < 0 || comp.score > comp.total) {
+            return setAssessmentMessage('A component score cannot be more than its total.');
+          }
           const w = Number.isFinite(comp.weight) && comp.weight > 0 ? comp.weight : 1;
           totalWeight += w;
           calculatedScore += (comp.score / comp.total) * w;
@@ -2181,6 +2230,13 @@ function bindSubjectsEvents() {
 
       if (!Number.isFinite(score) || !Number.isFinite(total) || total <= 0) {
         return setAssessmentMessage('Please enter a valid score and total.');
+      }
+      if (score < 0 || score > total) {
+        setAssessmentMessage('Achieved mark cannot be more than the total mark.');
+        const scoreInput = elements.assessmentForm.querySelector('input[name="score"]');
+        const totalInput = elements.assessmentForm.querySelector('input[name="total"]');
+        (scoreInput && !scoreInput.disabled ? scoreInput : totalInput)?.focus();
+        return;
       }
       if (weight !== null && (!Number.isFinite(weight) || weight < 0)) {
         return setAssessmentMessage('Weighting must be a positive number.');

@@ -1587,13 +1587,28 @@ body.modal-open {
   transform: translateY(-1px);
 }
 
-.upcoming-item[data-action="edit-upcoming"] {
+.upcoming-open {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.upcoming-item[data-action="edit-upcoming"]:focus-visible {
+.upcoming-open:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.upcoming-open .upcoming-meta {
+  display: block;
 }
 
 .upcoming-name {
@@ -2790,6 +2805,14 @@ button.calendar-event:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.order-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
 }
 
 .order-icon {
@@ -3704,8 +3727,29 @@ tbody tr:hover {
 .what-if-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 76px auto 76px 88px auto;
-  align-items: center;
+  align-items: end;
   gap: 6px;
+}
+
+.what-if-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.what-if-label {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.what-if-slash {
+  padding-bottom: 10px;
+}
+
+.what-if-row .delete-button {
+  margin-bottom: 6px;
 }
 
 .what-if-row input {
@@ -3741,7 +3785,7 @@ tbody tr:hover {
     grid-template-columns: 1fr auto 1fr 1fr auto;
   }
 
-  .what-if-name {
+  .what-if-name-field {
     grid-column: 1 / -1;
   }
 }
