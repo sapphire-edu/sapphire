@@ -111,7 +111,7 @@ function bindAchievements() {
       button.title = selected ? 'Unpin' : 'Pin for friends';
     }
     const changed = pins.join() !== socialProfile.badges.join();
-    if (!changed && status.textContent === 'Unsaved changes') {
+    if (!changed && (status.textContent === 'Unsaved changes' || status.dataset.tone === 'error')) {
       status.textContent = '';
       delete status.dataset.tone;
     }
@@ -123,11 +123,16 @@ function bindAchievements() {
       <strong>Pins for friends<span class="pin-count"> · ${pins.length}/3</span></strong>
       ${pins.length ? `<div class="badge-pins">${pins.map(id => {
         const badge = achievementList.find(b => b.id === id);
-        return `<button type="button" data-pin="${escapeAttr(id)}" ${saving ? 'disabled' : ''} aria-label="Remove ${badge?.name || 'badge'}">${badge?.name || 'Badge'} ${iconHtml('lucide:x', '')}</button>`;
+        return `<button type="button" data-pin="${escapeAttr(id)}" ${saving ? 'disabled' : ''} aria-label="Remove ${badge?.name || 'badge'}"><span class="pin-name">${badge?.name || 'Badge'}</span>${iconHtml('lucide:x', '')}</button>`;
       }).join('')}</div>` : '<p>Only saved pins are shared. Marks and dates stay private.</p>'}
-    </div><button class="primary-button" type="button" id="save-pins" aria-busy="${saving}" ${!changed || saving ? 'aria-disabled="true"' : ''}>Save pins</button>`;
+    </div>${saving
+      ? `<button class="primary-button" type="button" id="save-pins" aria-busy="true" disabled>Saving…</button>`
+      : changed
+        ? '<button class="primary-button" type="button" id="save-pins">Save pins</button>'
+        : `<span class="pin-state">${iconHtml('lucide:check', '')} Saved</span>`}`;
     if (dialog.open && (focusedInFooter || !dialog.contains(document.activeElement))) {
-      document.getElementById('save-pins')?.focus({ preventScroll: true });
+      const save = document.getElementById('save-pins');
+      (save && !save.disabled ? save : sharing).focus({ preventScroll: true });
     }
   }
 
@@ -181,11 +186,11 @@ function bindAchievements() {
       if (pins.includes(id)) pins = pins.filter(pin => pin !== id);
       else if (pins.length < 3) pins.push(id);
       status.textContent = 'Unsaved changes';
-      delete status.dataset.tone;
+      status.dataset.tone = 'dirty';
       showPins();
       if (!button.isConnected) document.getElementById('save-pins').focus();
     } else if (button.id === 'save-pins') {
-      if (button.getAttribute('aria-disabled') === 'true') return;
+      if (button.disabled) return;
       const user = owner;
       const selected = pins.slice();
       saving = true;
