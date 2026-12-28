@@ -359,16 +359,18 @@ const study = (() => {
       `<path transform="rotate(${(i - 30) * 4.5})" d="M0 -148v${i % 5 ? 6 : 12}" />`).join('') : '';
     const arc = 'M-113.14 113.14 A160 160 0 1 1 113.14 113.14';
     return `<div class="study-face" style="--dial:${safeColor(subject?.color)}">
-      ${ticks ? `<svg aria-hidden="true" viewBox="-170 -170 340 300">
-        <g>${ticks}</g>
-        <path class="study-track" d="${arc}"/>
-        <path class="study-progress" pathLength="1" stroke-dasharray="1" d="${arc}"/>
-      </svg>` : ''}
-      <div class="study-readout">
-        ${session || subject ? `<strong>${escapeHtml(session?.subject || subject.name)}</strong>` : ''}
-        <div class="study-digits" role="timer">${studyTime(duration)}</div>
-        ${title ? `<span>${title}</span>` : picker('minutes', 'Countdown duration',
-          [1,5,10,15,20,25,30,40,45,50,60,75,90,120,180].map(n => [n, `${n} min`]), minutes)}
+      <div class="study-dial">
+        ${ticks ? `<svg aria-hidden="true" viewBox="-170 -170 340 340">
+          <g>${ticks}</g>
+          <path class="study-track" d="${arc}"/>
+          <path class="study-progress" pathLength="1" stroke-dasharray="1" d="${arc}"/>
+        </svg>` : ''}
+        <div class="study-readout">
+          ${session || subject ? `<strong>${escapeHtml(session?.subject || subject.name)}</strong>` : ''}
+          <div class="study-digits" role="timer">${studyTime(duration)}</div>
+          ${title ? `<span>${title}</span>` : picker('minutes', 'Countdown duration',
+            [1,5,10,15,20,25,30,40,45,50,60,75,90,120,180].map(n => [n, `${n} min`]), minutes)}
+        </div>
       </div>
       <div class="study-actions">
         ${breakEnd ? button('skip', 'End break', 'skip-forward') : !session ? button('start', 'Start focus', 'play', '', 'primary-button')
