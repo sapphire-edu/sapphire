@@ -387,7 +387,7 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
                 }
                 Private { .. } if shared => {
                     db.execute("DELETE FROM study_sessions WHERE host=?1", [user])?;
-                    db.execute("UPDATE study_sessions SET circle=NULL,host=NULL WHERE student=?1", [user])?;
+                    db.execute("UPDATE study_sessions SET circle=NULL,host=NULL,head_start=0 WHERE student=?1", [user])?;
                 }
                 Finish { .. } | Discard { .. } => {
                     db.execute("DELETE FROM study_sessions WHERE student=?1", [user])?;

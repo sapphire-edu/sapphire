@@ -273,6 +273,43 @@ async fn study_circles_require_consent_and_sync_only_actual_participation() {
 }
 
 #[tokio::test]
+async fn going_private_gives_followers_their_own_clock_and_cap() {
+    let app = TestApp::new();
+    let (a, b, id, _) = app.invited().await;
+    app.study(&b, json!({"action":"accept","circleId":id}))
+        .await;
+    let host = app
+        .study(
+            &a,
+            json!({"action":"start","mode":"stopwatch",
+        "subject":"Science","duration":0,"circleId":id}),
+        )
+        .await;
+    app.age_study(3600000).await;
+    app.study(&b, join(&id, &host)).await;
+    app.age_study(30000).await;
+    app.study(&a, json!({"action":"pause"})).await;
+    let private = app.study(&b, json!({"action":"private"})).await;
+    let session = &private["session"];
+    assert!(session["hostId"].is_null());
+    assert_eq!(session["elapsed"], session["credited"]);
+    assert!((30.0..33.0).contains(&session["elapsed"].as_f64().unwrap()));
+    app.study(&b, json!({"action":"resume"})).await;
+    app.age_study(27000000).await;
+    let running = app.get("/study", &b).await;
+    assert!((27030.0..27035.0).contains(&running["session"]["elapsed"].as_f64().unwrap()));
+    app.age_study(2000000).await;
+    let done = app.study(&b, json!({"action":"finish"})).await;
+    let total: f64 = done["history"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["seconds"].as_f64().unwrap())
+        .sum();
+    assert_eq!(total, 28800.);
+}
+
+#[tokio::test]
 async fn changing_study_access_stops_followers_and_never_revives_sharing() {
     for change in [
         "remove", "leave", "delete", "block", "unfriend", "private", "reset",

@@ -115,11 +115,11 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     cloudState.error = null;
     if (returning) setSignInStatus('Signed in. Loading your gradebook…');
     updateAuthUI();
+    study.connect();
     const shouldSave = await pullOrSeedCloudData(user.id);
     if (cloudState.user !== user || signingOut || sessionChanged === false) return;
     // A failed initial read must not replace a restored gradebook or unshare its marks.
     cloudState.cloudReady = true;
-    study.connect();
     // The username prompt is the one-time step for accounts that signed up before usernames.
     await refreshProfile({ prompt: true });
     if (returning) {

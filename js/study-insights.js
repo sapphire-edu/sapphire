@@ -124,7 +124,7 @@ function studyActivityHtml({ days, today, streak, best }) {
       if (seconds) count++;
       const level = seconds >= 3600 ? 4 : seconds >= 1800 ? 3 : seconds >= 900 ? 2 : seconds > 0 ? 1 : 0;
       const text = `${formatDate(day * studyDayMs)}: ${studyDuration(seconds)}`;
-      grid += `<button type="button" aria-label="${text}" data-level="${level}" tabindex="${day === today ? 0 : -1}"></button>`;
+      grid += `<button type="button" aria-label="${text}" data-date="${day}" data-level="${level}" tabindex="${day === today ? 0 : -1}"></button>`;
     }
     grid += '</div>';
   }
@@ -157,7 +157,7 @@ function studyAssessmentsHtml({ week, linked, today }) {
 }
 
 function renderStudyInsights(root, data, saveGoal) {
-  const summary = studySummary(data.history, state.data.subjects);
+  const summary = studySummary(data.history, state.data.subjects, data.now ?? Date.now());
   const seconds = summary.days.get(summary.today)?.seconds || 0;
   const goal = Number(data.goal) || 0;
   const percent = goal ? Math.min(100, seconds / (goal * 60) * 100) : 0;
@@ -235,7 +235,8 @@ function renderStudyInsights(root, data, saveGoal) {
     const offset = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[event.key];
     if (!offset) return;
     event.preventDefault();
-    const next = cells[cells.indexOf(event.target) + offset];
+    const day = Number(event.target.dataset.date);
+    const next = grid.querySelector(`[data-date="${day + offset}"]`);
     if (!next) return;
     grid.querySelector('[tabindex="0"]').tabIndex = -1;
     next.tabIndex = 0;

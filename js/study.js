@@ -42,7 +42,6 @@ const study = (() => {
   }
 
   function disconnect() {
-    if (account !== undefined) setBreak(0);
     revision++;
     unsubscribe?.();
     clearInterval(ticker);
@@ -294,7 +293,7 @@ const study = (() => {
         panel.innerHTML = `<section id="study-live"></section>${circles()}`;
         if (draft) panel.querySelector('#study-new input').value = draft;
         renderLive();
-      } else if (data.history) renderStudyInsights(panel, data, goal => request({ action: 'goal', goal }));
+      } else if (data.history) renderStudyInsights(panel, { ...data, now: now() }, goal => request({ action: 'goal', goal }));
       else panel.innerHTML = '<p>Loading study history…</p>';
     }
     if (zen.open) {
