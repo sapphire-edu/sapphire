@@ -10,6 +10,9 @@
     scroll-padding-block: 68px var(--phone-bottom);
     -webkit-tap-highlight-color: transparent;
   }
+  :root[data-ui="v2"]:not([data-theme="dark"]) {
+    --phone-ink: color-mix(in srgb, var(--accent) 78%, #000000);
+  }
   :root[data-ui="v2"] body { font-size: 16px; }
   :root[data-ui="v2"] button:active:not(:disabled) { opacity: .75; }
   #achievement-toast:not(:empty) { bottom: calc(var(--phone-bottom) + 12px); }

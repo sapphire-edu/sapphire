@@ -56,6 +56,25 @@
   background: color-mix(in srgb, var(--grade-d) 12%, transparent);
 }
 
+/* Light theme: darken the letter ink so 13px grade chips clear 4.5:1 on their tinted fill. */
+:root[data-ui="v2"]:not([data-theme="dark"]) .v2-grade[data-grade="A"] {
+  color: color-mix(in srgb, var(--grade-a) 72%, #000000);
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) .v2-grade[data-grade="B"] {
+  color: color-mix(in srgb, var(--grade-b) 78%, #000000);
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) .v2-grade[data-grade="C"] {
+  color: color-mix(in srgb, var(--grade-c) 72%, #000000);
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) .v2-grade[data-grade="D"],
+:root[data-ui="v2"]:not([data-theme="dark"]) .v2-grade[data-grade="E"],
+:root[data-ui="v2"]:not([data-theme="dark"]) .v2-grade[data-grade="F"] {
+  color: color-mix(in srgb, var(--grade-d) 78%, #000000);
+}
+
 /* Relative performance: a mark's distance from its subject's average in SDs, and the subject's
    best mark. Used in Recent marks, the subject popup and the assessments table. */
 :root[data-ui="v2"] .v2-rel-z {
