@@ -109,6 +109,11 @@ function setActiveTab(tab, phonePage) {
   syncTimetableTodayProgressTicker();
 }
 
+function topOpenModal() {
+  const open = [...document.querySelectorAll('.modal.is-open')];
+  return open[open.length - 1] || null;
+}
+
 function modalFocusables(modal) {
   return Array.from(modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'))
     .filter(el => el.getClientRects().length > 0 && !el.classList.contains('choice-source') && el.getAttribute('aria-hidden') !== 'true');
@@ -118,6 +123,7 @@ let modalFocusTrapBound = false;
 
 function trapModalTab(event) {
   if (event.key !== 'Tab') return;
+  if (document.querySelector('dialog[open]')) return;
   const openModals = [...document.querySelectorAll('.modal.is-open')];
   if (!openModals.length) return;
   const top = openModals[openModals.length - 1];
@@ -132,7 +138,7 @@ function trapModalTab(event) {
   if (!top.contains(active)) {
     event.preventDefault();
     first.focus();
-  } else if (event.shiftKey && active === first) {
+  } else if (event.shiftKey && (active === first || active?.tabIndex === -1)) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && active === last) {
@@ -348,9 +354,10 @@ function bindChartHover(canvas) {
   });
 }
 
-function setInlineMessage(target, message) {
+function setInlineMessage(target, message, { sticky = false } = {}) {
   if (!target) return;
   target.textContent = message;
+  if (sticky || !message) return;
   setTimeout(() => {
     if (target.textContent === message) {
       target.textContent = '';
@@ -358,8 +365,9 @@ function setInlineMessage(target, message) {
   }, 2400);
 }
 
-function setSettingsMessage(message) {
-  setInlineMessage(elements.settingsMessage, message);
+function setSettingsMessage(message, isError = false) {
+  elements.settingsMessage?.classList.toggle('is-error', Boolean(message) && isError);
+  setInlineMessage(elements.settingsMessage, message, { sticky: isError });
 }
 
 function normalizeSubjectIcon(value) {
@@ -597,7 +605,10 @@ function bindUiEvents() {
   });
 
   if (elements.settingsOpen) {
-    elements.settingsOpen.addEventListener('click', () => openModal(elements.settingsModal));
+    elements.settingsOpen.addEventListener('click', () => {
+      elements.settingsModal?.querySelector('.modal-panel')?.scrollTo(0, 0);
+      openModal(elements.settingsModal);
+    });
   }
 
   if (elements.quickAddButton) {
@@ -701,28 +712,6 @@ function bindUiEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Tab' && !phoneMedia.matches) {
-      const modal = [...document.querySelectorAll('.modal.is-open')].pop();
-      if (!modal) return;
-      const focusables = modalFocusables(modal);
-      if (!focusables.length) {
-        event.preventDefault();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (!modal.contains(document.activeElement)) {
-        event.preventDefault();
-        focusModalStart(modal);
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-      return;
-    }
     if (event.key !== 'Escape') return;
     if (document.querySelector('dialog[open]')) return;
     if (elements.friendsModal?.classList.contains('is-open')) {
@@ -761,6 +750,10 @@ function bindUiEvents() {
     }
     if (elements.timetableClassModal?.classList.contains('is-open')) {
       closeTimetableClassModal();
+      return;
+    }
+    if (elements.profileModal?.classList.contains('is-open')) {
+      closeProfileEditor();
       return;
     }
     if (elements.settingsModal?.classList.contains('is-open')) {

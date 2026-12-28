@@ -40,6 +40,19 @@
   color: var(--text-tertiary);
 }
 
+:root[data-ui="v2"] #settings-modal .field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+@media (max-width: 640px) {
+  :root[data-ui="v2"] #settings-modal .theme-button,
+  :root[data-ui="v2"] #settings-modal .checkbox-item,
+  :root[data-ui="v2"] #settings-modal #reset-data,
+  :root[data-ui="v2"] #settings-modal #year-trigger {
+    min-height: 44px;
+  }
+}
+
 /* Switches: the input is invisible, so draw its focus and disabled states on the track. */
 :root[data-ui="v2"] .ui-switch input:focus-visible + .ui-switch-track {
   outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);

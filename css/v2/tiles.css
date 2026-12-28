@@ -31,7 +31,7 @@
 }
 
 :root[data-ui="v2"] .checkbox-item:has(input:disabled) {
-  opacity: 0.5;
+  opacity: 0.72;
   cursor: not-allowed;
 }
 
@@ -39,8 +39,22 @@
   background: var(--bg-secondary);
 }
 
+:root[data-ui="v2"] .checkbox-item:has(input:checked:disabled) {
+  border-color: var(--card-border);
+  background: var(--bg-secondary);
+}
+
 :root[data-ui="v2"] .checkbox-item:has(input:checked:disabled):hover {
-  background: var(--accent-control);
+  background: var(--bg-secondary);
+}
+
+:root[data-ui="v2"] .checkbox-item:has(input:checked:disabled)::before {
+  border-color: color-mix(in srgb, var(--input-border) 50%, var(--text-tertiary));
+  background: var(--input-bg);
+}
+
+:root[data-ui="v2"] .checkbox-item:has(input:checked:disabled)::after {
+  color: var(--text-tertiary);
 }
 
 :root[data-ui="v2"] .checkbox-item:has(input:focus-visible) {

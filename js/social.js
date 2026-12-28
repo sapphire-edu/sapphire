@@ -150,8 +150,9 @@ function renderProfileSurfaces() {
   }
 }
 
-function setProfileMessage(message) {
-  setInlineMessage(elements.profileMessage, message);
+function setProfileMessage(message, isError = false) {
+  elements.profileMessage?.classList.toggle('is-error', Boolean(message) && isError);
+  setInlineMessage(elements.profileMessage, message, { sticky: isError });
 }
 
 function openProfileEditor({ required = false } = {}) {
@@ -214,6 +215,9 @@ function renderProfileSubmitState() {
   const same = value.trim() === (socialProfile.username || '') && !nameChanged;
   elements.profileSave.disabled = profileSaving || Boolean(problem) || (same && !profilePromptForced);
   elements.profileSave.dataset.unchanged = same ? 'true' : 'false';
+  elements.profileSave.setAttribute('aria-busy', String(profileSaving));
+  const saveLabel = elements.profileSave.querySelector('.profile-save-label');
+  if (saveLabel) saveLabel.textContent = profileSaving ? 'Saving…' : 'Save profile';
   if (elements.profileUsernameHint) {
     elements.profileUsernameHint.textContent =
       (problem && value.trim() && value.trim().length >= USERNAME_MIN_LENGTH - 1 ? problem : '')
@@ -227,7 +231,7 @@ async function saveProfile() {
   const username = elements.profileUsername.value.trim();
   const problem = usernameProblem(username);
   if (problem) {
-    setProfileMessage(problem);
+    setProfileMessage(problem, true);
     elements.profileUsername.focus();
     return;
   }
@@ -247,20 +251,20 @@ async function saveProfile() {
     profileSaving = false;
     renderProfileSubmitState();
     if (error?.code === 409) {
-      setProfileMessage('That username is taken. Try another.');
+      setProfileMessage('That username is taken. Try another.', true);
       elements.profileUsername.focus();
       elements.profileUsername.select();
       return;
     }
     if (error?.code === 429) {
-      setProfileMessage('Too many changes today. Try again tomorrow.');
+      setProfileMessage('Too many changes today. Try again tomorrow.', true);
       return;
     }
     if (error?.code === 400) {
-      setProfileMessage('That username or name is not allowed.');
+      setProfileMessage('That username or name is not allowed.', true);
       return;
     }
-    setProfileMessage('Could not save. Try again in a moment.');
+    setProfileMessage('Could not save. Try again in a moment.', true);
     console.error('Profile save failed:', error);
   } finally {
     profileSaving = false;
@@ -387,9 +391,7 @@ function initProfile() {
       renderProfilePreview();
       renderProfileSubmitState();
     });
-    elements.profileUsername.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') event.stopPropagation();
-    });
+
   }
   if (elements.profileRealName) {
     elements.profileRealName.addEventListener('input', () => {

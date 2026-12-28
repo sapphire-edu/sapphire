@@ -1608,7 +1608,7 @@
                   <button type="button" id="year-trigger" aria-expanded="false" aria-controls="year-choices"></button>
                   <div id="year-choices" hidden></div>
                 </div>
-                <div class="theme-control-meta">Past years are read-only. Only the current year can appear on the leaderboard.</div>
+                <div class="theme-control-meta">Past years are read-only and open in your gradebook. Only the current year can appear on the leaderboard.</div>
               </section>
               <section class="settings-block" id="settings-profile-block" hidden>
                 <div>
@@ -1849,7 +1849,7 @@
                   type="button"
                 >
                   <i class="ph ph-trash button-icon" aria-hidden="true"></i>
-                  Reset data
+                  <span id="reset-data-label">Reset data</span>
                 </button>
               </section>
             </div>
@@ -1932,7 +1932,7 @@
             </button>
             <button class="primary-button with-icon" type="submit" id="profile-save">
               <i class="ph ph-check-circle button-icon" aria-hidden="true"></i>
-              Save profile
+              <span class="profile-save-label">Save profile</span>
             </button>
           </div>
         </form>

@@ -410,7 +410,7 @@ async function clearImportedTimetable(context = 'timetable') {
   if (state.data.timetable?.lessons?.length) {
     const confirmed = await showConfirm({
       title: 'Clear timetable?',
-      message: 'This removes your imported timetable, class links and custom class styles.',
+      message: 'This removes your imported timetable, class links and custom class styles. You can import the .ics file again to restore it.',
       confirmLabel: 'Clear timetable',
       cancelLabel: 'Keep timetable',
       danger: true,
