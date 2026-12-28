@@ -19,6 +19,10 @@
   --w-accent-soft: var(--accent-soft);
   --w-accent-border: var(--accent-border);
   --w-on-accent: var(--text-on-accent);
+  --w-seg-idle: color-mix(in srgb, var(--w-ink) 48%, var(--w-bg));
+  --w-seg-done: color-mix(in srgb, var(--w-accent) 90%, var(--w-bg));
+  --w-seg-current: var(--w-accent);
+  --w-seg-hover: color-mix(in srgb, var(--w-ink) 68%, var(--w-bg));
   --w-positive: var(--grade-a);
   --w-radius: var(--radius-lg, 12px);
   --w-radius-sm: var(--radius, 8px);
@@ -466,7 +470,10 @@
   margin-top: 18px;
 }
 .w-year {
-  padding: 8px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
   border: none;
   border-bottom: 2px solid transparent;
   background: none;
@@ -578,6 +585,10 @@
 
 /* ── Scatter ── */
 
+.w-scatter-chart {
+  display: block;
+}
+
 .w-scatter {
   display: block;
   width: 100%;
@@ -586,10 +597,35 @@
   overflow: visible;
 }
 
+.w-scatter-grid {
+  stroke: var(--w-rule);
+  stroke-width: 1;
+}
+
+.w-scatter-axis {
+  fill: var(--w-muted);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
 .w-scatter-rule {
   stroke: var(--w-rule);
   stroke-width: 2;
   stroke-dasharray: 6 6;
+}
+
+.w-scatter-avg-label {
+  fill: var(--w-ink-2);
+  font-size: 22px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--w-bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.w-mark-list {
+  display: none;
 }
 
 .w-dot {
@@ -647,6 +683,52 @@
   height: 8px;
   border-radius: 50%;
   background: var(--subject-color);
+}
+
+.w-mark-list {
+  margin: clamp(14px, 3vh, 24px) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--w-rule);
+}
+
+.w-mark-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--w-rule);
+}
+
+.w-mark-row .w-card-mark {
+  margin-right: 0;
+  align-self: center;
+}
+
+.w-mark-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.w-mark-name {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.w-mark-meta {
+  font-size: 12px;
+  color: var(--w-muted);
+  overflow-wrap: anywhere;
+}
+
+.w-mark-pct {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Best marks ── */
@@ -1039,20 +1121,21 @@
   display: block;
   height: 2px;
   border-radius: 999px;
-  background: var(--w-rule);
-  transition: background-color 200ms var(--w-ease);
+  background: var(--w-seg-idle);
+  transition: background-color 200ms var(--w-ease), transform 200ms var(--w-ease);
 }
 
 .w-seg:hover i {
-  background: color-mix(in srgb, var(--w-ink) 30%, transparent);
+  background: var(--w-seg-hover);
 }
 
 .w-seg.is-done i {
-  background: color-mix(in srgb, var(--w-accent) 55%, transparent);
+  background: var(--w-seg-done);
 }
 
 .w-seg.is-current i {
-  background: var(--w-accent);
+  background: var(--w-seg-current);
+  transform: scaleY(2);
 }
 
 .wrapped.on-stage .w-chrome {
@@ -1062,6 +1145,10 @@
   --w-rule: #d5edff44;
   --w-hover: #ffffff35;
   --w-accent: var(--w-ice);
+  --w-seg-idle: #d5edff73;
+  --w-seg-done: color-mix(in srgb, var(--w-ice) 85%, transparent);
+  --w-seg-current: var(--w-ice);
+  --w-seg-hover: #d5edffb3;
 }
 .wrapped.on-stage :focus-visible { outline-color: white; }
 .w-position {
@@ -1094,8 +1181,8 @@
   right: clamp(12px, 2vw, 20px);
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--w-rule);
   border-radius: 50%;
   background: var(--w-surface);
@@ -1149,8 +1236,8 @@
 
 .w-slide:not(.is-current) .w-rise { opacity: 0; transition: opacity 180ms ease; }
 .w-slide.is-current .w-rise {
-  animation: w-rise 440ms var(--w-ease) both;
-  animation-delay: calc(110ms + var(--i) * 90ms);
+  animation: w-rise 260ms var(--w-ease) both;
+  animation-delay: calc(40ms + var(--i) * 60ms);
 }
 @keyframes w-rise {
   from { opacity: 0; transform: translateY(12px); }
@@ -1173,10 +1260,10 @@
   box-shadow: 0 0 16px var(--w-ice);
 }
 .w-spotlit.is-current:not([data-slide="cover"]) .w-cue i {
-  animation: w-cue 460ms ease-in-out 300ms both;
+  animation: w-cue 360ms ease-in-out 120ms both;
 }
-.w-spotlit.is-current:not([data-slide="cover"]) .w-cue i:nth-child(2) { animation-delay: 460ms; }
-.w-spotlit.is-current:not([data-slide="cover"]) .w-cue i:last-child { animation-delay: 620ms; }
+.w-spotlit.is-current:not([data-slide="cover"]) .w-cue i:nth-child(2) { animation-delay: 240ms; }
+.w-spotlit.is-current:not([data-slide="cover"]) .w-cue i:last-child { animation-delay: 360ms; }
 @keyframes w-cue {
   0%, 100% { opacity: 0; transform: rotate(45deg) scale(.25); }
   50% { opacity: 1; transform: rotate(135deg) scale(1); }
@@ -1185,16 +1272,16 @@
 .w-spotlit.is-current .w-pool { animation: w-light 1.7s ease-out both; }
 .w-spotlit.is-current .w-dust { animation: w-drift 4.6s ease-out both; }
 .w-spotlit.is-current .w-rise:not(:first-child) {
-  animation-delay: calc(1.21s + var(--i) * 130ms);
+  animation-delay: calc(120ms + var(--i) * 60ms);
 }
 .w-spotlit.is-current .w-rise:nth-child(2) {
-  animation: w-unveil 680ms var(--w-ease) 1.04s both;
+  animation: w-unveil 300ms var(--w-ease) 40ms both;
 }
 .w-spotlit.is-current .w-grade-line .w-stamp {
-  animation: w-stamp-in 400ms var(--w-ease) 1.65s both;
+  animation: w-stamp-in 280ms var(--w-ease) 180ms both;
 }
 .w-spotlit.is-current .wrapped-badges > div {
-  animation: w-unveil 600ms var(--w-ease) calc(1.52s + var(--badge) * 165ms) both;
+  animation: w-unveil 300ms var(--w-ease) calc(120ms + var(--badge) * 70ms) both;
 }
 .w-slide.is-current .w-marquee span { animation: w-year-in 1s var(--w-ease) .16s both; }
 .w-slide.is-current .w-marquee span:last-child { --side: 28%; }
@@ -1276,6 +1363,22 @@
   .w-card-table tbody th { font-size: 13px; }
   .w-frame--cover .w-actions { gap: 8px; }
   .w-frame--cover .w-btn { font-size: 14px; padding-inline: 14px; }
+
+  .w-btn { height: 44px; }
+
+  .w-progress {
+    padding-right: 64px;
+    pointer-events: auto;
+  }
+
+  .w-seg {
+    height: 44px;
+    padding: 10px 0 32px;
+    pointer-events: none;
+  }
+
+  .w-scatter-chart { display: none; }
+  .w-mark-list { display: block; }
 
   .w-target {
     grid-template-columns: minmax(0, 1fr) auto;
