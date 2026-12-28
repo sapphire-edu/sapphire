@@ -887,16 +887,21 @@ function renderSubjectsOrderList() {
     return;
   }
   elements.subjectsOrderList.innerHTML = state.data.subjects
-    .map((subject) => {
+    .map((subject, index, list) => {
       const subjectIcon = subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name));
+      const name = escapeAttr(subject.name);
       return `
         <div class="order-item" data-order-item="true" data-id="${escapeAttr(subject.id)}" draggable="true">
           <div class="order-left">
             <span class="order-icon" style="--swatch:${safeColor(subject.color)}">${subjectIcon}</span>
             <div class="order-name">${escapeHtml(subject.name)}</div>
           </div>
-          <div class="order-handle" aria-hidden="true">
-            <i class="ph ph-dots-six-vertical"></i>
+          <div class="order-actions">
+            <button type="button" class="icon-button icon-button--small" data-order-move="up" aria-label="Move ${name} up" ${index === 0 ? 'disabled' : ''}>${iconHtml('caret-up')}</button>
+            <button type="button" class="icon-button icon-button--small" data-order-move="down" aria-label="Move ${name} down" ${index === list.length - 1 ? 'disabled' : ''}>${iconHtml('caret-down')}</button>
+            <div class="order-handle" aria-hidden="true">
+              <i class="ph ph-dots-six-vertical"></i>
+            </div>
           </div>
         </div>
       `;
@@ -1446,6 +1451,14 @@ function renderUpcomingSubjectSelect() {
   }
 }
 
+function upcomingDeleteCopy(subjectId, upcomingId) {
+  const item = getUpcomingItem(subjectId, upcomingId);
+  if (normalizeUpcomingType(item?.upcoming?.type) === 'homework') {
+    return { title: 'Delete homework?', message: 'This will remove the homework reminder.' };
+  }
+  return { title: 'Delete upcoming assessment?', message: 'This will remove the upcoming assessment.' };
+}
+
 function bindSubjectsEvents() {
   if (elements.addSubjectOpen) {
     elements.addSubjectOpen.addEventListener('click', () => {
@@ -1478,6 +1491,26 @@ function bindSubjectsEvents() {
   }
 
   if (elements.subjectsOrderList) {
+    elements.subjectsOrderList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-order-move]');
+      if (!button) return;
+      const item = button.closest('[data-order-item]');
+      if (!item) return;
+      const direction = button.dataset.orderMove === 'up' ? 'up' : 'down';
+      const sibling = direction === 'up' ? item.previousElementSibling : item.nextElementSibling;
+      if (!sibling || !sibling.matches('[data-order-item]')) return;
+      const id = item.dataset.id;
+      if (direction === 'up') elements.subjectsOrderList.insertBefore(item, sibling);
+      else elements.subjectsOrderList.insertBefore(sibling, item);
+      reorderSubjectsFromOrderList();
+      renderSubjectsOrderList();
+      const moved = elements.subjectsOrderList.querySelector(`[data-order-item][data-id="${CSS.escape(id)}"]`);
+      const next = moved?.querySelector(`[data-order-move="${direction}"]:not(:disabled)`) ||
+        moved?.querySelector('[data-order-move]:not(:disabled)') ||
+        moved?.querySelector('[data-order-move]');
+      next?.focus();
+    });
+
     elements.subjectsOrderList.addEventListener('dragstart', (event) => {
       const item = event.target.closest('[data-order-item]');
       if (!item) return;
@@ -1517,6 +1550,7 @@ function bindSubjectsEvents() {
       if (!draggingOrderId) return;
       event.preventDefault();
       reorderSubjectsFromOrderList();
+      renderSubjectsOrderList();
       setOrderDropTarget(null);
     });
   }
@@ -1935,8 +1969,7 @@ function bindSubjectsEvents() {
         const subjectId = actionTarget.dataset.subjectId;
         const upcomingId = actionTarget.dataset.upcomingId;
         const confirmed = await showConfirm({
-          title: 'Delete upcoming item?',
-          message: 'This will remove the upcoming assessment.',
+          ...upcomingDeleteCopy(subjectId, upcomingId),
           confirmLabel: 'Delete',
           danger: true,
         });
@@ -2090,8 +2123,7 @@ function bindSubjectsEvents() {
         const subjectId = actionTarget.dataset.subjectId;
         const upcomingId = actionTarget.dataset.upcomingId;
         const confirmed = await showConfirm({
-          title: 'Delete upcoming item?',
-          message: 'This will remove the upcoming assessment.',
+          ...upcomingDeleteCopy(subjectId, upcomingId),
           confirmLabel: 'Delete',
           danger: true,
         });

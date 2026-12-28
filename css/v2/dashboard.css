@@ -514,6 +514,20 @@
   }
 }
 
+:root[data-ui="v2"] .timetable-dashboard-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+:root[data-ui="v2"] .timetable-dashboard-list .empty-state:has(button) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
 :root[data-ui="v2"] .timetable-dashboard-list > .muted {
   font-size: 13px;
   color: var(--text-tertiary);
@@ -681,6 +695,10 @@
   color: var(--danger);
 }
 
+:root[data-ui="v2"]:not([data-theme="dark"]) .upcoming-tag.is-overdue {
+  color: color-mix(in srgb, var(--danger) 92%, #000000);
+}
+
 :root[data-ui="v2"] .upcoming-remove {
   display: inline-grid;
   place-items: center;
@@ -763,6 +781,7 @@
 
 :root[data-ui="v2"] .countdown-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -777,8 +796,15 @@
   overflow-wrap: anywhere;
 }
 
-/* Wraps between parts only, so a date never splits. */
+/* Wraps between parts only, so a date never splits. The subject shrinks with an ellipsis
+   so a long subject name cannot push the row past the card. */
 :root[data-ui="v2"] .countdown-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 4px;
+  min-width: 0;
+  overflow: hidden;
   font-size: 13px;
   line-height: 18px;
   color: var(--text-tertiary);
@@ -787,6 +813,13 @@
 
 :root[data-ui="v2"] .countdown-meta > span {
   white-space: nowrap;
+}
+
+:root[data-ui="v2"] .countdown-meta > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 :root[data-ui="v2"] .countdown-when {

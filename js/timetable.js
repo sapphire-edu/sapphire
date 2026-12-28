@@ -1052,6 +1052,23 @@ function renderSummerBreak(targets) {
   });
 }
 
+function syncTimetableScrollable(lists) {
+  lists.forEach((list) => {
+    if (!list.hasAttribute('role')) list.setAttribute('role', 'group');
+    if (!list.hasAttribute('aria-label')) list.setAttribute('aria-label', 'Classes');
+    const update = () => {
+      list.tabIndex = list.scrollWidth > list.clientWidth + 1 ? 0 : -1;
+    };
+    update();
+    requestAnimationFrame(update);
+    if (!list._scrollableBound) {
+      list._scrollableBound = true;
+      if ('ResizeObserver' in window) new ResizeObserver(update).observe(list);
+      else window.addEventListener('resize', update);
+    }
+  });
+}
+
 function renderTodayTimetablePanel(
   timetable,
   currentWeekType,
@@ -1060,6 +1077,7 @@ function renderTodayTimetablePanel(
 ) {
   const targets = getTodayPanelTargets();
   if (!targets.length) return;
+  syncTimetableScrollable(targets.map(({ list }) => list));
   const nowMinutes = getTimeMinutesWithSeconds(nowDate);
   const showNextDay = nowMinutes >= (16 * 60);
   const panelDate = showNextDay
@@ -1074,7 +1092,7 @@ function renderTodayTimetablePanel(
   if (templatesOnly(timetable)) {
     targets.forEach(({ list, title }) => {
       title.textContent = `Ready for ${state.data.schoolYear}`;
-      list.innerHTML = `<div class="muted">Your saved weeks are still in Timetable. Import this year’s file to see live classes.</div>`;
+      list.innerHTML = `<div class="empty-state">Your saved weeks are still in Timetable. Import this year’s file to see live classes.<button type="button" class="ghost-button ghost-button--small with-icon" data-open-timetable>Import timetable</button></div>`;
     });
     return;
   }
@@ -1103,7 +1121,9 @@ function renderTodayTimetablePanel(
   });
 
   if (!activePanelLessons.length) {
-    const emptyHtml = `<div class="empty-state">No classes for ${showNextDay ? 'tomorrow' : 'today'}.</div>`;
+    const emptyHtml = !timetable.lessons.length
+      ? `<div class="empty-state">No classes for today. Import your timetable to see today’s classes.<button type="button" class="ghost-button ghost-button--small with-icon" data-open-timetable>Import timetable</button></div>`
+      : `<div class="empty-state">No classes for ${showNextDay ? 'tomorrow' : 'today'}.</div>`;
     targets.forEach(({ list }) => { list.innerHTML = emptyHtml; });
     return;
   }
@@ -1747,6 +1767,13 @@ function bindTimetableEvents() {
       event.preventDefault();
       first.focus();
     }
+  });
+  document.querySelectorAll('#timetable-today-list, #timetable-tab-today-list').forEach((list) => {
+    list.addEventListener('click', (event) => {
+      if (!event.target.closest('[data-open-timetable]')) return;
+      setActiveTab('timetable');
+      window.scrollTo({ top: 0 });
+    });
   });
   document.getElementById('phone-day')?.addEventListener('click', (event) => {
     if (event.target.closest('[data-day-swap]')) return elements.timetableSwapWeeks?.click();

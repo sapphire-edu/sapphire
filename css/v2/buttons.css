@@ -18,16 +18,24 @@
 }
 
 :root[data-ui="v2"] .primary-button {
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 75%, #000000);
   color: var(--text-on-accent);
   border: 1px solid transparent;
+}
+
+:root[data-ui="v2"][data-theme="dark"] .primary-button {
+  background: color-mix(in srgb, var(--accent) 65%, #000000);
 }
 
 :root[data-ui="v2"] .primary-button:hover:not(:disabled) {
   transform: none;
   box-shadow: none;
   filter: none;
-  background: color-mix(in srgb, var(--accent) 88%, var(--text-primary));
+  background: color-mix(in srgb, var(--accent) 68%, #000000);
+}
+
+:root[data-ui="v2"][data-theme="dark"] .primary-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 58%, #000000);
 }
 
 :root[data-ui="v2"] .ghost-button {

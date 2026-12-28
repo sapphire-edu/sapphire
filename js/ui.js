@@ -139,9 +139,12 @@ function openModal(modal) {
 
 function closeModal(modal) {
   if (!modal) return;
+  const wasOpen = modal.classList.contains('is-open');
   modal.classList.remove('is-open');
   modal.setAttribute('aria-hidden', 'true');
   leavePhoneScreen(modal);
+  const back = modal._returnFocus;
+  modal._returnFocus = null;
   const anyOpen = document.querySelector('.modal.is-open');
   if (!anyOpen) {
     document.body.classList.remove('modal-open');
@@ -150,10 +153,8 @@ function closeModal(modal) {
       if (layout) layout.inert = false;
     }
   }
-  if (!phoneMedia.matches) {
-    const back = modal._returnFocus;
-    delete modal._returnFocus;
-    if (back && back.isConnected) back.focus({ preventScroll: true });
+  if (wasOpen && !phoneMedia.matches && back && document.contains(back) && back.getClientRects().length) {
+    back.focus({ preventScroll: true });
   }
   hideChartTooltip();
 }
@@ -528,6 +529,19 @@ function bindUiEvents() {
       closeQuickAddMenu();
       openAssessmentModal(subjectId);
     });
+    elements.quickAddList.addEventListener('keydown', (event) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const items = [...elements.quickAddList.querySelectorAll('button')];
+      if (!items.length) return;
+      event.preventDefault();
+      const index = items.indexOf(document.activeElement);
+      let next = index;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = items.length - 1;
+      else if (event.key === 'ArrowDown') next = (index + 1) % items.length;
+      else next = (index - 1 + items.length) % items.length;
+      items[next].focus();
+    });
   }
 
   document.addEventListener('click', (event) => {
@@ -645,6 +659,10 @@ function bindUiEvents() {
     }
     if (elements.addSubjectModal?.classList.contains('is-open')) {
       closeAddSubjectPopup();
+      return;
+    }
+    if (elements.subjectsOrderModal?.classList.contains('is-open')) {
+      closeModal(elements.subjectsOrderModal);
       return;
     }
     if (elements.timetableClassModal?.classList.contains('is-open')) {

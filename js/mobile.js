@@ -8,7 +8,7 @@ const phoneScreens = [];
 
 function syncPhoneScreens() {
   const top = phoneMedia.matches ? phoneScreens.at(-1) : null;
-  document.querySelector('.layout').inert = Boolean(top);
+  document.querySelector('.layout').inert = Boolean(top) || Boolean(document.querySelector('.modal.is-open'));
   for (const screen of phoneScreens) {
     screen.panel.inert = Boolean(top && screen !== top);
     if (screen !== top) {
