@@ -104,20 +104,31 @@ function bindAchievements() {
     }
     for (const button of gallery.querySelectorAll('[data-pin]')) {
       const selected = pins.includes(button.dataset.pin);
+      const badge = achievementList.find(b => b.id === button.dataset.pin);
       button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-label', `${selected ? 'Unpin' : 'Pin'} ${badge?.name || 'badge'} ${selected ? 'from' : 'for'} friends`);
       button.disabled = saving || (!selected && pins.length >= 3);
       button.title = selected ? 'Unpin' : 'Pin for friends';
     }
     const changed = pins.join() !== socialProfile.badges.join();
+    if (!changed && status.textContent === 'Unsaved changes') {
+      status.textContent = '';
+      delete status.dataset.tone;
+    }
+    const focusedInFooter = sharing.contains(document.activeElement);
+    sharing.setAttribute('aria-busy', String(saving));
     // Pins are profile choices, not live marks. They can always be removed, even
     // when a corrected grade no longer qualifies for the corresponding badge.
     sharing.innerHTML = `<div>
-      <strong>Pins for accepted friends · ${pins.length}/3</strong>
+      <strong>Pins for friends<span class="pin-count"> · ${pins.length}/3</span></strong>
       ${pins.length ? `<div class="badge-pins">${pins.map(id => {
         const badge = achievementList.find(b => b.id === id);
         return `<button type="button" data-pin="${escapeAttr(id)}" ${saving ? 'disabled' : ''} aria-label="Remove ${badge?.name || 'badge'}">${badge?.name || 'Badge'} ${iconHtml('lucide:x', '')}</button>`;
       }).join('')}</div>` : '<p>Only saved pins are shared. Marks and dates stay private.</p>'}
-    </div><button class="primary-button" type="button" id="save-pins" ${!changed || saving ? 'disabled' : ''}>${saving ? 'Saving…' : 'Save pins'}</button>`;
+    </div><button class="primary-button" type="button" id="save-pins" ${!changed || saving ? 'aria-disabled="true"' : ''}>${saving ? 'Saving…' : 'Save pins'}</button>`;
+    if (dialog.open && (focusedInFooter || !dialog.contains(document.activeElement))) {
+      document.getElementById('save-pins')?.focus({ preventScroll: true });
+    }
   }
 
   function showPeriod(year) {
@@ -148,6 +159,7 @@ function bindAchievements() {
     periods.innerHTML = [0, ...Array.from(book.years.keys()).reverse()].map(year =>
       `<button type="button" data-period="${year}">${year || 'All time'}</button>`).join('');
     status.textContent = '';
+    delete status.dataset.tone;
     showPeriod(state.viewYear || 0);
     dialog.showModal();
     if (phoneMedia.matches) focusPhoneHeading(dialog);
@@ -169,13 +181,16 @@ function bindAchievements() {
       if (pins.includes(id)) pins = pins.filter(pin => pin !== id);
       else if (pins.length < 3) pins.push(id);
       status.textContent = 'Unsaved changes';
+      delete status.dataset.tone;
       showPins();
       if (!button.isConnected) document.getElementById('save-pins').focus();
     } else if (button.id === 'save-pins') {
+      if (button.getAttribute('aria-disabled') === 'true') return;
       const user = owner;
       const selected = pins.slice();
       saving = true;
       status.textContent = '';
+      delete status.dataset.tone;
       showPins();
       try {
         await backend.profile.pin(selected);
@@ -187,6 +202,7 @@ function bindAchievements() {
       } catch {
         if (user !== cloudState.user?.id) return;
         status.textContent = 'Could not save pins. Check your connection and try again.';
+        status.dataset.tone = 'error';
       } finally {
         saving = false;
         if (dialog.open) showPins();

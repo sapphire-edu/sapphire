@@ -64,7 +64,7 @@ body:has(#achievements[open]) { overflow: hidden; }
 }
 #achievement-heading { font-size: 22px; letter-spacing: -.03em; }
 #achievement-years, .badge-pins, .friend-badges { display: flex; gap: 6px; margin-top: 6px; }
-#achievement-years { overflow-x: auto; padding: 4px 0; }
+#achievement-years { flex-wrap: wrap; padding: 4px 0; }
 #achievement-years button, .badge-pins button {
   display: inline-flex;
   align-items: center;
@@ -114,12 +114,24 @@ body:has(#achievements[open]) { overflow: hidden; }
 .earned .achievement-detail { color: var(--year-up); }
 #achievements .icon-button { flex: none; }
 #achievements .icon-button .ph { font-size: 16px; }
+.achievement-card .icon-button { position: relative; }
+.achievement-card .icon-button::after { content: ''; position: absolute; inset: -6px; }
 #achievements button:disabled { opacity: .5; cursor: default; }
+:root[data-ui="v2"] #achievements #save-pins[aria-disabled="true"],
+:root[data-ui="v2"] #achievements #save-pins[aria-disabled="true"]:hover {
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  border-color: var(--card-border);
+  opacity: 1;
+  cursor: default;
+}
 #achievements footer { padding: 14px 24px; border-top: 1px solid var(--card-border); }
 #save-pins { flex: none; }
 .badge-pins, .friend-badges { flex-wrap: wrap; }
-.badge-pins button { font-size: 12px; padding: 3px 8px; }
+.badge-pins button { font-size: 12px; padding: 3px 8px; min-height: 36px; }
 #achievement-status:not(:empty) { margin-top: 6px; font-weight: 500; }
+#achievement-status[data-tone="error"] { color: var(--danger); }
+#achievement-sharing .pin-count { white-space: nowrap; }
 .friend-badges > span, .wrapped-badges > div { display: inline-flex; gap: 6px; align-items: center; }
 .friend-badges { font-size: 12px; gap: 6px 12px; }
 .friend-badges .achievement-icon { font-size: 12px; }
@@ -136,8 +148,8 @@ body:has(#achievements[open]) { overflow: hidden; }
 .profile-pin {
   display: grid;
   place-items: center;
-  min-width: 24px;
-  min-height: 28px;
+  min-width: 32px;
+  min-height: 36px;
   padding: 0;
   border: none;
   background: transparent;
