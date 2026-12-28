@@ -410,7 +410,8 @@ const study = (() => {
       <div>${icon('link-2')}${picker('assessment', 'Linked assessment', [['', 'No assessment'], ...links], assessmentId, !links.length)}</div>
       <div>${icon(circle ? 'users' : 'lock')}${picker('circle', 'Share session with', [['', 'Private'],
         ...memberCircles().map(c => [c.id, c.name])], circleId, !memberCircles().length)}</div>
-    </div>${circle ? '<p>Friends in this circle will see your subject and timer, not your assessment.</p>' : ''}`;
+    </div>${circle ? '<p>Friends in this circle will see your subject and timer, not your assessment.</p>'
+      : !subjects().length ? '<p class="study-settings-hint">Add a subject in Subjects to link study sessions.</p>' : ''}`;
   }
 
   function renderLive() {
@@ -618,6 +619,8 @@ const study = (() => {
     }
     const reading = session ? time(session) : rest ? studyTime(rest) : null;
     mini.hidden = !reading || (visible && view === 'focus');
+    mini.classList.toggle('pending', Boolean(syncNotice));
+    mini.title = syncNotice || '';
     if (!mini.hidden) {
       mini.querySelector('span').textContent = rest ? 'Break' : session.paused ? 'Paused' : session.subject;
       mini.querySelector('strong').textContent = reading;
