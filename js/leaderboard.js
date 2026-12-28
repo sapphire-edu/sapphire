@@ -27,6 +27,55 @@ let leaderboardViewer = '';
 
 // The row a detail popup was opened from, so closing it puts the keyboard back where it started.
 let leaderboardReturnFocus = null;
+// The control a privacy dialog was opened from, restored when the dialog closes.
+let leaderboardPrivacyReturnFocus = null;
+
+// Keep Tab inside a leaderboard dialog so keyboard users cannot land on the covered page.
+function bindLeaderboardModalFocusTrap(modal) {
+  if (!modal || modal.dataset.focusTrap === 'true') return;
+  modal.dataset.focusTrap = 'true';
+  modal.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const panel = modal.querySelector('.modal-panel');
+    if (!panel) return;
+    const focusable = Array.from(panel.querySelectorAll(
+      'button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])'
+    )).filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    if (!focusable.length) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+}
+
+function focusLeaderboardModal(modal) {
+  const panel = modal?.querySelector('.modal-panel');
+  const target = panel?.querySelector('.modal-header .icon-button') || panel;
+  target?.focus();
+}
+
+function closeLeaderboardPrivacyModal() {
+  if (!elements.leaderboardPrivacyModal) return;
+  closeModal(elements.leaderboardPrivacyModal);
+  const target = leaderboardPrivacyReturnFocus;
+  leaderboardPrivacyReturnFocus = null;
+  if (target?.isConnected) target.focus();
+}
+
+function syncLeaderboardToolbar(phase = leaderboardPhase()) {
+  const filters = document.querySelector('.leaderboard-filters');
+  if (filters) filters.hidden = phase === 'signed-out' || phase === 'holding';
+}
 
 // The social layer is open to every signed-in student: what decides who appears on it is the
 // friend graph, not a flag. A student without a username still sees the tab, pointing at the prompt.
@@ -314,7 +363,7 @@ function saveLeaderboardChoices() {
   saveData(state.data);
   refreshShareGates();
   renderLeaderboardControls();
-  setLeaderboardPrivacyMessage('Updating the leaderboard…');
+  setLeaderboardPrivacyMessage(canUseLeaderboard() ? 'Updating the leaderboard…' : '');
 }
 
 function queueLeaderboardSync(delay = 250) {
@@ -602,6 +651,11 @@ function setLeaderboardPrivacyMessage(message) {
 }
 
 function updateLeaderboardPrivacy(changes) {
+  if (!canUseLeaderboard()) {
+    renderLeaderboardPrivacyModal();
+    renderLeaderboardControls();
+    return;
+  }
   if (!canEditLeaderboard()) return renderLeaderboardControls();
   state.data.leaderboardPrivacy = { ...getLeaderboardPrivacy(), ...changes };
   for (const subject of state.data.subjects) {
@@ -809,7 +863,7 @@ function updateLeaderboardRanks(filter, users) {
   users.forEach((user) => {
     current[user.username] = user.rank;
     const before = previous?.[user.username];
-    user.movement = !previous ? 0 : before ? before - user.rank : 'new';
+    user.movement = !previous ? null : before ? before - user.rank : 'new';
   });
   // Only remember ranks the user has actually seen.
   if (!document.querySelector('[data-view="leaderboard"]')?.classList.contains('is-active')) return;
@@ -832,6 +886,8 @@ function presenceTextHtml(username) {
 
 function leaderboardMovementHtml(movement) {
   if (movement === 'new') return '<span class="lb-move lb-move--new">New</span>';
+  // No stored baseline yet: keep the column aligned, without claiming a previous look.
+  if (movement === null || movement === undefined) return '<span class="lb-move lb-move--none v2-only" aria-hidden="true">–</span>';
   // The column stays lined up with a dash when there is no movement.
   if (!movement) return '<span class="lb-move lb-move--none v2-only" title="No change since you last looked">–</span>';
   const up = movement > 0;
@@ -956,6 +1012,7 @@ function renderLeaderboardHolding() {
 function renderLeaderboardView(docs, options = {}) {
   if (!elements.leaderboardList) return;
   const phase = leaderboardPhase();
+  syncLeaderboardToolbar(phase);
   const cached = readLeaderboardCache();
   // Whichever state takes the list, it decides afresh who "you" is; only a board that painted
   // rows leaves a handle behind.
@@ -1154,7 +1211,8 @@ function renderLeaderboardBoard(docs, options = {}) {
     const gap = me && top ? top.average - me.average : 0;
     const meMove = me && typeof me.movement === 'number' && me.movement !== 0
       ? `<span class="lb-move lb-move--${me.movement > 0 ? 'up' : 'down'}"><i class="ph ph-caret-${me.movement > 0 ? 'up' : 'down'}" aria-hidden="true"></i>${Math.abs(me.movement)}</span> since you last looked`
-      : me?.movement === 'new' ? 'New on this board' : 'No change since you last looked';
+      : me?.movement === 'new' ? 'New on this board'
+      : me?.movement == null ? 'First look at this board' : 'No change since you last looked';
     const cell = (label, value, sub) => `
       <div class="lb-stat">
         <div class="lb-stat-label">${label}</div>
@@ -1293,12 +1351,13 @@ function openLeaderboardPopup(userData) {
     popup.className = 'modal';
     popup.innerHTML = `
       <div class="modal-backdrop" data-action="close-lb-popup"></div>
-      <div class="modal-panel modal-panel--small" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-panel--small" role="dialog" aria-modal="true" aria-labelledby="lb-popup-title">
         <div class="modal-header" id="lb-popup-header"></div>
         <div class="modal-body" id="lb-popup-body"></div>
       </div>
     `;
     document.body.appendChild(popup);
+    bindLeaderboardModalFocusTrap(popup);
     popup.addEventListener('click', (event) => {
       if (event.target.closest('[data-action="close-lb-popup"]')) {
         closeLeaderboardPopup();
@@ -1362,7 +1421,7 @@ function openLeaderboardPopup(userData) {
       <span class="lb-avatar lb-avatar--lg${isYou ? ' is-you' : ''}" aria-hidden="true">${name ? escapeHtml(usernameInitials(name)) : '?'}${presenceDotHtml(userData.username)}</span>
       <div>
         <div class="profile-name-line">
-          <h2 class="section-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
+          <h2 class="section-title" id="lb-popup-title">${escapeHtml(name)}${isYou ? ' <span class="badge lb-you-badge">You</span>' : ''}</h2>
           <span id="lb-popup-badges" class="badge-preview" data-username="${escapeAttr(userData.username)}" hidden></span>
         </div>
         <div class="modal-meta">${presenceTextHtml(userData.username)}<span class="lb-handle">@${escapeHtml(userData.username)}</span> · ${subjectCount} subject${subjectCount !== 1 ? 's' : ''}${countText}</div>
@@ -1377,7 +1436,7 @@ function openLeaderboardPopup(userData) {
     <div class="lb-pop-stats">
       <div class="lb-stat">
         <div class="lb-stat-label">Rank</div>
-        <div class="lb-stat-value">${rankIcon ? `<span class="lb-medal" data-place="${rank}"><i class="ph ${rankIcon}" aria-hidden="true"></i></span>` : ''}#${rank}</div>
+        <div class="lb-stat-value">${rankIcon ? `<span class="lb-medal" data-place="${rank}"><i class="ph ${rankIcon}" aria-hidden="true"></i></span>` : ''}${userData.tie ? '=' : '#'}${rank}${userData.tie ? ' <span class="lb-stat-of">tied</span>' : ''}</div>
       </div>
       <div class="lb-stat">
         <div class="lb-stat-label">Average</div>
@@ -1439,17 +1498,27 @@ function bindLeaderboardEvents() {
   });
   if (elements.leaderboardPrivacyOpen) {
     elements.leaderboardPrivacyOpen.addEventListener('click', () => {
+      if (!canUseLeaderboard()) return;
+      leaderboardPrivacyReturnFocus = document.activeElement;
       setLeaderboardPrivacyMessage('');
       renderLeaderboardPrivacyModal();
+      bindLeaderboardModalFocusTrap(elements.leaderboardPrivacyModal);
       openModal(elements.leaderboardPrivacyModal);
+      focusLeaderboardModal(elements.leaderboardPrivacyModal);
     });
   }
 
   if (elements.leaderboardPrivacyModal) {
+    elements.leaderboardPrivacyModal.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      closeLeaderboardPrivacyModal();
+    });
+
     elements.leaderboardPrivacyModal.addEventListener('click', (event) => {
       const action = event.target.closest('[data-action]')?.dataset.action;
       if (action === 'close-leaderboard-privacy') {
-        closeModal(elements.leaderboardPrivacyModal);
+        closeLeaderboardPrivacyModal();
       } else if (action === 'leaderboard-unshare-all') {
         unshareEverythingFromLeaderboard();
       }
@@ -1498,6 +1567,7 @@ function bindLeaderboardEvents() {
           : 'Your leaderboard entries were already up to date.',
         confirmLabel: 'OK',
         cancelLabel: '',
+        eyebrow: 'Result',
       });
     });
   }
