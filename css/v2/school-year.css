@@ -10,8 +10,8 @@
   display: none;
 }
 
-:root[data-ui="v2"] .timetable-dashboard-card:has(.summer-break) > .section-title {
-  margin: 0 0 0 84px;
+:root[data-ui="v2"] :is(.timetable-dashboard-card:has(.summer-break), .view[data-view="timetable"] .timetable-tab-today:has(.summer-break)) > .section-title {
+  margin: 0 0 4px 84px;
   font-size: 22px;
   font-weight: 600;
   color: var(--text-primary);
@@ -22,10 +22,11 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px 16px;
   padding: 0 0 0 84px;
   overflow: visible;
   font-size: 14px;
+  line-height: 1.4;
 }
 
 :root[data-ui="v2"] .summer-sun {
@@ -40,8 +41,25 @@
   color: var(--text-secondary);
 }
 
+.summer-break a {
+  font-weight: 500;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.summer-break a:hover {
+  color: var(--text-primary);
+  text-decoration-color: currentColor;
+}
+
+.return-dates span {
+  color: var(--text-secondary);
+}
+
 .return-dates .chosen {
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 :root[data-ui="v2"] .timetable-tab-today:has(.summer-break) {
@@ -52,7 +70,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 24px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .year-review {
@@ -354,7 +372,7 @@
 }
 
 @media (max-width: 660px) {
-  :root[data-ui="v2"] .timetable-dashboard-card:has(.summer-break) > .section-title {
+  :root[data-ui="v2"] :is(.timetable-dashboard-card:has(.summer-break), .view[data-view="timetable"] .timetable-tab-today:has(.summer-break)) > .section-title {
     margin-left: 0;
     font-size: 19px;
     padding-right: 52px;
