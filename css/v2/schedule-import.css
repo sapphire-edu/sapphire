@@ -37,10 +37,6 @@
   margin: 0;
 }
 
-.import-row:has(input:not(:checked)) {
-  opacity: 0.62;
-}
-
 .import-row-date {
   font-size: 13px;
   color: var(--text-secondary);

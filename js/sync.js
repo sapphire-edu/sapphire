@@ -351,12 +351,18 @@ function toggleAuthMenu() {
   }
   elements.authMenu.classList.add('is-open');
   elements.authButton.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => {
+    if (!elements.authMenu.classList.contains('is-open')) return;
+    elements.authMenu.querySelector('.profile-menu-action:not([hidden])')?.focus({ preventScroll: true });
+  });
 }
 
 function closeAuthMenu() {
   if (!elements.authMenu || !elements.authButton) return;
+  const hadFocus = elements.authMenu.contains(document.activeElement);
   elements.authMenu.classList.remove('is-open');
   elements.authButton.setAttribute('aria-expanded', 'false');
+  if (hadFocus) elements.authButton.focus({ preventScroll: true });
 }
 
 function updateAuthMenu() {

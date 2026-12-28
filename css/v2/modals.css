@@ -406,3 +406,9 @@
   width: 36px;
   height: 36px;
 }
+
+/* Programmatic focus targets (dialog titles, panels) are not controls: no focus ring. */
+:root[data-ui="v2"] .modal-panel:focus,
+:root[data-ui="v2"] .modal-panel [tabindex="-1"]:focus {
+  outline: none;
+}

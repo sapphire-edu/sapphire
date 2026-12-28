@@ -159,7 +159,7 @@
                 <span id="profile-fallback" class="profile-fallback">?</span>
               </span>
             </button>
-            <div id="auth-menu" class="profile-dropdown" role="menu">
+            <div id="auth-menu" class="profile-dropdown">
               <div class="profile-card">
                 <div class="profile-card-avatar">
                   <img
@@ -1660,6 +1660,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="light"
                     data-theme-variant="pearl"
                   >
@@ -1669,6 +1670,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="light"
                     data-theme-variant="mint"
                   >
@@ -1678,6 +1680,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="light"
                     data-theme-variant="sunrise"
                   >
@@ -1687,6 +1690,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="light"
                     data-theme-variant="sky"
                   >
@@ -1696,6 +1700,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="dark"
                     data-theme-variant="midnight"
                   >
@@ -1705,6 +1710,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="dark"
                     data-theme-variant="aurora"
                   >
@@ -1714,6 +1720,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="dark"
                     data-theme-variant="cosmic"
                   >
@@ -1723,6 +1730,7 @@
                   <button
                     class="theme-button"
                     type="button"
+                    aria-pressed="false"
                     data-theme-mode="dark"
                     data-theme-variant="sapphire"
                   >
@@ -2212,7 +2220,16 @@
             </div>
           </div>
         </div>
-        <div class="onboarding-progress">
+        <div
+          class="onboarding-progress"
+          id="onboarding-progress"
+          role="progressbar"
+          aria-label="Setup progress"
+          aria-valuemin="0"
+          aria-valuemax="5"
+          aria-valuenow="1"
+          aria-valuetext="Step 1 of 5"
+        >
           <div
             class="onboarding-progress-bar"
             id="onboarding-progress-bar"
@@ -2279,6 +2296,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="light"
                   data-theme-variant="pearl"
                 >
@@ -2288,6 +2306,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="light"
                   data-theme-variant="mint"
                 >
@@ -2297,6 +2316,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="light"
                   data-theme-variant="sunrise"
                 >
@@ -2306,6 +2326,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="light"
                   data-theme-variant="sky"
                 >
@@ -2315,6 +2336,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="dark"
                   data-theme-variant="midnight"
                 >
@@ -2324,6 +2346,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="dark"
                   data-theme-variant="aurora"
                 >
@@ -2333,6 +2356,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="dark"
                   data-theme-variant="cosmic"
                 >
@@ -2342,6 +2366,7 @@
                 <button
                   class="theme-button"
                   type="button"
+                  aria-pressed="false"
                   data-theme-mode="dark"
                   data-theme-variant="sapphire"
                 >
@@ -2351,7 +2376,7 @@
               </div>
               <div class="theme-controls">
                 <div>
-                  <div class="section-eyebrow">Graph smoothing</div>
+                  <div class="section-eyebrow" id="onboarding-smoothing-label">Graph smoothing</div>
                   <div class="theme-control-meta">
                     Adjust the curve softness.
                   </div>
@@ -2371,6 +2396,7 @@
                     max="100"
                     step="5"
                     value="35"
+                    aria-labelledby="onboarding-smoothing-label"
                   />
                   <span
                     class="theme-slider-value"
@@ -2402,7 +2428,7 @@
                       class="ph ph-upload-simple button-icon"
                       aria-hidden="true"
                     ></i>
-                    Timetable
+                    Upload .ics
                   </label>
                   <span class="timetable-file-note">Sentral export (.ics)</span>
                   <input

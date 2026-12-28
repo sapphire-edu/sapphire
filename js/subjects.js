@@ -847,7 +847,7 @@ function closeUpcomingModal() {
 }
 
 function setSubjectMessage(message) {
-  setInlineMessage(elements.subjectMessage, message);
+  if (elements.subjectMessage) elements.subjectMessage.textContent = message || '';
 }
 
 function setAssessmentMessage(message) {

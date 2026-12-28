@@ -387,10 +387,18 @@ async function handleTimetableUploadInput(input, context = 'timetable') {
   if (!file) return;
   try {
     const content = await file.text();
-    importTimetableFromIcsContent(content, file.name);
-    setTimetableActionMessage(context, `Imported ${file.name}.`, false);
+    const count = importTimetableFromIcsContent(content, file.name);
+    const lessonLabel = `${count} ${count === 1 ? 'class' : 'classes'}`;
+    setTimetableActionMessage(context, `Imported ${lessonLabel} from ${file.name}.`, false);
   } catch (error) {
-    setTimetableActionMessage(context, 'Could not read that file.', true);
+    const noLessons = /No lessons found/i.test(error?.message || '');
+    setTimetableActionMessage(
+      context,
+      noLessons
+        ? 'No classes found in this file. Export your Sentral timetable again.'
+        : 'Could not read that file. Try another Sentral .ics export.',
+      true
+    );
   } finally {
     if (input) {
       input.value = '';
@@ -476,6 +484,7 @@ function importTimetableFromIcsContent(content, sourceName = '') {
   state.data.timetable = applyAutoTimetableSubjectAssignments(normalizeTimetableData(parsed));
   saveData(state.data, { syncNow: true });
   renderTimetable();
+  return state.data.timetable.lessons.length;
 }
 
 function parseSentralIcsTimetable(content, sourceName = '') {

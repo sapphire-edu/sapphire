@@ -44,6 +44,11 @@ function setOnboardingStep(step) {
   if (elements.onboardingProgressBar) {
     const progress = ((onboardingState.step + 1) / 5) * 100;
     elements.onboardingProgressBar.style.width = `${progress}%`;
+    const progressHost = elements.onboardingProgressBar.parentElement;
+    if (progressHost) {
+      progressHost.setAttribute('aria-valuenow', String(onboardingState.step + 1));
+      progressHost.setAttribute('aria-valuetext', `Step ${onboardingState.step + 1} of 5`);
+    }
   }
 
   if (onboardingState.step === 2) {
@@ -57,26 +62,48 @@ function setOnboardingStep(step) {
   }
   if (elements.onboardingNext && elements.onboardingFinish) {
     const final = onboardingState.step === 4;
-    elements.onboardingNext.style.display = final ? 'none' : 'inline-flex';
+    elements.onboardingNext.style.display = final || onboardingState.step === 0 ? 'none' : 'inline-flex';
     elements.onboardingFinish.style.display = final ? 'inline-flex' : 'none';
     const nav = elements.onboardingNext.closest('.onboarding-nav');
     if (nav) {
       nav.classList.toggle('is-final', final);
+      nav.style.display = onboardingState.step === 0 ? 'none' : '';
     }
   }
 
   setOnboardingMessage('');
+  if (elements.onboardingForm) elements.onboardingForm.scrollTop = 0;
+  requestAnimationFrame(() => {
+    if (!elements.onboardingModal?.classList.contains('is-open')) return;
+    const activeStep = elements.onboardingForm?.querySelector('[data-onboarding-step].is-active');
+    const target = onboardingState.step === 1
+      ? elements.onboardingName
+      : activeStep?.querySelector('.section-title');
+    if (!target) return;
+    if (target.tagName !== 'INPUT' && !target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    target.focus({ preventScroll: true });
+  });
 }
 
 function isOnboardingFinalStep() {
   return onboardingState.step === 4;
 }
 
+function showOnboardingNameError() {
+  if (!elements.onboardingName) return;
+  elements.onboardingName.setAttribute('aria-invalid', 'true');
+  elements.onboardingName.setAttribute('aria-describedby', 'onboarding-message');
+  setOnboardingMessage('Please add your name to continue.');
+  elements.onboardingName.focus({ preventScroll: true });
+}
+
 function advanceOnboardingStep() {
   if (onboardingState.step === 1 && elements.onboardingName) {
     const name = String(elements.onboardingName.value || '').trim();
     if (!name) {
-      setOnboardingMessage('Please add your name to continue.');
+      showOnboardingNameError();
       return;
     }
   }
@@ -97,7 +124,7 @@ function updateOnboardingGraphSmoothnessUI() {
 }
 
 function setOnboardingMessage(message) {
-  setInlineMessage(elements.onboardingMessage, message);
+  if (elements.onboardingMessage) elements.onboardingMessage.textContent = message || '';
 }
 
 function updateGreeting() {
@@ -200,7 +227,7 @@ function finishOnboarding(options) {
   if (!elements.onboardingName) return;
   const name = String(elements.onboardingName.value || '').trim();
   if (!name) {
-    return setOnboardingMessage('Please add your name to continue.');
+    return showOnboardingNameError();
   }
   setUserName(name);
   updateGreeting();
@@ -263,6 +290,15 @@ function getCustomElectives() {
 }
 
 function bindOnboardingEvents() {
+  if (elements.onboardingName) {
+    elements.onboardingName.addEventListener('input', () => {
+      if (!String(elements.onboardingName.value || '').trim()) return;
+      elements.onboardingName.removeAttribute('aria-invalid');
+      elements.onboardingName.removeAttribute('aria-describedby');
+      setOnboardingMessage('');
+    });
+  }
+
   if (elements.onboardingGraphSmoothness) {
     elements.onboardingGraphSmoothness.addEventListener('input', (event) => {
       const value = Number(event.target.value);
