@@ -435,6 +435,35 @@ async function checkBoardBadges(page) {
   })()`);
 }
 
+async function checkButtonColours(page) {
+  await page.evaluate(`(() => {
+    const accent = () => {
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      document.body.append(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    };
+    const assertAccent = (selector, label, expected) => {
+      const el = document.querySelector(selector);
+      if (!el) throw Error('Missing ' + label);
+      const actual = getComputedStyle(el).backgroundColor;
+      if (actual !== expected) throw Error(label + ' is ' + actual + ', expected ' + expected);
+    };
+    for (const mode of ['light', 'dark']) {
+      setTheme(mode);
+      const expected = accent();
+      assertAccent('#quick-add-button', mode + ' primary button', expected);
+      assertAccent('#study-join .primary-button', mode + ' dialog primary button', expected);
+      assertAccent('#study-invites', mode + ' study invite badge', expected);
+      if (getComputedStyle(document.querySelector('#study-join .ghost-button')).backgroundColor === expected)
+        throw Error(mode + ' ghost button lost its secondary fill');
+    }
+    setTheme('light');
+  })()`);
+}
+
 async function checkPhone(page, origin) {
   async function resize(width, height = 800) {
     await page.client.send('Emulation.setDeviceMetricsOverride', {
@@ -461,6 +490,13 @@ async function checkPhone(page, origin) {
       heading.append(probe);
       if (getComputedStyle(heading).color !== getComputedStyle(probe).color)
         throw Error('Stale phone text colour after switching to ' + mode);
+      probe.remove();
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      probe.style.color = accent;
+      heading.append(probe);
+      const nav = document.querySelector('#phone-nav [aria-current]');
+      if (getComputedStyle(nav).color !== getComputedStyle(probe).color)
+        throw Error('Phone navigation accent stayed dark in ' + mode);
       probe.remove();
     }
     document.querySelector('#phone-nav [data-phone-go="subjects"]').click();
@@ -573,7 +609,7 @@ async function checkPlannerDates(page) {
       throw Error('Legacy copy not offered the right dates');
     calendarInbox.querySelector('[data-shared=keep-date]').click();
   })()`);
-  await page.waitFor('date kept', 'noticeStatus.textContent.includes("kept")');
+  await page.waitFor('date kept', 'noticeStatus.textContent.includes("kept") || [...document.querySelectorAll(".s-toast")].some(toast => toast.textContent.includes("date was kept"))');
   await page.evaluate(`(async () => {
     state.data = normalizeData(JSON.parse(localStorage.getItem('${STORAGE_KEY}')));
     const subject = state.data.subjects[1];
@@ -621,7 +657,7 @@ async function checkPlannerDates(page) {
     button().click();
     window.expectedPlanner = before;
   })()`);
-  await page.waitFor('planner updated', 'noticeStatus.textContent.includes("Planner date updated")');
+  await page.waitFor('planner updated', 'noticeStatus.textContent.includes("Planner date updated") || [...document.querySelectorAll(".s-toast")].some(toast => toast.textContent.includes("Planner date updated"))');
   await page.evaluate(`(() => {
     const saved = JSON.parse(localStorage.getItem('${STORAGE_KEY}'));
     if (JSON.stringify(saved.subjects) !== JSON.stringify(expectedPlanner) ||
@@ -882,7 +918,7 @@ async function run({ chromium, debug, keep }) {
       form.elements.title.value = 'Rescheduled';
       form.requestSubmit();
     })()`);
-    await page.waitFor('calendar edit saved', `sharedStatus.textContent.includes('Assessment saved')`);
+    await page.waitFor('calendar edit saved', `sharedStatus.textContent.includes('Assessment saved') || [...document.querySelectorAll('.s-toast')].some(toast => toast.textContent.includes('Assessment saved'))`);
     await page.evaluate(`(async () => {
       if (sharedWrites.length !== 1 || sharedWrites[0].id !== 'editing' || sharedWrites[0].body.item !== 'one' ||
           sharedWrites[0].body.weight !== 0 || sharedWrites[0].body.title !== 'Rescheduled') throw Error('Wrong shared assessment edit');
@@ -916,7 +952,8 @@ async function run({ chromium, debug, keep }) {
       select.value = 'editor';
       select.dispatchEvent(new Event('change', {bubbles:true}));
     })()`);
-    await page.waitFor('stale membership refresh', `sharedDialog.open && sharedStatus.textContent.includes('refreshed') &&
+    await page.waitFor('stale membership refresh', `sharedDialog.open && (sharedStatus.textContent.includes('refreshed') ||
+      [...document.querySelectorAll('.s-toast')].some(toast => toast.textContent.includes('refreshed list'))) &&
       sharedContent.querySelector('[data-shared=invite-friend]') && !sharedContent.querySelector('[data-permission]')`);
 
     await page.evaluate(`(() => {
@@ -963,7 +1000,7 @@ async function run({ chromium, debug, keep }) {
       add.click();
       add.click();
     })()`);
-    await page.waitFor('calendar addition', 'peoplePicker.textContent.includes("Added to Study group")');
+    await page.waitFor('calendar addition', 'peoplePicker.textContent.includes("Added to Study group") || [...document.querySelectorAll(".s-toast")].some(toast => toast.textContent.includes("Added to shared calendar"))');
     await page.evaluate(`(() => {
       const [{id, body}] = calendarWrites;
       if (calendarWrites.length !== 1 || id !== 'study' || body.action !== 'save' ||
@@ -1011,7 +1048,7 @@ async function run({ chromium, debug, keep }) {
       peoplePicker.querySelector('[value=class]').click();
       peoplePicker.querySelector('footer button').click();
     })()`);
-    await page.waitFor('revoked calendar', 'peoplePicker.textContent.includes("access changed")');
+    await page.waitFor('revoked calendar', 'peoplePicker.textContent.includes("access changed") || [...document.querySelectorAll(".s-toast")].some(toast => toast.textContent.includes("access changed"))');
     await page.evaluate(`(() => {
       peoplePicker.querySelector('footer button').click();
       if (calendarWrites.length !== 2 || sent.length !== 1 || JSON.stringify(state.data.subjects) !== savedPlanner)
@@ -1027,6 +1064,7 @@ async function run({ chromium, debug, keep }) {
     await checkAchievements(page);
     await checkWrapped(page);
     await checkBoardBadges(page);
+    await checkButtonColours(page);
     await checkPhone(page, origin);
 
     if (problems.length) {
