@@ -2167,7 +2167,9 @@ function bindSubjectsEvents() {
         }
       } else {
         subject.assessments.push({
-          id: cryptoRandomId(),
+          id: pendingAssessmentConversion?.subjectId === subjectId && pendingAssessmentConversion.upcomingId &&
+            !subject.assessments.some(a => a.id === pendingAssessmentConversion.upcomingId)
+            ? pendingAssessmentConversion.upcomingId : cryptoRandomId(),
           ...(pendingAssessmentConversion?.subjectId === subjectId &&
             pendingAssessmentConversion.upcomingId?.startsWith('shared-')
             ? { sharedSource: pendingAssessmentConversion.upcomingId } : {}),

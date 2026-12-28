@@ -7,6 +7,7 @@ mod friends;
 mod invitations;
 mod limit;
 mod profile;
+mod study;
 
 use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc, time::Duration};
 
@@ -133,6 +134,7 @@ fn router(app: App, origin: HeaderValue) -> Router {
         ]);
     Router::new()
         .route("/me", get(api::me))
+        .route("/study", get(study::get).post(study::change))
         .route(
             "/me/data",
             get(api::get_data)

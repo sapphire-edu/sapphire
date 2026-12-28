@@ -77,9 +77,9 @@ function createClerkBackend(apiBase) {
     }
   }
 
-  // One authenticated SSE connection serves leaderboard and presence. Each new stream
+  // One authenticated SSE connection serves leaderboard, Study and presence. Each new stream
   // starts with a refresh so changes during token renewal or a network outage aren't missed.
-  const listeners = { leaderboard: new Set(), presence: new Set() };
+  const listeners = { leaderboard: new Set(), presence: new Set(), study: new Set() };
   let connection = null;
   let retry = null;
   let failures = 0;
@@ -93,7 +93,7 @@ function createClerkBackend(apiBase) {
   }
 
   function hasListeners() {
-    return listeners.leaderboard.size || listeners.presence.size;
+    return Object.values(listeners).some(group => group.size);
   }
 
   function notify(topic) {
@@ -290,6 +290,13 @@ function createClerkBackend(apiBase) {
       get() { return get('/me/data'); },
       save(_userId, fields) { return request('/me/data', { method: 'PUT', body: fields }); },
       remove() { return request('/me/data', { method: 'DELETE' }); },
+    },
+    study: {
+      subscribe(callback) { return subscribe('study', callback); },
+      list(history) { return get(history ? '/study' : '/study?compact=true'); },
+      async change(body, history) {
+        return (await request(history ? '/study' : '/study?compact=true', { method: 'POST', body })).json();
+      },
     },
     calendars: {
       list() { return get('/calendars'); },

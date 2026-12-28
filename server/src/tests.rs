@@ -25,6 +25,8 @@ use crate::limit::{
 const ORIGIN: &str = "https://sapphire.example";
 const ISSUER: &str = "https://clerk.example";
 
+mod study_tests;
+
 fn keys() -> &'static (EncodingKey, String) {
     static KEYS: OnceLock<(EncodingKey, String)> = OnceLock::new();
     KEYS.get_or_init(|| {

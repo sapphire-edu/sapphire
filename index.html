@@ -49,6 +49,8 @@
     <link rel="stylesheet" href="css/v2/mobile-subjects.css" />
     <link rel="stylesheet" href="css/v2/mobile-calendar.css" />
     <link rel="stylesheet" href="css/v2/mobile-pages.css" />
+    <link rel="stylesheet" href="css/v2/study.css" />
+    <link rel="stylesheet" href="css/v2/study-insights.css" />
   </head>
   <body>
     <div class="sign-in-toast-viewport">
@@ -92,6 +94,9 @@
           <button class="nav-item with-icon" data-tab="timetable" type="button">
             <i class="ph ph-clock-countdown button-icon" aria-hidden="true"></i>
             Timetable
+          </button>
+          <button class="nav-item with-icon" data-tab="study" type="button">
+            <i class="ph lu lu-timer button-icon" aria-hidden="true"></i>Study
           </button>
           <button class="nav-item with-icon" data-tab="leaderboard" type="button" id="nav-leaderboard">
             <i class="ph ph-trophy button-icon" aria-hidden="true"></i>
@@ -854,6 +859,18 @@
           </section>
         </section>
 
+        <section class="view" data-view="study" id="study" aria-label="Study">
+          <header class="study-header">
+            <h1 class="page-title">Study</h1>
+            <div class="study-switch" role="group" aria-label="Study views">
+              <button data-panel="focus" aria-pressed="true"><i class="lu lu-focus" aria-hidden="true"></i>Focus</button>
+              <button data-panel="circles" aria-pressed="false"><i class="lu lu-users" aria-hidden="true"></i>Circles<span id="study-invites" hidden></span></button>
+              <button data-panel="insights" aria-pressed="false"><i class="lu lu-chart-column" aria-hidden="true"></i>Insights</button>
+            </div>
+          </header>
+          <div id="study-status" role="status"></div>
+          <div id="study-panel"></div>
+        </section>
         <section class="view" data-view="leaderboard">
           <section class="card leaderboard-card glow-soft">
             <div class="leaderboard-header" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 1.5rem;">
@@ -907,6 +924,17 @@
           </section>
         </section>
       </main>
+      <button id="study-mini" hidden><i class="lu lu-timer" aria-hidden="true"></i><span></span><strong></strong></button>
+      <dialog id="study-zen" aria-label="Full-screen focus"></dialog>
+      <dialog id="study-join" aria-labelledby="study-join-title">
+        <form method="dialog">
+          <h2 id="study-join-title"></h2>
+          <button class="study-expand" aria-label="Cancel" value="cancel"><i class="lu lu-x" aria-hidden="true"></i></button>
+          <p>Sync to follow their pauses and finish together. They’ll see you join, and only your time counts. Or start your own timer in the same circle.</p>
+          <button class="primary-button" value="sync"><i class="lu lu-timer" aria-hidden="true"></i>Sync with their timer</button>
+          <button class="ghost-button" value="own"><i class="lu lu-clock" aria-hidden="true"></i>Use my own timer</button>
+        </form>
+      </dialog>
       <nav class="phone-only" id="phone-nav" aria-label="Main">
         <button type="button" data-phone-go="today"><i class="ph lu lu-house" aria-hidden="true"></i>Today</button>
         <button type="button" data-phone-go="subjects"><i class="ph lu lu-book-open" aria-hidden="true"></i>Subjects</button>
@@ -2627,6 +2655,9 @@
     <script defer src="js/onboarding.js"></script>
     <script defer src="js/state.js"></script>
     <script defer src="js/mobile.js"></script>
+    <script defer src="js/study-clock.js"></script>
+    <script defer src="js/study-insights.js"></script>
+    <script defer src="js/study.js"></script>
     <script defer src="js/main.js"></script>
   </body>
 </html>

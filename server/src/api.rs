@@ -102,10 +102,13 @@ pub(crate) async fn delete_data(State(app): State<App>, user: User) -> Result<St
             let tx = db.transaction()?;
             tx.execute("DELETE FROM user_data WHERE user_id=?1", [&user.id])?;
             tx.execute("UPDATE profiles SET badges='' WHERE user_id=?1", [&user.id])?;
+            crate::study::reset(&tx, &user.id)?;
             tx.commit()?;
-            Ok(StatusCode::NO_CONTENT)
+            Ok(())
         })
-        .await
+        .await?;
+    let _ = app.changes.send("study");
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

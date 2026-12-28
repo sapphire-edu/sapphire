@@ -48,6 +48,9 @@ On a phone:
 - Add a subject via the "Add Subject" card.
 - Open a subject and add assessments: provide the achieved mark, total mark, optional weighting and a date.
 - Use the "Upcoming" panel to schedule reminders for future assessments.
+- Open **Study** on desktop or **More → Study** on a phone. In Focus, start a stopwatch, countdown or 25-minute Pomodoro without setting up an assessment. Pick a subject or link an upcoming assessment to track preparation. Tap the mini-timer to return. Pauses and breaks don’t count; stopwatches stop at eight hours.
+- **Circles** are invitation-only. Sign in and invite an accepted friend. Sessions start private unless you choose a circle. Friends in that circle can see your subject and timer, not your assessments, results or goals. Choose **Join** to follow a timer or start your own alongside it.
+- **Insights** shows finished study time by Sydney day and week, a daily goal, streaks and the past year. Guest history stays on the device; signed-in history is separate. Turn a linked upcoming assessment into a mark to see the time alongside your result.
 - When signed in, open **Shared calendars** in Calendar to plan assessments with friends. Hosts invite readers or editors from **People**. Filter by subject or select a highlighted day (open **Dates** on phones). Expand an assessment and choose **Add to planner** for a private copy. Later edits to the shared assessment do not change your copy.
 - Visit the Analytics tab to see your weighted trend and per-subject lines.
 - Use the Settings panel to update your name, pick a theme, and adjust graph smoothing.
@@ -62,7 +65,7 @@ On a phone:
 
 **Tests**
 
-- `bash server/test.sh` runs the API, packaging and school-year tests, then checks achievements, notification actions and safe rendering of untrusted names and titles in Chromium.
+- `bash server/test.sh` runs the API, packaging, school-year and Study tests, then checks achievements, notification actions and safe rendering of untrusted names and titles in Chromium.
 - The browser test uses Chromium or Chrome; set `CHROME=/path/to/browser` if it is not in a usual place.
 
 **License**

@@ -6,5 +6,5 @@ cd "$(dirname "$0")/.."
 export PATH="/usr/local/cargo/bin:$PATH"
 cargo test --locked --manifest-path server/Cargo.toml
 python3 server/test_product_package.py
-node --test server/test_school_year.mjs
+node --test server/test_school_year.mjs server/test_study_clock.mjs server/test_study_insights.mjs
 node server/test_notifications.mjs

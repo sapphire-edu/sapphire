@@ -23,6 +23,7 @@ function createUnavailableBackend() {
     data: { get: unavailable, save: unavailable, remove: unavailable },
     profile: { get: unavailable, save: unavailable, pin: unavailable },
     invitations: { list: unavailable, send: unavailable, resolve: unavailable },
+    study: { list: unavailable, change: unavailable },
     calendars: { list: unavailable, detail: unavailable, create: unavailable, change: unavailable },
     friends: {
       list: unavailable,
