@@ -1,7 +1,5 @@
 :root[data-ui="v2"] .study-insights {
   container: insights / inline-size;
-  max-width: 960px;
-  margin-inline: auto;
   color: var(--text-primary);
   font: 14px/1.45 var(--font-sans);
   font-variant-numeric: tabular-nums;

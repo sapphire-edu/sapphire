@@ -1,8 +1,6 @@
 .main:has(#study.is-active) > .page-header { display: none; }
 #study {
   position: relative;
-  width: min(100%, 960px);
-  margin: auto;
   scroll-margin-top: 125px;
 }
 :is(#study, #study-zen) :is(h1,h2,h3,p) { margin: 0; }
