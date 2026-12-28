@@ -14,7 +14,11 @@
   font-size: 14px;
   font-weight: 500;
   box-shadow: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.12s ease-out;
+}
+
+:root[data-ui="v2"] :is(.primary-button, .ghost-button):active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 :root[data-ui="v2"] .primary-button {

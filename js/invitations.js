@@ -164,8 +164,14 @@ async function openPeoplePicker({ title, detail, date, calendar, send }) {
     busy = true;
     submit.disabled = true;
     const result = await sendFriendRequest(input, form.querySelector('button'), (text, { error = false } = {}) => {
-      note.textContent = text;
-      note.classList.toggle('is-error', error);
+      const value = String(text || '').trim();
+      const invalid = Boolean(value) && error;
+      note.textContent = value || `A request won’t share this ${calendar ? 'calendar' : 'assessment'}.`;
+      note.classList.toggle('is-error', invalid);
+      const field = form.querySelector('.friends-add-field');
+      if (field) field.classList.toggle('is-error', invalid);
+      if (invalid) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
     });
     busy = false;
     if (current()) {
