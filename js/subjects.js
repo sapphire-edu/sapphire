@@ -749,7 +749,7 @@ function closeAssessmentModal() {
 function openUpcomingModal(options = {}) {
   if (!elements.upcomingModal || !elements.upcomingForm) return;
   if (!state.data.subjects.length) {
-    setUpcomingMessage('Add a subject first.');
+    openAddSubjectPopup();
     return;
   }
   const normalizedOptions = typeof options === 'string' || options === null
@@ -798,7 +798,7 @@ function openUpcomingModal(options = {}) {
   if (nameInput) {
     nameInput.value = editingItem?.name || '';
   }
-  const notesInput = elements.upcomingForm.querySelector('input[name="upcomingNotes"]');
+  const notesInput = elements.upcomingForm.querySelector('textarea[name="upcomingNotes"], input[name="upcomingNotes"]');
   if (notesInput) {
     notesInput.value = editingItem?.notes || '';
   }
@@ -1759,6 +1759,9 @@ function bindSubjectsEvents() {
         return;
       }
       closeUpcomingModal();
+      if (typeof announceCalendarSaved === 'function') {
+        announceCalendarSaved(upcomingName, upcomingDate);
+      }
     });
   }
 
