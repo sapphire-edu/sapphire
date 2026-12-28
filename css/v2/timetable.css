@@ -269,11 +269,17 @@
 }
 
 :root[data-ui="v2"] .view[data-view="timetable"] .timetable-tab-today > .section-eyebrow {
-  font-size: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-tertiary);
 }
 
 :root[data-ui="v2"] .view[data-view="timetable"] .timetable-tab-today > .section-title {
-  margin-top: -4px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
 }
 
 /* ── Week header ── */
@@ -320,6 +326,16 @@
   font-size: 13px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
+}
+
+:root[data-ui="v2"] .tt-week-feedback {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+:root[data-ui="v2"] .tt-week-feedback:empty {
+  display: none;
 }
 
 :root[data-ui="v2"] .timetable-week-switch {
@@ -434,7 +450,7 @@
   margin-left: auto;
   align-self: center;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 60%, var(--text-primary));
 }
 
 :root[data-ui="v2"] .timetable-day-list {
@@ -523,7 +539,7 @@
   border: none;
   border-radius: 0;
   background: none;
-  color: var(--lesson-color, var(--text-primary));
+  color: color-mix(in srgb, var(--lesson-color, var(--text-primary)) 62%, var(--text-primary));
 }
 
 :root[data-ui="v2"] .lesson-card .lesson-subject-icon.ph,
@@ -695,7 +711,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--grade-c) 14%, transparent);
-  color: var(--grade-c);
+  color: color-mix(in srgb, var(--grade-c) 55%, var(--text-primary));
 }
 
 :root[data-ui="v2"] .tt-class-state:empty {
@@ -739,28 +755,6 @@
 
 :root[data-ui="v2"] .timetable-class-style-panel {
   gap: 12px;
-}
-
-/* ── Medium screens: keep five readable columns, scroll sideways if needed ── */
-
-@media (max-width: 960px) {
-  :root[data-ui="v2"] .timetable-week-grid-wrap {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  :root[data-ui="v2"] .timetable-week-grid {
-    min-width: 760px;
-  }
-
-  :root[data-ui="v2"] .timetable-week-grid-wrap {
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 6px;
-  }
-
-  :root[data-ui="v2"] .timetable-day-column {
-    scroll-snap-align: start;
-  }
 }
 
 /* ── Phones: one day at a time, picked with the day tabs ── */
@@ -900,5 +894,25 @@
 
   :root[data-ui="v2"] .timetable-card .form-message {
     text-align: left;
+  }
+
+  :root[data-ui="v2"] .timetable-card .timetable-file-trigger {
+    height: 48px;
+  }
+
+  :root[data-ui="v2"] #timetable-class-modal .color-swatches {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  :root[data-ui="v2"] #timetable-class-modal .color-swatch {
+    width: min(100%, 44px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  :root[data-ui="v2"] #timetable-class-modal .icon-carousel-nav,
+  :root[data-ui="v2"] #timetable-class-modal .icon-carousel-item {
+    width: 44px;
+    height: 44px;
   }
 }
