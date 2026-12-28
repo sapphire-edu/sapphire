@@ -62,11 +62,13 @@
     (control.closest('dialog,[popover]') || document.body).append(menu);
     const rect = control.getBoundingClientRect();
     const width = Math.min(innerWidth - 20, Math.max(190, rect.width));
-    const below = innerHeight - rect.bottom;
-    const above = below < Math.min(260, options.length * 44 + 24) && rect.top > below;
+    const nav = document.getElementById('phone-nav');
+    const navTop = control.closest('dialog') || !nav?.getClientRects().length ? innerHeight : Math.min(innerHeight, nav.getBoundingClientRect().top);
+    const below = navTop - rect.bottom - 5;
+    const above = below < Math.min(260, options.length * 44 + 24) && rect.top > Math.max(0, below);
     Object.assign(menu.style, {
       width: `${width}px`, left: `${Math.max(10, Math.min(rect.left, innerWidth - width - 10))}px`,
-      maxHeight: `${Math.min(300, (above ? rect.top : below) - 14)}px`,
+      maxHeight: `${Math.min(300, Math.max(0, above ? rect.top - 10 : below))}px`,
       top: above ? 'auto' : `${rect.bottom + 5}px`,
       bottom: above ? `${innerHeight - rect.top + 5}px` : 'auto',
     });
