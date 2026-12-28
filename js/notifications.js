@@ -2,6 +2,8 @@ const NOTIFY_KEY = 'sapphire-notifications';
 
 const NOTIFY_SENT_KEY = 'sapphire-notifications-sent';
 
+const NOTIFY_SEEN_KEY = 'sapphire-notifications-seen';
+
 const NOTIFY_DEFAULT_LEADS = [1, 0];
 
 const noticePanel = document.getElementById('notifications');
@@ -10,6 +12,31 @@ const noticeStatus = document.getElementById('notice-status');
 const requestList = document.getElementById('request-inbox');
 const reminderList = document.getElementById('reminder-inbox');
 let seenNotices = new Set();
+
+function noticeOwner() {
+  return cloudState.user?.id || 'local';
+}
+
+function loadSeenNotices() {
+  try {
+    const parsed = JSON.parse(safeGetItem(NOTIFY_SEEN_KEY) || '{}');
+    const keys = parsed && parsed[noticeOwner()];
+    return new Set(Array.isArray(keys) ? keys : []);
+  } catch (error) {
+    return new Set();
+  }
+}
+
+function saveSeenNotices(keys) {
+  try {
+    const parsed = JSON.parse(safeGetItem(NOTIFY_SEEN_KEY) || '{}');
+    const store = parsed && typeof parsed === 'object' ? parsed : {};
+    store[noticeOwner()] = Array.from(keys);
+    safeSetItem(NOTIFY_SEEN_KEY, JSON.stringify(store));
+  } catch (error) {
+    // storage is optional; unread still works for this session
+  }
+}
 
 function clearNotices() {
   noticePanel.hidePopover();
@@ -30,11 +57,13 @@ function renderNotices() {
     ...reminders.map(({ key, reached }) => `due:${key}:${reached[0]}`),
   ];
   const open = noticePanel.matches(':popover-open');
-  const unread = !open && keys.some(key => !seenNotices.has(key));
+  const persisted = loadSeenNotices();
+  const unread = !open && keys.some(key => !persisted.has(key));
   noticeBell.classList.toggle('has-unread', unread);
   noticeBell.setAttribute('aria-label', unread ? 'Notifications, unread' : 'Notifications');
   if (!open) return;
   seenNotices = new Set(keys);
+  saveSeenNotices(seenNotices);
   document.getElementById('notice-empty').hidden = keys.length > 0;
   const requestHtml = requests.map(({ username }) => `
     <div class="notice-row" data-username="${escapeAttr(username)}">
@@ -79,10 +108,13 @@ function initNoticePanel() {
     if (!button || friendsBusy || !cloudState.cloudReady) return;
     const user = cloudState.user;
     const row = button.closest('[data-username]');
+    const label = button.textContent;
     row.querySelectorAll('button').forEach(control => { control.disabled = true; });
+    button.textContent = button.dataset.response === 'accept' ? 'Accepting…' : 'Declining…';
     noticeStatus.textContent = '';
     const error = await friendAction(button.dataset.response, row.dataset.username);
     if (cloudState.user !== user) return;
+    button.textContent = label;
     row.querySelectorAll('button').forEach(control => { control.disabled = false; });
     noticeStatus.textContent = error || '';
     if (!row.isConnected && noticePanel.matches(':popover-open')) noticePanel.querySelector('.icon-button').focus();

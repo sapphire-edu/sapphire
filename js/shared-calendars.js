@@ -621,7 +621,18 @@ function handleSharedClick(event) {
     }
     showSharedDetail(detail);
   }, 'Opening calendar…');
-  if (action === 'join' || action === 'decline') return changeShared({ action }, value);
+  if (action === 'join' || action === 'decline') {
+    const label = button.textContent;
+    const controls = Array.from(button.closest('.invite-actions, .shared-actions')?.querySelectorAll('button') || [button]);
+    controls.forEach(control => { control.disabled = true; });
+    button.textContent = action === 'join' ? 'Joining…' : 'Declining…';
+    const restore = () => {
+      if (!button.isConnected) return;
+      button.textContent = label;
+      controls.forEach(control => { control.disabled = false; });
+    };
+    return Promise.resolve(changeShared({ action }, value)).finally(restore);
+  }
   if (action === 'invite-friend' && sharedCurrent?.role === 'host') {
     return openPeoplePicker({ title: sharedCurrent.name, detail: 'Shared calendar', calendar: sharedCurrent });
   }

@@ -6,6 +6,27 @@ let confirmCleanup = null;
 
 let iconPickerResolver = null;
 
+const PAGE_TITLES = {
+  analytics: 'Analytics',
+  calendar: 'Calendar',
+  timetable: 'Timetable',
+  leaderboard: 'Leaderboard',
+};
+
+function syncPageHeader(tab) {
+  const title = PAGE_TITLES[tab];
+  if (elements.pageGreeting) {
+    if (title) {
+      elements.pageGreeting.dataset.pageTitle = 'true';
+      elements.pageGreeting.textContent = title;
+    } else {
+      delete elements.pageGreeting.dataset.pageTitle;
+      updateGreeting();
+    }
+  }
+  if (elements.quickAdd) elements.quickAdd.hidden = tab !== 'dashboard';
+}
+
 function renderQuickAddMenu() {
   if (!elements.quickAddList) return;
   elements.quickAddList.innerHTML = state.data.subjects
@@ -72,6 +93,7 @@ function setActiveTab(tab, phonePage) {
   elements.views.forEach((view) => {
     view.classList.toggle('is-active', view.dataset.view === tab);
   });
+  syncPageHeader(tab);
   if (phoneMedia.matches) syncPhonePage(tab, phonePage);
   else safeSetItem(TAB_KEY, tab);
   study.navigate(tab);
@@ -85,13 +107,33 @@ function setActiveTab(tab, phonePage) {
   syncTimetableTodayProgressTicker();
 }
 
+function modalFocusables(modal) {
+  return Array.from(modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'))
+    .filter(el => el.getClientRects().length > 0);
+}
+
+function focusModalStart(modal) {
+  const target = modal.querySelector('.modal-panel h1, .modal-panel h2') || modalFocusables(modal)[0];
+  if (!target) return;
+  if (target.matches('h1, h2, h3')) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
+
 function openModal(modal) {
   if (!modal) return;
   const opening = !modal.classList.contains('is-open');
+  if (opening && !phoneMedia.matches) modal._returnFocus = document.activeElement;
   modal.classList.add('is-open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.classList.add('modal-open');
-  if (opening) enterPhoneScreen(modal);
+  if (opening) {
+    enterPhoneScreen(modal);
+    if (!phoneMedia.matches) {
+      const layout = document.querySelector('.layout');
+      if (layout) layout.inert = true;
+      focusModalStart(modal);
+    }
+  }
   hideChartTooltip();
 }
 
@@ -103,6 +145,15 @@ function closeModal(modal) {
   const anyOpen = document.querySelector('.modal.is-open');
   if (!anyOpen) {
     document.body.classList.remove('modal-open');
+    if (!phoneMedia.matches) {
+      const layout = document.querySelector('.layout');
+      if (layout) layout.inert = false;
+    }
+  }
+  if (!phoneMedia.matches) {
+    const back = modal._returnFocus;
+    delete modal._returnFocus;
+    if (back && back.isConnected) back.focus({ preventScroll: true });
   }
   hideChartTooltip();
 }
@@ -540,6 +591,28 @@ function bindUiEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' && !phoneMedia.matches) {
+      const modal = document.querySelector('.modal.is-open');
+      if (!modal) return;
+      const focusables = modalFocusables(modal);
+      if (!focusables.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!modal.contains(document.activeElement)) {
+        event.preventDefault();
+        focusModalStart(modal);
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (document.querySelector('dialog[open]')) return;
     if (elements.friendsModal?.classList.contains('is-open')) {

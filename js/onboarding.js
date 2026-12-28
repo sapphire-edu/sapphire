@@ -103,7 +103,9 @@ function setOnboardingMessage(message) {
 function updateGreeting() {
   if (!elements.pageGreeting) return;
   const name = loadUserName();
-  elements.pageGreeting.textContent = name ? `Hi, ${name}` : 'Sapphire Gradebook';
+  if (!elements.pageGreeting.dataset.pageTitle) {
+    elements.pageGreeting.textContent = name ? `Hi, ${name}` : 'Sapphire Gradebook';
+  }
   if (elements.settingsName) {
     elements.settingsName.value = name;
   }
