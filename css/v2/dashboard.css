@@ -507,13 +507,10 @@
   --today-grid-gap: 8px;
 }
 
-/* Medium screens: keep lessons on one row that scrolls sideways (as on phones) instead of
-   a wrapping grid, so the day's progress bar still reads as one strip under one row. */
-@media (max-width: 960px) {
+/* Medium screens: wrap lessons so the day's progress bar still reads as one strip below them. */
+@media (min-width: 701px) and (max-width: 960px) {
   :root[data-ui="v2"] .timetable-dashboard-list {
-    grid-template-columns: repeat(var(--today-lesson-columns, 1), minmax(150px, 1fr));
-    overflow-x: auto;
-    scrollbar-width: none;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
 
@@ -557,7 +554,7 @@
   height: 24px;
   border-radius: 6px;
   background: none;
-  color: var(--lesson-border);
+  color: color-mix(in srgb, var(--lesson-color, var(--lesson-border)) 62%, var(--text-primary));
 }
 
 :root[data-ui="v2"] .today-lesson-card .lesson-subject {
@@ -823,4 +820,11 @@
 /* Only the countdown's item was in the list: no rule left to separate the footer from. */
 :root[data-ui="v2"] .upcoming-list:has(> .upcoming-item.is-in-countdown):not(:has(> .upcoming-item:not(.is-in-countdown))) + .upcoming-footer {
   border-top: none;
+}
+
+@media (min-width: 701px) and (max-width: 960px) {
+  :root[data-ui="v2"] .today-lesson-card .lesson-subject,
+  :root[data-ui="v2"] .today-lesson-card .lesson-meta {
+    white-space: normal;
+  }
 }

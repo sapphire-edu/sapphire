@@ -3,6 +3,7 @@
 let timetableTodayProgressInterval = null;
 
 let activeTimetableClassKey = null;
+let activeTimetableClassTrigger = null;
 let phoneTimetableDate = '';
 let phoneLessonMinute = '';
 
@@ -131,9 +132,13 @@ function updateTimetableClassModalState() {
   }
   // The header meta follows the subject picker.
   if (elements.timetableClassMeta) {
+    const storedProfile = activeTimetableClassKey
+      ? getTimetableClassProfile(activeTimetableClassKey, normalizeTimetableData(state.data.timetable))
+      : null;
+    const hasSavedCustomStyle = Boolean(storedProfile?.name || storedProfile?.color || storedProfile?.icon);
     elements.timetableClassMeta.textContent = linkedSubject
       ? `Linked to ${linkedSubject.name}`
-      : 'Not linked · custom style';
+      : hasSavedCustomStyle ? 'Not linked · custom style' : 'Not linked';
   }
   if (elements.timetableClassCustomize) {
     elements.timetableClassCustomize.classList.toggle('is-locked', isLinked);
@@ -221,17 +226,35 @@ function openTimetableClassModal(mapKey) {
   setTimetableClassColor(customColor);
   updateTimetableClassModalState();
   setTimetableClassMessage('');
+  activeTimetableClassTrigger = document.activeElement;
   openModal(elements.timetableClassModal);
+  if (!phoneMedia.matches) {
+    const layout = document.querySelector('.layout');
+    if (layout) layout.inert = true;
+  }
   requestAnimationFrame(() => {
     if (phoneMedia.matches || !elements.timetableClassModal.classList.contains('is-open')) return;
-    elements.timetableClassSubject?.focus();
+    const choiceButton = elements.timetableClassModal.querySelector('#timetable-class-subject + .choice-button');
+    (choiceButton || elements.timetableClassModal.querySelector('[data-action="close-timetable-class"]'))?.focus();
   });
 }
 
 function closeTimetableClassModal() {
+  const mapKey = activeTimetableClassKey;
   activeTimetableClassKey = null;
   closeModal(elements.timetableClassModal);
   setTimetableClassMessage('');
+  if (!phoneMedia.matches) {
+    const layout = document.querySelector('.layout');
+    if (layout) layout.inert = false;
+  }
+  const trigger = activeTimetableClassTrigger && document.contains(activeTimetableClassTrigger)
+    ? activeTimetableClassTrigger
+    : mapKey
+    ? document.querySelector(`.tt-class-row[data-timetable-map-key="${CSS.escape(mapKey)}"]`)
+    : null;
+  activeTimetableClassTrigger = null;
+  trigger?.focus({ preventScroll: true });
 }
 
 function normalizeTimetableData(raw) {
@@ -375,7 +398,17 @@ async function handleTimetableUploadInput(input, context = 'timetable') {
   }
 }
 
-function clearImportedTimetable(context = 'timetable') {
+async function clearImportedTimetable(context = 'timetable') {
+  if (state.data.timetable?.lessons?.length) {
+    const confirmed = await showConfirm({
+      title: 'Clear timetable?',
+      message: 'This removes your imported timetable, class links and custom class styles.',
+      confirmLabel: 'Clear timetable',
+      cancelLabel: 'Keep timetable',
+      danger: true,
+    });
+    if (!confirmed) return;
+  }
   state.data.timetable = createEmptyTimetableData();
   saveData(state.data, { syncNow: true });
   renderTimetable();
@@ -410,6 +443,8 @@ function swapTimetableWeekMappings() {
   saveData(state.data, { syncNow: true });
   renderTimetable();
   setTimetableActionMessage('settings', 'Swapped Week A/B (kept today’s classes unchanged).', false);
+  const feedback = document.getElementById('tt-week-feedback');
+  if (feedback) feedback.textContent = 'Week A and B swapped · today’s classes kept';
 }
 
 function updateTimetableImportPlacement(hasLessons) {
@@ -914,7 +949,10 @@ function renderTimetableV2Grid({ timetable, weekLessons, selectedWeekDates, isTh
   grid.innerHTML = TIMETABLE_DAYS.map((dayName, dayIndex) => {
     const dayDate = selectedWeekDates[dayIndex];
     const isToday = dayIndex === todayIndex;
-    const dayLessons = (weekLessons[dayIndex] || [])
+    const explicitLessons = preview
+      ? []
+      : timetable.lessons.filter((lesson) => lesson.dateKey === dayDate);
+    const dayLessons = (explicitLessons.length ? explicitLessons : (weekLessons[dayIndex] || []))
       .slice()
       .sort((a, b) => a.startMinutes - b.startMinutes || a.endMinutes - b.endMinutes);
     const currentLesson = isToday ? findCurrentLesson(dayLessons, nowMinutes) : null;
@@ -1201,7 +1239,7 @@ function buildLessonCardHtml(lesson, timetable = state.data.timetable, options =
       </div>
       <div class="lesson-subject-row">
         <span class="lesson-icon-wrap">${subjectIcon}</span>
-        <span class="lesson-subject">${subject}</span>
+        <span class="lesson-subject" title="${subject}">${subject}</span>
       </div>
       ${v2MetaText}
     </article>
@@ -1316,22 +1354,24 @@ function buildDashboardTodayLessonHtml(lesson, timetable = state.data.timetable,
   const subject = escapeHtml(presentation.displayName);
   const subjectIcon = subjectIconHtml(presentation.icon, 'lesson-subject-icon');
   const period = escapeHtml(lesson.period || lesson.classCode || '');
+  const color = normalizeColorValue(presentation.color) || 'var(--accent)';
   const timeLabel = `${formatMinutesLabel(lesson.startMinutes)} – ${formatMinutesLabel(lesson.endMinutes)}`;
   const metaParts = [];
-  if (lesson.classCode) metaParts.push(escapeHtml(lesson.classCode));
   if (lesson.room) metaParts.push(escapeHtml(lesson.room));
   if (lesson.teacher) metaParts.push(escapeHtml(lesson.teacher));
+  if (lesson.classCode) metaParts.push(escapeHtml(lesson.classCode));
+  const metaText = metaParts.join(' · ');
   return `
-    <article class="today-lesson-card${isCurrent ? ' is-current' : ''}" style="--lesson-bg:${tone.background}; --lesson-border:${tone.border}">
+    <article class="today-lesson-card${isCurrent ? ' is-current' : ''}" style="--lesson-bg:${tone.background}; --lesson-border:${tone.border}; --lesson-color:${color}">
       <div class="lesson-top">
         <span class="lesson-period">${period || '&nbsp;'}</span>
         <span class="lesson-time">${timeLabel}</span>
       </div>
       <div class="lesson-subject-row">
         <span class="lesson-icon-wrap">${subjectIcon}</span>
-        <span class="lesson-subject">${subject}</span>
+        <span class="lesson-subject" title="${subject}">${subject}</span>
       </div>
-      ${metaParts.length ? `<div class="lesson-meta">${metaParts.join(' · ')}</div>` : ''}
+      ${metaText ? `<div class="lesson-meta" title="${metaText}">${metaText}</div>` : ''}
     </article>
   `;
 }
@@ -1364,7 +1404,7 @@ function buildTodayProgressBarHtml(
   const statusLine = buildTodayProgressStatusLine(sorted, nowMinutes, currentLesson, options);
   return `
     <div class="timetable-progress-wrap">
-      <div class="timetable-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${overallProgressAria}">
+      <div class="timetable-progress" role="progressbar" aria-label="${escapeHtml(statusLine)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${overallProgressAria}">
         <div class="timetable-progress-track" style="background:${timelineGradient}"></div>
         <div class="timetable-progress-fill" style="width:${overallProgressPercent.toFixed(4)}%; background:${timelineGradient}; background-size:${fillBgScale.toFixed(4)}% 100%; background-position:left center;"></div>
       </div>
@@ -1687,6 +1727,27 @@ function formatDurationLabel(totalMinutes) {
 }
 
 function bindTimetableEvents() {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const modal = elements.timetableClassModal;
+    if (!modal?.classList.contains('is-open') || phoneMedia.matches) return;
+    if (document.querySelector('#icon-picker-modal.is-open')) return;
+    const focusables = Array.from(modal.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )).filter((el) => !el.disabled && !el.hidden && el.getClientRects().length && !el.classList.contains('choice-source'));
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey) {
+      if (document.activeElement === first || !modal.contains(document.activeElement)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !modal.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   document.getElementById('phone-day')?.addEventListener('click', (event) => {
     if (event.target.closest('[data-day-swap]')) return elements.timetableSwapWeeks?.click();
     const button = event.target.closest('[data-day-step]');
@@ -1751,6 +1812,8 @@ function bindTimetableEvents() {
         week = 'current';
       }
       state.timetableView.selectedWeek = week;
+      const feedback = document.getElementById('tt-week-feedback');
+      if (feedback) feedback.textContent = '';
       renderTimetable();
     });
   }
