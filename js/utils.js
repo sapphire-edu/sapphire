@@ -279,19 +279,18 @@ function buildUpcomingList(items, options = {}) {
         ? ''
         : subjectMarkHtml(item.subjectIcon, item.subjectName, item.subjectColor, 'upcoming-mark');
       return `
-        <div
-          class="upcoming-item"
-          data-action="edit-upcoming"
-          data-subject-id="${escapeAttr(item.subjectId)}"
-          data-upcoming-id="${escapeAttr(item.id)}"
-          role="button"
-          tabindex="0"
-          aria-label="Edit ${escapeHtml(item.name)}"
-        >
-          <div>
-            <div class="upcoming-name">${dotHtml}${escapeHtml(item.name)}</div>
-            <div class="upcoming-meta">${metaText}</div>
-          </div>
+        <div class="upcoming-item" data-subject-id="${escapeAttr(item.subjectId)}" data-upcoming-id="${escapeAttr(item.id)}">
+          <button
+            class="upcoming-open"
+            type="button"
+            data-action="edit-upcoming"
+            data-subject-id="${escapeAttr(item.subjectId)}"
+            data-upcoming-id="${escapeAttr(item.id)}"
+            aria-label="Edit ${escapeHtml(item.name)}"
+          >
+            <span class="upcoming-name">${dotHtml}${escapeHtml(item.name)}</span>
+            <span class="upcoming-meta">${metaText}</span>
+          </button>
           <div class="upcoming-right">
             ${typeTagHtml}
             ${overdueTagHtml}

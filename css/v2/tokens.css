@@ -55,7 +55,7 @@
   --input-bg: #ffffff;
   --input-border: #e0e0e0;
   --input-focus: color-mix(in srgb, var(--accent) 22%, transparent);
-  --input-placeholder: #a3a3a3;
+  --input-placeholder: #6b6b6b;
   --modal-backdrop: #000000;
   --modal-surface: #ffffff;
   --modal-surface-strong: #ffffff;
@@ -128,7 +128,7 @@
   --danger-border: #4c1d1d;
   --input-bg: #141414; /* inputs are controls: same as --bg-secondary */
   --input-border: #2a2a2a;
-  --input-placeholder: #5c5c5c;
+  --input-placeholder: #8a8a8a;
   --modal-surface: #0a0a0a;
   --modal-surface-strong: #0a0a0a;
   --modal-inner-surface: #0a0a0a;

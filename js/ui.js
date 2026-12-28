@@ -435,6 +435,7 @@ function buildIconCarouselItems(selectedIcon, action, otherAction, dataAttrs = '
           ${dataAttrs}
           aria-label="${option.label}"
           title="${option.label}"
+          tabindex="${option.value === selected ? '0' : '-1'}"
         >
           ${iconHtml(option.value, '')}
         </button>
@@ -449,6 +450,7 @@ function buildIconCarouselItems(selectedIcon, action, otherAction, dataAttrs = '
         ${dataAttrs}
         aria-label="${selectedInCatalog ? 'Other icon' : `Other (${selected})`}"
         title="${selectedInCatalog ? 'Other icon' : `Other (${selected})`}"
+        tabindex="${selectedInCatalog ? '-1' : '0'}"
       >
         ${selectedInCatalog ? iconHtml('dots-three', '') : iconHtml(selected, '')}
       </button>
@@ -494,6 +496,7 @@ function setIconCarouselActive(carousel, icon) {
     const isOther = button.dataset.other === 'true';
     const active = isOther ? !selectedInCatalog : button.dataset.icon === selected;
     button.classList.toggle('is-active', active);
+    button.tabIndex = active ? 0 : -1;
     if (isOther) {
       button.innerHTML = selectedInCatalog ? iconHtml('dots-three', '') : iconHtml(selected, '');
       const label = selectedInCatalog ? 'Other icon' : `Other (${selected})`;
@@ -712,8 +715,38 @@ function bindUiEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
+    const carouselItem = event.target.closest?.('.icon-carousel-item');
+    if (carouselItem && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      const track = carouselItem.closest('[data-role="icon-carousel-track"]');
+      if (track) {
+        const items = [...track.querySelectorAll('.icon-carousel-item')];
+        const current = items.indexOf(carouselItem);
+        let next = current;
+        if (event.key === 'ArrowLeft') next = Math.max(0, current - 1);
+        if (event.key === 'ArrowRight') next = Math.min(items.length - 1, current + 1);
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = items.length - 1;
+        event.preventDefault();
+        const target = items[next];
+        if (target) {
+          items.forEach((item) => {
+            item.tabIndex = item === target ? 0 : -1;
+          });
+          target.focus();
+        }
+        return;
+      }
+    }
     if (event.key !== 'Escape') return;
     if (document.querySelector('dialog[open]')) return;
+    const openMoreMenu = document.querySelector('.more-menu-list:not([hidden])');
+    if (openMoreMenu) {
+      openMoreMenu.hidden = true;
+      const trigger = openMoreMenu.previousElementSibling;
+      trigger?.setAttribute('aria-expanded', 'false');
+      trigger?.focus();
+      return;
+    }
     if (elements.friendsModal?.classList.contains('is-open')) {
       if (typeof closeFriendsEditor === 'function') closeFriendsEditor();
       else closeModal(elements.friendsModal);

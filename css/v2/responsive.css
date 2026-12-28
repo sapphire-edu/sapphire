@@ -192,7 +192,7 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr) var(--control-height);
   }
 
-  :root[data-ui="v2"] .what-if-row .what-if-name {
+  :root[data-ui="v2"] .what-if-row .what-if-name-field {
     grid-column: 1 / -1;
   }
 

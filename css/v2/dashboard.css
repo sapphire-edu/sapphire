@@ -708,6 +708,13 @@
   color: var(--text-tertiary);
 }
 
+@media (pointer: coarse), (max-width: 700px) {
+  :root[data-ui="v2"] .upcoming-remove {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 :root[data-ui="v2"] .upcoming-remove-label {
   position: absolute;
   width: 1px;
