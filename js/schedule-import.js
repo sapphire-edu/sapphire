@@ -494,7 +494,9 @@ function applyScheduleImport() {
   const parts = [];
   if (added) parts.push(`added ${added}`);
   if (updated) parts.push(`moved ${updated}`);
-  setScheduleImportMessage(parts.length ? `Done: ${parts.join(', ')}.` : 'Nothing was imported.');
+  setScheduleImportMessage('');
+  if (parts.length) toast.success('Schedule imported', { description: `Done: ${parts.join(', ')}.` });
+  else toast.info('Nothing was imported');
 }
 
 let importedScheduleUpdateDone = false;

@@ -125,7 +125,7 @@ function bindAchievements() {
         const badge = achievementList.find(b => b.id === id);
         return `<button type="button" data-pin="${escapeAttr(id)}" ${saving ? 'disabled' : ''} aria-label="Remove ${badge?.name || 'badge'}">${badge?.name || 'Badge'} ${iconHtml('lucide:x', '')}</button>`;
       }).join('')}</div>` : '<p>Only saved pins are shared. Marks and dates stay private.</p>'}
-    </div><button class="primary-button" type="button" id="save-pins" ${!changed || saving ? 'aria-disabled="true"' : ''}>${saving ? 'Saving…' : 'Save pins'}</button>`;
+    </div><button class="primary-button" type="button" id="save-pins" aria-busy="${saving}" ${!changed || saving ? 'aria-disabled="true"' : ''}>Save pins</button>`;
     if (dialog.open && (focusedInFooter || !dialog.contains(document.activeElement))) {
       document.getElementById('save-pins')?.focus({ preventScroll: true });
     }
@@ -192,17 +192,17 @@ function bindAchievements() {
       status.textContent = '';
       delete status.dataset.tone;
       showPins();
+      const savingPins = toast.progress('pins-save', 'Saving pins…');
       try {
         await backend.profile.pin(selected);
-        if (user !== cloudState.user?.id) return;
+        if (user !== cloudState.user?.id) return savingPins.dismiss();
         socialProfile.badges = selected;
         renderProfileSurfaces();
         pins = selected;
-        status.textContent = selected.length ? 'Pins saved.' : 'All badges are private.';
+        savingPins.success(selected.length ? 'Pins saved' : 'All badges are private');
       } catch {
-        if (user !== cloudState.user?.id) return;
-        status.textContent = 'Could not save pins. Check your connection and try again.';
-        status.dataset.tone = 'error';
+        if (user !== cloudState.user?.id) return savingPins.dismiss();
+        savingPins.error('Could not save pins', { description: 'Check your connection and try again.' });
       } finally {
         saving = false;
         if (dialog.open) showPins();

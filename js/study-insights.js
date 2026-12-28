@@ -214,21 +214,22 @@ function renderStudyInsights(root, data, saveGoal) {
     submit.setAttribute('aria-disabled', 'true');
     cancel.setAttribute('aria-disabled', 'true');
     form.setAttribute('aria-busy', 'true');
-    submit.textContent = 'Saving…';
     alert.textContent = '';
+    const savingGoal = toast.progress('study-goal', 'Saving daily goal…');
     try {
       if (await saveGoal(minutes) === false) throw new Error('Goal not saved');
     } catch {
+      savingGoal.dismiss();
       saving = false;
       input.readOnly = false;
       submit.removeAttribute('aria-disabled');
       cancel.removeAttribute('aria-disabled');
       form.removeAttribute('aria-busy');
-      submit.textContent = 'Save';
       alert.textContent = 'Couldn’t save your goal. Try again.';
       input.focus();
       return;
     }
+    savingGoal.success(minutes > 0 ? 'Daily goal saved' : 'Daily goal cleared');
     if (root.contains(form)) {
       renderStudyInsights(root, { ...data, goal: minutes }, saveGoal);
     }

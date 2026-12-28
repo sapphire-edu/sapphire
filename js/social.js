@@ -217,7 +217,7 @@ function renderProfileSubmitState() {
   elements.profileSave.dataset.unchanged = same ? 'true' : 'false';
   elements.profileSave.setAttribute('aria-busy', String(profileSaving));
   const saveLabel = elements.profileSave.querySelector('.profile-save-label');
-  if (saveLabel) saveLabel.textContent = profileSaving ? 'Saving…' : 'Save profile';
+  if (saveLabel) saveLabel.textContent = 'Save profile';
   if (elements.profileUsernameHint) {
     elements.profileUsernameHint.textContent =
       (problem && value.trim() && value.trim().length >= USERNAME_MIN_LENGTH - 1 ? problem : '')
@@ -241,13 +241,16 @@ async function saveProfile() {
   const body = { username };
   const realName = elements.profileRealName?.value.trim();
   if (realName) body.realName = realName;
+  const saving = toast.progress('profile-save', firstTime ? 'Saving profile…' : 'Updating profile…');
   try {
     const saved = await backend.profile.save(body);
     applyProfile(saved);
-    setProfileMessage(firstTime ? 'Profile saved.' : 'Profile updated.');
+    setProfileMessage('');
+    saving.success(firstTime ? 'Profile saved' : 'Profile updated');
     closeProfileEditor();
     onProfileChanged();
   } catch (error) {
+    saving.dismiss();
     profileSaving = false;
     renderProfileSubmitState();
     if (error?.code === 409) {
@@ -308,7 +311,12 @@ function pushRealNameToProfile(name) {
       if (error?.code === 400) {
         // The gradebook took the name, the profile did not: say so, rather than leave a success
         // tick over a name every friend will still see in its old spelling.
-        setSettingsMessage('Saved on this device, but your profile kept the old name: that name is not allowed there.');
+        toast.update('name-save', {
+          type: 'warning',
+          title: 'Saved on this device',
+          description: 'Your profile kept the old name: that name is not allowed there.',
+          duration: 6200,
+        });
         return;
       }
       console.error('Name sync failed:', error);

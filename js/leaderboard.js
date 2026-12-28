@@ -359,11 +359,17 @@ function retireLeaderboardMarks(subject, assessments = subject.assessments) {
   queueLeaderboardRemoval(...ids);
 }
 
+let leaderboardSyncToastOpen = false;
+
 function saveLeaderboardChoices() {
   saveData(state.data);
   refreshShareGates();
   renderLeaderboardControls();
-  setLeaderboardPrivacyMessage(canUseLeaderboard() ? 'Updating the leaderboard…' : '');
+  setLeaderboardPrivacyMessage('');
+  if (canUseLeaderboard()) {
+    leaderboardSyncToastOpen = true;
+    toast.add({ id: 'leaderboard-sync', type: 'loading', title: 'Updating leaderboard…', duration: 0, dismissible: false });
+  }
 }
 
 function queueLeaderboardSync(delay = 250) {
@@ -404,7 +410,9 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
     data === state.data && myName === usernameKey(profileUsername()) && leaderboardWorkCurrent(work);
   if (!current()) {
     leaderboardSyncRunning = false;
-    setLeaderboardPrivacyMessage('Sharing changed in another tab. Reload before syncing.');
+    const message = 'Sharing changed in another tab. Reload before syncing.';
+    setLeaderboardPrivacyMessage(message);
+    toast.warning('Reload to update sharing', { description: message });
     return null;
   }
   const pending = work.add.size || work.remove.size || work.clear;
@@ -567,8 +575,17 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
   if (result.created || result.updated || result.removed) {
     fetchLeaderboard();
   }
-  if (elements.leaderboardPrivacyMessage) setLeaderboardPrivacyMessage(retry ? 'Not synced yet. Retrying…' :
-    result.failed ? 'Could not sync all changes. Check your settings and resync.' : '');
+  if (elements.leaderboardPrivacyMessage) setLeaderboardPrivacyMessage('');
+  if (retry) {
+    leaderboardSyncToastOpen = true;
+    toast.update('leaderboard-sync', { type: 'warning', title: 'Leaderboard not synced yet', description: 'Retrying…', duration: 4200 });
+  } else if (result.failed) {
+    leaderboardSyncToastOpen = true;
+    toast.update('leaderboard-sync', { type: 'error', title: 'Could not sync leaderboard changes', description: 'Check your settings and resync.' });
+  } else if (leaderboardSyncToastOpen) {
+    leaderboardSyncToastOpen = false;
+    toast.update('leaderboard-sync', { type: 'success', title: 'Leaderboard updated' });
+  }
   return result;
 }
 
@@ -1558,17 +1575,15 @@ function bindLeaderboardEvents() {
       button.disabled = false;
       if (!result) return;
       const changes = result.created + result.updated + result.removed;
-      await showConfirm({
-        title: result.failed ? 'Resync partly failed' : 'Resynced',
-        message: result.failed
-          ? `${result.failed} update${result.failed !== 1 ? 's' : ''} failed — try again in a moment.`
-          : changes
-          ? `Updated ${result.updated}, added ${result.created}, removed ${result.removed} stale entr${result.removed !== 1 ? 'ies' : 'y'}.`
-          : 'Your leaderboard entries were already up to date.',
-        confirmLabel: 'OK',
-        cancelLabel: '',
-        eyebrow: 'Result',
-      });
+      if (result.failed) {
+        toast.error('Resync partly failed', { description: `${result.failed} update${result.failed !== 1 ? 's' : ''} failed — try again in a moment.` });
+      } else if (changes) {
+        toast.success('Leaderboard resynced', {
+          description: `Updated ${result.updated}, added ${result.created}, removed ${result.removed} stale entr${result.removed !== 1 ? 'ies' : 'y'}.`,
+        });
+      } else {
+        toast.info('Already up to date', { description: 'Your leaderboard entries were up to date.' });
+      }
     });
   }
 

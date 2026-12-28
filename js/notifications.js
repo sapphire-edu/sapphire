@@ -224,7 +224,7 @@ function checkReminders() {
   }
 }
 
-function syncNotifyUI(message = '') {
+function syncNotifyUI() {
   const toggle = document.getElementById('notify-enabled');
   const leadsBox = document.getElementById('notify-leads');
   const messageEl = document.getElementById('notify-message');
@@ -239,10 +239,9 @@ function syncNotifyUI(message = '') {
     input.disabled = !toggle.checked;
   });
   if (messageEl) {
-    messageEl.textContent = message
-      || (!supported ? 'This browser does not support notifications.'
-        : blocked ? 'Notifications are blocked. Allow them in your browser site settings.'
-        : '');
+    messageEl.textContent = !supported ? 'This browser does not support notifications.'
+      : blocked ? 'Notifications are blocked. Allow them in your browser site settings.'
+      : '';
   }
 }
 
@@ -259,12 +258,18 @@ function initNotifications() {
       if (permission === 'default') permission = await Notification.requestPermission();
       settings.enabled = permission === 'granted';
       saveNotifySettings(settings);
-      syncNotifyUI(settings.enabled ? 'Reminders on.' : 'Permission was not granted.');
-      if (settings.enabled) checkReminders();
+      syncNotifyUI();
+      if (settings.enabled) {
+        toast.success('Reminders on');
+        checkReminders();
+      } else {
+        toast.warning('Permission was not granted', { description: 'Allow notifications in your browser site settings.' });
+      }
     } else {
       settings.enabled = false;
       saveNotifySettings(settings);
-      syncNotifyUI('Reminders off.');
+      syncNotifyUI();
+      toast.info('Reminders off');
     }
   });
 

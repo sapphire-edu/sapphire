@@ -860,9 +860,9 @@ function reportSummaryText() {
 async function copyReportSummary() {
   try {
     await navigator.clipboard.writeText(reportSummaryText());
-    reportMessage('Copied to clipboard.');
+    toast.success('Copied to clipboard');
   } catch (error) {
-    reportMessage('Couldn’t copy. Your browser blocked clipboard access.', true);
+    toast.error('Couldn’t copy', { description: 'Your browser blocked clipboard access.' });
   }
 }
 
@@ -975,16 +975,18 @@ async function downloadReportPdf() {
     button.disabled = busy;
     button.setAttribute('aria-busy', busy ? 'true' : 'false');
     button.classList.toggle('is-busy', busy);
-    if (label) label.textContent = busy ? 'Building PDF…' : 'Download PDF';
+    if (label) label.textContent = 'Download PDF';
   };
   setBusy(true);
-  reportMessage('');
+  const building = toast.progress('report-pdf', 'Building PDF…');
   let host = null;
   try {
     try {
       await Promise.all(REPORT_LIBS.map(loadReportScript));
     } catch (error) {
-      reportMessage('Couldn’t load the PDF tools. Check your connection and try again, or press Ctrl+P (⌘P on a Mac) to print.', true);
+      building.error('Couldn’t load the PDF tools', {
+        description: 'Check your connection and try again, or press Ctrl+P (⌘P on a Mac) to print.',
+      });
       return;
     }
     const data = buildReportData(reportState.kind);
@@ -1035,13 +1037,16 @@ async function downloadReportPdf() {
       });
     }
     pdf.save(reportFileName(data, index));
-    reportMessage('PDF downloaded.');
+    building.success('PDF downloaded');
   } catch (error) {
     console.error('Report PDF failed', error);
-    reportMessage('Couldn’t build the PDF. Try again, or press Ctrl+P (⌘P on a Mac) to print.', true);
+    building.error('Couldn’t build the PDF', {
+      description: 'Try again, or press Ctrl+P (⌘P on a Mac) to print.',
+    });
   } finally {
     host?.remove();
     setBusy(false);
+    building.dismiss();
   }
 }
 

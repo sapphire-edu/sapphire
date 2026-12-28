@@ -281,7 +281,8 @@ function bindStorageEvents() {
       elements.settingsName?.removeAttribute('aria-invalid');
       setUserName(name);
       updateGreeting();
-      setSettingsMessage('Saved ✓');
+      setSettingsMessage('');
+      toast.success('Name saved', { id: 'name-save' });
     });
   }
 

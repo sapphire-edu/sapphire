@@ -106,16 +106,18 @@ function dateChangeRow({ calendar, change, copy, key }) {
 function resolvePlannerDate(key, update) {
   const original = plannerDateChanges().find(row => row.key === key && row.pending);
   if (!original) return renderNotices();
-  return sharedTask(async current => {
+  return sharedTask(async (current, active, tracker) => {
     const list = await refreshCalendars();
     if (!current()) return;
     if (!list) {
       noticeStatus.textContent = 'Could not check the latest date. Try again.';
+      tracker?.dismiss();
       return;
     }
     const fresh = plannerDateChanges().find(row => row.key === key && row.pending);
     if (fresh?.copy !== original.copy) {
       noticeStatus.textContent = 'This assessment changed. Your planner hasn’t been updated.';
+      tracker?.dismiss();
       return;
     }
     if (update) fresh.copy.date = fresh.change.date;
@@ -123,7 +125,9 @@ function resolvePlannerDate(key, update) {
     saveData(state.data, { skipLeaderboardSync: true });
     if (update) render();
     renderNotices();
-    noticeStatus.textContent = update ? 'Planner date updated.' : 'Your date was kept.';
+    noticeStatus.textContent = '';
+    if (update) tracker?.success('Planner date updated');
+    else tracker?.info('Your date was kept');
     if (noticePanel.matches(':popover-open')) noticePanel.querySelector('.icon-button').focus();
   }, 'Checking the latest date…');
 }
@@ -290,20 +294,20 @@ async function openCalendarPicker({ title, subject, date, weight }) {
     if (!current() || !calendar || submit.disabled) return;
     list.onchange = null;
     list.inert = submit.disabled = true;
-    const feedback = setTimeout(() => { if (current()) status.textContent = 'Adding…'; }, 1200);
+    const adding = toast.progress('shared-add', 'Adding to shared calendar…');
     try {
       await backend.calendars.change(calendar.id, { action: 'save', title, subject, date, weight });
-      if (!current()) return;
-      status.textContent = `Added to ${calendar.name}. Your planner hasn’t changed.`;
+      if (!current()) return adding.dismiss();
+      status.textContent = '';
+      adding.success('Added to shared calendar', { description: `${calendar.name} · your planner hasn’t changed.` });
       refreshCalendars();
     } catch (error) {
+      adding.dismiss();
       if (!current()) return;
       status.textContent = error.code === 404 || error.code === 403
         ? 'Your access changed. Reopen to choose another calendar.'
         : error.code === 400 ? 'Check the assessment details and due date.'
           : 'Could not confirm the addition. Check the calendar before trying again.';
-    } finally {
-      clearTimeout(feedback);
     }
     submit.textContent = 'Done';
     submit.disabled = false;
@@ -481,10 +485,11 @@ async function sharedTask(work, message, key = '', invalid = 'Check the details 
   const current = () => active() && page === sharedPage && sharedDialog.open === (status === sharedStatus);
   if (key) sharedWritesInFlight.set(key, page);
   status.textContent = '';
-  const feedback = setTimeout(() => { if (current()) status.textContent = message; }, 1200);
+  const tracker = toast.progress(key ? `shared-${key}` : 'shared-task', message, { delay: 220 });
   try {
-    await work(current, active);
+    await work(current, active, tracker);
   } catch (error) {
+    tracker.dismiss();
     if (!active()) return;
     if ([403, 404].includes(error.code)) refreshCalendars();
     if (!current()) return;
@@ -499,13 +504,16 @@ async function sharedTask(work, message, key = '', invalid = 'Check the details 
         key ? 'Could not confirm the change. Check the calendar before trying again.' : 'Could not load calendars. Try again.';
     }
   } finally {
-    clearTimeout(feedback);
+    tracker.dismiss();
     if (key && sharedWritesInFlight.get(key) === page) sharedWritesInFlight.delete(key);
-    if (current() && status.textContent === message) status.textContent = '';
   }
 }
 
-async function afterSharedChange(current, id, action, body = {}) {
+async function afterSharedChange(current, id, action, body = {}, tracker = null) {
+  const notify = (method, title, options) => {
+    if (tracker) tracker[method](title, options);
+    else toast[method](title, options);
+  };
   if (!current()) return refreshCalendars();
   if (['delete', 'leave'].includes(action)) sharedCurrent = null;
   try {
@@ -514,15 +522,28 @@ async function afterSharedChange(current, id, action, body = {}) {
     if (!current()) return;
     if (!list) throw new Error('Refresh failed');
     if (action === 'decline') {
-      if (sharedDialog.open) return showSharedList();
-      noticeStatus.textContent = 'Invitation declined.';
+      if (sharedDialog.open) {
+        showSharedList();
+        notify('info', 'Invitation declined');
+        return;
+      }
+      noticeStatus.textContent = '';
+      notify('info', 'Invitation declined');
       if (noticePanel.matches(':popover-open')) {
         (calendarInbox.querySelector('[data-shared]') || noticePanel.querySelector('.icon-button')).focus();
       }
       return;
     }
-    if (['delete', 'leave'].includes(action)) return showSharedList();
-    if (!list.some(c => c.id === id && c.role === detail.role)) return showSharedList();
+    if (['delete', 'leave'].includes(action)) {
+      showSharedList();
+      notify('success', action === 'delete' ? 'Calendar deleted' : 'Left calendar');
+      return;
+    }
+    if (!list.some(c => c.id === id && c.role === detail.role)) {
+      showSharedList();
+      notify('info', 'Calendar updated');
+      return;
+    }
     if (['invite', 'permission', 'remove'].includes(action) && detail.role === 'host') {
       const scroll = sharedContent.scrollTop;
       const index = action === 'remove' ? sharedCurrent.members.findIndex(m => m.friendship === body.friendship) : -1;
@@ -531,9 +552,9 @@ async function afterSharedChange(current, id, action, body = {}) {
       sharedCurrent = detail;
       showPeople();
       if (action === 'invite') {
-        sharedStatus.textContent = 'Invitation sent.';
+        notify('success', 'Invitation sent');
       } else {
-        sharedStatus.textContent = action === 'permission' ? `Access updated for @${updated}.` : `@${removed} removed.`;
+        notify('success', action === 'permission' ? `Access updated for @${updated}` : `@${removed} removed`);
         requestAnimationFrame(() => {
           sharedContent.scrollTop = scroll;
           const next = action === 'permission'
@@ -545,7 +566,8 @@ async function afterSharedChange(current, id, action, body = {}) {
     } else {
       if (action === 'save') sharedView = { filter: '', past: false, range: '', expanded: false };
       showSharedDetail(detail);
-      if (action === 'save') sharedStatus.textContent = 'Assessment saved.';
+      if (action === 'save') notify('success', 'Assessment saved');
+      else if (action === 'join') notify('success', 'Joined calendar');
     }
   } catch {
     if (!current()) return;
@@ -558,7 +580,7 @@ async function afterSharedChange(current, id, action, body = {}) {
 }
 
 function changeShared(body, id = sharedCurrent.id) {
-  return sharedTask(async (current, active) => {
+  return sharedTask(async (current, active, tracker) => {
     try {
       await backend.calendars.change(id, body);
     } catch (error) {
@@ -568,24 +590,25 @@ function changeShared(body, id = sharedCurrent.id) {
       if (!graph || detail.role !== 'host') throw error;
       sharedCurrent = detail;
       showPeople();
-      sharedStatus.textContent = 'The people on this calendar changed. Check the refreshed list.';
+      if (tracker) tracker.warning('The people on this calendar changed', { description: 'Check the refreshed list.' });
+      else toast.warning('The people on this calendar changed', { description: 'Check the refreshed list.' });
       return;
     }
-    if (active()) await afterSharedChange(current, id, body.action, body);
+    if (active()) await afterSharedChange(current, id, body.action, body, tracker);
   }, 'Saving changes…', id);
 }
 
 function copyShared(id, subjectId) {
   const subject = state.data.subjects.find(s => s.id === subjectId);
   const item = sharedCurrent.items.find(i => i.id === id);
-  sharedTask(async current => {
+  sharedTask(async (current, active, tracker) => {
     const detail = await backend.calendars.detail(sharedCurrent.id);
     if (!current()) return;
     const fresh = detail.items.find(i => i.id === id);
     if (!subject || !state.data.subjects.includes(subject) || !fresh || isPastDate(fresh.date) ||
         JSON.stringify(fresh) !== JSON.stringify(item)) {
       showSharedDetail(detail);
-      sharedStatus.textContent = 'Details changed. Check before adding.';
+      tracker?.warning('Details changed', { description: 'Check before adding.' });
       return;
     }
     const added = !plannerCopy(item) && !alreadyScheduled(subject, item);
@@ -604,7 +627,8 @@ function copyShared(id, subjectId) {
     const target = entry.querySelector('summary') || entry;
     if (target === entry) target.tabIndex = -1;
     requestAnimationFrame(() => target.focus());
-    sharedStatus.textContent = added ? 'Added to your planner.' : 'Already in your planner.';
+    if (added) tracker?.success('Added to your planner');
+    else tracker?.info('Already in your planner');
   }, 'Checking the assessment…');
 }
 

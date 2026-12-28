@@ -389,16 +389,14 @@ async function handleTimetableUploadInput(input, context = 'timetable') {
     const content = await file.text();
     const count = importTimetableFromIcsContent(content, file.name);
     const lessonLabel = `${count} ${count === 1 ? 'class' : 'classes'}`;
-    setTimetableActionMessage(context, `Imported ${lessonLabel} from ${file.name}.`, false);
+    setTimetableActionMessage(context, '', false);
+    toast.success('Timetable imported', { description: `${lessonLabel} from ${file.name}` });
   } catch (error) {
     const noLessons = /No lessons found/i.test(error?.message || '');
-    setTimetableActionMessage(
-      context,
-      noLessons
-        ? 'No classes found in this file. Export your Sentral timetable again.'
-        : 'Could not read that file. Try another Sentral .ics export.',
-      true
-    );
+    setTimetableActionMessage(context, '', false);
+    toast.error(noLessons ? 'No classes found in this file' : 'Could not read that file', {
+      description: noLessons ? 'Export your Sentral timetable again.' : 'Try another Sentral .ics export.',
+    });
   } finally {
     if (input) {
       input.value = '';
@@ -420,13 +418,14 @@ async function clearImportedTimetable(context = 'timetable') {
   state.data.timetable = createEmptyTimetableData();
   saveData(state.data, { syncNow: true });
   renderTimetable();
-  setTimetableActionMessage(context, 'Timetable cleared.', false);
+  setTimetableActionMessage(context, '', false);
+  toast.success('Timetable cleared');
 }
 
 function swapTimetableWeekMappings() {
   const timetable = normalizeTimetableData(state.data.timetable);
   if (!timetable.lessons.length) {
-    setTimetableActionMessage('settings', 'Import a timetable before swapping Week A/B.', true);
+    toast.warning('Import a timetable first', { description: 'Import a timetable before swapping Week A/B.' });
     return;
   }
 
@@ -450,9 +449,8 @@ function swapTimetableWeekMappings() {
   state.data.timetable = timetable;
   saveData(state.data, { syncNow: true });
   renderTimetable();
-  setTimetableActionMessage('settings', 'Swapped Week A/B (kept today’s classes unchanged).', false);
-  const feedback = document.getElementById('tt-week-feedback');
-  if (feedback) feedback.textContent = 'Week A and B swapped · today’s classes kept';
+  setTimetableActionMessage('settings', '', false);
+  toast.success('Week A and B swapped', { description: 'Today’s classes were kept.' });
 }
 
 function updateTimetableImportPlacement(hasLessons) {
@@ -1960,6 +1958,7 @@ function bindTimetableEvents() {
       saveData(state.data, { syncNow: true });
       renderTimetable();
       closeTimetableClassModal();
+      toast.success('Class setup saved');
     });
   }
 }
