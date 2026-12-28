@@ -251,7 +251,6 @@ body:has(#study-zen[open]) { overflow: hidden; }
   .study-digits { font-size: 22cqi; }
 }
 @media (max-width:380px) {
-  :root[data-ui="v2"] #phone-nav button { font-size: 11px; }
   .study-switch i { font-size: 14px; }
   .study-modes button { padding: 0 2px; }
   #study-live .study-person i { display: none; }

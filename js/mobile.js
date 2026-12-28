@@ -61,7 +61,7 @@ function syncPhonePage(tab, page) {
   }
   for (const button of document.querySelectorAll('#phone-nav button')) {
     const active = button.dataset.phoneGo === (planner ? 'planner' : route) ||
-      (button.dataset.phoneMenu === 'more' && ['analytics', 'leaderboard'].includes(route));
+      (button.dataset.phoneMenu === 'more' && ['analytics', 'study', 'leaderboard'].includes(route));
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
@@ -145,6 +145,7 @@ function openPhoneMenu(menu) {
   if (menu === 'more') {
     title.textContent = 'More';
     option('Analytics', 'chart-line', () => navigatePhone('analytics'));
+    option('Study', 'timer', () => navigatePhone('study'));
     option('Leaderboard', 'trophy', () => navigatePhone('leaderboard'));
     if (cloudState.user && backend.available) option('Friends', 'users', openFriendsEditor);
     for (const [id, label, icon] of [['achievements-open', 'Achievements', 'award'], ['wrapped-open', 'Wrapped', 'sparkles'], ['settings-open', 'Settings', 'settings']]) {
