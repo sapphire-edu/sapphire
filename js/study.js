@@ -16,6 +16,7 @@ const study = (() => {
     `<select data-setting="${key}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${items.map(([id, name]) =>
       `<option value="${escapeAttr(id)}" ${id === value ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
   let account, data, unsubscribe, busy, ticker, pendingRefresh;
+  let journal, sending, retryTimer, pendingTimer, noticeTimer, syncNotice = '', failures = 0;
   let revision = 0;
   let view = 'focus';
   let visible = false;
@@ -36,7 +37,7 @@ const study = (() => {
   function setBreak(until) {
     breakEnd = until > Date.now() ? until : 0;
     try {
-      if (breakEnd) sessionStorage.setItem(restKey, JSON.stringify({ id: account?.id, until }));
+      if (breakEnd) sessionStorage.setItem(restKey, JSON.stringify({ id: account?.id || plannerOwner || undefined, until }));
       else sessionStorage.removeItem(restKey);
     } catch {}
   }
@@ -46,6 +47,12 @@ const study = (() => {
     unsubscribe?.();
     clearInterval(ticker);
     clearTimeout(pendingRefresh);
+    clearTimeout(retryTimer);
+    clearTimeout(pendingTimer);
+    clearTimeout(noticeTimer);
+    journal = sending = retryTimer = pendingTimer = undefined;
+    failures = 0;
+    syncNotice = '';
     account = data = unsubscribe = busy = undefined;
     offset = breakEnd = retryAfter = 0;
     subjectId = assessmentId = circleId = notice = '';
@@ -56,6 +63,7 @@ const study = (() => {
     join.querySelector('h2').textContent = '';
     zen.replaceChildren();
     panel.replaceChildren();
+    panel.removeAttribute('aria-busy');
     mini.hidden = invites.hidden = true;
     mini.querySelector('span').textContent = '';
     mini.querySelector('strong').textContent = '';
@@ -78,14 +86,38 @@ const study = (() => {
     account = user;
     try {
       const rest = JSON.parse(sessionStorage.getItem(restKey));
-      if (rest && rest.id === user?.id) setBreak(rest.until);
+      if (rest && rest.id === (user?.id || plannerOwner || undefined)) setBreak(rest.until);
     } catch {}
+    if (!user && plannerOwner) {
+      journal = studyJournal(plannerOwner);
+      restore();
+      if (data) {
+        if (data.pending.length) pending();
+        return;
+      }
+      journal = undefined;
+    }
     if (!user) {
       data = readLocal();
       render();
     } else {
+      journal = studyJournal(user.id);
+      restore();
       unsubscribe = backend.study.subscribe(scheduleRefresh);
       request();
+    }
+  }
+
+  function restore() {
+    try {
+      const saved = journal.read();
+      if (!saved) return;
+      offset = saved.offset;
+      data = { ...saved, live: [], circles: [] };
+      mode = saved.session?.mode || mode;
+      render();
+    } catch {
+      message('Study needs browser storage to save offline.');
     }
   }
 
@@ -96,16 +128,126 @@ const study = (() => {
   }
 
   function message(text) {
+    text = syncNotice || text;
     status.textContent = text;
     if (zen.open) zen.querySelector('[role=status]').textContent = text;
   }
 
+  function pending() {
+    syncNotice = 'Saved on this device. Waiting to sync.';
+    message('');
+  }
+
+  function retry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => request(), Math.min(60000, 1500 * 2 ** failures++));
+  }
+
+  async function flush(store) {
+    if (sending || store !== journal) return;
+    if (!account || !navigator.onLine) return pending();
+    sending = true;
+    clearTimeout(retryTimer);
+    pendingTimer ??= setTimeout(pending, 2500);
+    try {
+      while (journal === store && account === cloudState.user) {
+        const item = store.read()?.pending[0];
+        if (!item) break;
+        if (!navigator.onLine) return pending();
+        const started = Date.now();
+        let result;
+        try {
+          result = await backend.study.change(item, visible && view === 'insights', AbortSignal.timeout?.(20000));
+          if (result.studyVersion !== item.id) throw new Error('Unconfirmed study record');
+        } catch (error) {
+          if (journal !== store) return;
+          if (![400, 403, 404, 409, 422].includes(error.code)) throw error;
+          if (await store.lock(() => journal === store && store.acknowledge(item.id, null))) {
+            if (journal !== store) return;
+            notice = 'Study changed elsewhere or rejected these edits. Not synced. Reloading the saved timer.';
+            setBreak(0);
+            data = null;
+            mini.hidden = true;
+            zen.close();
+            panel.replaceChildren();
+          }
+          break;
+        }
+        const delta = result.now - (started + Date.now()) / 2;
+        const done = await store.lock(() => journal === store && store.acknowledge(item.id, result, delta));
+        if (journal !== store) return;
+        if (done) {
+          failures = 0;
+          syncNotice = '';
+          message(notice);
+          if (view !== 'insights' || result.history) {
+            applyState(result, null, delta);
+            return;
+          }
+          break;
+        }
+      }
+      if (journal === store) {
+        syncNotice = '';
+        message(notice);
+        setTimeout(() => journal === store && request(), 0);
+      }
+    } catch {
+      if (journal === store) {
+        pending();
+        retry();
+      }
+    } finally {
+      if (journal === store) {
+        sending = false;
+        clearTimeout(pendingTimer);
+        pendingTimer = undefined;
+      }
+    }
+  }
+
   async function request(body) {
-    if (busy || account !== cloudState.user || account === undefined) return false;
-    const token = ++revision;
+    if (account !== cloudState.user || account === undefined) return false;
+    if (busy) {
+      if (body) message('Waiting for the server to confirm the previous change.');
+      return false;
+    }
     const started = Date.now();
+    const store = journal;
+    const local = store && data?.studyVersion && !data.session?.circleId && !data.session?.hostId &&
+      !body?.circleId && ['start', 'pause', 'resume', 'finish', 'goal'].includes(body?.action);
+    if (local) {
+      const current = data;
+      try {
+        return await store.lock(() => {
+          if (journal !== store || account !== cloudState.user) return false;
+          const next = current.studyVersion === data?.studyVersion && store.append(data, body, offset);
+          if (!next) {
+            restore();
+            message('Timer changed in another tab. Check it and try again.');
+            return false;
+          }
+          revision++;
+          applyState(next, body, offset);
+          flush(store);
+          return true;
+        });
+      } catch {
+        if (store === journal) message('Could not save on this device. Check your browser storage.');
+        return false;
+      }
+    }
+    if (store && !account) return false;
+    let saved;
+    try { saved = store?.read(); } catch {}
+    if (saved?.pending.length || sending) {
+      if (body) message('Wait for your private study to sync before sharing.');
+      flush(store);
+      return false;
+    }
+    const token = ++revision;
     busy = !!body;
-    if (busy) message('Saving…');
+    if (busy) panel.setAttribute('aria-busy', 'true');
     try {
       const history = visible && view === 'insights';
       const next = !account ? changeLocalStudy(readLocal(), body, started)
@@ -116,53 +258,92 @@ const study = (() => {
         safeSetItem(localKey, json);
         if (safeGetItem(localKey) !== json) throw new Error('storage');
       }
-      offset = account ? next.now - (started + Date.now()) / 2 : 0;
-      const previous = data?.session;
-      const sameClock = previous?.startedAt === next.session?.startedAt &&
-        previous?.paused === next.session?.paused && previous?.circleId === next.session?.circleId &&
-        previous?.hostId === next.session?.hostId;
-      const sameCircles = JSON.stringify(data?.circles) === JSON.stringify(next.circles);
-      const credit = previous && (previous.credited ?? previous.elapsed) + (elapsed(previous) - previous.elapsed);
-      if (body?.action === 'finish' && previous?.mode === 'pomodoro' && !previous.paused &&
-          !next.session && expired(previous)) {
-        setBreak(data.now + (previous.duration - previous.elapsed + 300) * 1000 - offset);
+      const delta = account ? next.now - (started + Date.now()) / 2 : 0;
+      if (store) {
+        try {
+          const applied = await store.lock(() => {
+            if (token !== revision || store.read()?.studyVersion !== saved?.studyVersion) return false;
+            store.write(next, delta, []);
+            return true;
+          });
+          if (token !== revision || !applied) {
+            if (token === revision) { busy = false; restore(); scheduleRefresh(); }
+            return false;
+          }
+        } catch {
+          if (token !== revision) return false;
+        }
       }
-      data = next;
-      if (data.session && breakEnd) setBreak(0);
-      if (body?.action === 'finish' && previous && !data.session) {
-        notice = `Saved ${studyDuration(credit)} of study.`;
-      }
-      if (body?.action === 'start' || body?.action === 'join') {
-        circleId = notice = '';
-        view = 'focus';
-      }
-      busy = false;
-      message(notice);
-      if (!body && view === 'insights' && panel.querySelector('.si-goal form:not([hidden])')) {
-        tick();
-        return true;
-      }
-      if (!body && sameClock && sameCircles && visible && panel.querySelector('#study-live')) {
-        renderLive();
-        if (data.live.length && !ticker) ticker = setInterval(tick, 500);
-        tick();
-      } else render();
-      return true;
+      clearTimeout(retryTimer);
+      failures = 0;
+      syncNotice = '';
+      return applyState(next, body, delta);
     } catch (error) {
       if (token !== revision) return;
       busy = false;
       retryAfter = Date.now() + 30000;
-      if (data) {
-        data.live = [];
-        renderLive();
-      }
+      if (account && data) clearLive();
       if (!data || (view === 'insights' && !data.history)) panel.innerHTML = button('retry', 'Try again', 'refresh-cw');
+      const rejected = [400, 403, 404, 409, 422].includes(error.code);
       message(!account ? 'Could not save on this device. Check your browser storage.'
-        : [400, 403, 404, 409].includes(error.code) ? 'That session or circle changed. Refresh to check your access.'
-        : 'Study could not connect. Check your connection and try again.');
-      if (body && account && [403, 404, 409].includes(error.code)) scheduleRefresh();
+        : rejected ? 'That session or circle changed. Refresh to check your access.'
+        : body ? 'Could not confirm the change. Check Study before trying again.'
+        : 'Study is offline. Live updates are unavailable.');
+      if (account && !rejected) retry();
+      if (body && account && rejected) scheduleRefresh();
       return false;
+    } finally {
+      if (!busy) panel.removeAttribute('aria-busy');
     }
+  }
+
+  function clearLive() {
+    if (!data) return;
+    data.live = [];
+    data.circles = [];
+    join.close('cancel');
+    render();
+  }
+
+  function applyState(next, body, delta) {
+    offset = delta;
+    const previous = data?.session;
+    const sameClock = previous?.startedAt === next.session?.startedAt &&
+      previous?.paused === next.session?.paused && previous?.circleId === next.session?.circleId &&
+      previous?.hostId === next.session?.hostId;
+    const sameCircles = JSON.stringify(data?.circles) === JSON.stringify(next.circles);
+    const credit = previous && (previous.credited ?? previous.elapsed) + (elapsed(previous) - previous.elapsed);
+    if (body?.action === 'finish' && previous?.mode === 'pomodoro' && !previous.paused &&
+        !next.session && expired(previous)) {
+      setBreak(data.now + (previous.duration - previous.elapsed + 300) * 1000 - offset);
+    }
+    data = next;
+    retryAfter = 0;
+    if (data.session && breakEnd) setBreak(0);
+    if (body?.action === 'finish' && previous && !data.session) {
+      notice = `${studyDuration(credit)} of study completed.`;
+      clearTimeout(noticeTimer);
+      const summary = notice;
+      noticeTimer = setTimeout(() => {
+        if (summary === notice) message(notice = '');
+      }, 3500);
+    }
+    if (body?.action === 'start' || body?.action === 'join') {
+      circleId = notice = '';
+      view = 'focus';
+    }
+    busy = false;
+    message(notice);
+    if (!body && view === 'insights' && panel.querySelector('.si-goal form:not([hidden])')) {
+      tick();
+      return true;
+    }
+    if (!body && sameClock && sameCircles && visible && panel.querySelector('#study-live')) {
+      renderLive();
+      if (data.live.length && !ticker) ticker = setInterval(tick, 500);
+      tick();
+    } else render();
+    return true;
   }
 
   function dial(session) {
@@ -171,15 +352,15 @@ const study = (() => {
       : mode === 'pomodoro' ? '25 min focus · 5 min break' : mode === 'stopwatch' ? 'Open session' : '';
     const done = session && expired(session);
     const subject = session ? subjects().find(s => s.name === session.subject) : selected();
-    const ticks = Array.from({ length: 61 }, (_, i) =>
-      `<path transform="rotate(${(i - 30) * 4.5})" d="M0 -148v${i % 5 ? 6 : 12}" />`).join('');
+    const ticks = duration || breakEnd ? Array.from({ length: 61 }, (_, i) =>
+      `<path transform="rotate(${(i - 30) * 4.5})" d="M0 -148v${i % 5 ? 6 : 12}" />`).join('') : '';
     const arc = 'M-113.14 113.14 A160 160 0 1 1 113.14 113.14';
     return `<div class="study-face" style="--dial:${safeColor(subject?.color)}">
-      <svg aria-hidden="true" viewBox="-170 -170 340 300">
+      ${ticks ? `<svg aria-hidden="true" viewBox="-170 -170 340 300">
         <g>${ticks}</g>
         <path class="study-track" d="${arc}"/>
         <path class="study-progress" pathLength="1" stroke-dasharray="1" d="${arc}"/>
-      </svg>
+      </svg>` : ''}
       <div class="study-readout">
         ${session || subject ? `<strong>${escapeHtml(session?.subject || subject.name)}</strong>` : ''}
         <div class="study-digits" role="timer">${studyTime(duration)}</div>
@@ -206,7 +387,7 @@ const study = (() => {
       ${dial(session)}
       ${session ? `<div class="study-running">
         ${link ? `<span>${icon('notebook-pen')}${escapeHtml(link.name)}</span>` : ''}
-        ${circle ? `<span>${icon('users')}${escapeHtml(circle.name)}</span>${button('private', 'Go private', 'lock')}` : `<span>${icon('lock')}Private</span>`}
+        ${session.circleId ? `<span>${icon('users')}${circle ? escapeHtml(circle.name) : 'Sharing status unavailable'}</span>${button('private', 'Go private', 'lock')}` : `<span>${icon('lock')}Private</span>`}
         ${session.hostId ? `<span>Synced with @${escapeHtml(session.hostId)} · <b data-credit></b> studied</span>` : ''}
         </div>` : breakEnd ? '<p>Breaks don’t count towards study time.</p>' : settings(circle)}
       ${full ? '<p role="status"></p>' : ''}
@@ -247,26 +428,35 @@ const study = (() => {
       ${cloudState.enabled ? button('signin', 'Sign in', 'log-in') : ''}</div>`;
     if (!data.userId) return `<div class="study-paper"><h2>Study with friends</h2>
       <p>Choose a username before inviting friends to a circle.</p>${button('profile', 'Set up profile', 'user-plus')}</div>`;
-    return `<div class="study-paper"><h2>Private circles</h2>
-      <p>Invite friends to study together. Your timer stays private unless you share a session.</p>
-      <form id="study-new"><input required maxlength="48" aria-label="Circle name" placeholder="Circle name">${button('create', 'Create', 'plus', '', 'primary-button')}</form>
+    return `<div class="study-paper">
+      <div class="study-create">
+        <div><h2>Private circles</h2><p>Only sessions you share are visible to your circle.</p></div>
+        <form id="study-new">
+          <label>${icon('users-round')}<input required maxlength="48" aria-label="Circle name" placeholder="Circle name"></label>
+          ${button('create', 'Create', 'plus', '', 'primary-button')}
+        </form>
+      </div>
       ${[...data.circles].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map(c => {
+        if (c.status === 'pending') return `<section class="study-circle study-invitation" data-circle="${escapeAttr(c.id)}">
+          <div class="study-row"><span class="study-avatar">${icon('mail')}</span>
+            <div><h3>${escapeHtml(c.name)}</h3><p>@${escapeHtml(c.ownerId)} invited you to join</p></div>
+          </div>
+          <div class="study-row">${button('decline', 'Decline', 'x')}${button('accept', 'Accept', 'check', '', 'primary-button')}</div>
+        </section>`;
         const owner = c.ownerId === data.userId;
         const choices = friends.friends.filter(f => !c.members.some(m => m.id === f.username));
         return `<section class="study-circle" data-circle="${escapeAttr(c.id)}">
           <div class="study-row"><h3>${escapeHtml(c.name)}</h3>
-          ${c.status === 'pending' ? `${button('decline', 'Decline')}${button('accept', 'Accept', 'check')}`
-            : owner ? button('delete', 'Delete', 'trash-2') : button('leave', 'Leave', 'log-out')}</div>
-          ${c.status === 'pending' ? `<p>Invitation from @${escapeHtml(c.ownerId)}</p>` :
-          `${c.members.map(m => `<div class="study-row study-person">
+          ${owner ? button('delete', 'Delete', 'trash-2') : button('leave', 'Leave', 'log-out')}</div>
+          ${owner && choices.length ? `<div class="study-row study-invite">${picker('friend', 'Invite a friend',
+            [['', 'Choose a friend'], ...choices.map(f => [f.friendship, `${f.name || f.username} (@${f.username})`])])}
+            <button class="primary-button" data-study="invite" disabled>${icon('user-plus')}Invite</button></div>` : ''}
+          ${c.members.map(m => `<div class="study-row study-person">
             <span class="study-avatar">${escapeHtml(usernameInitials(m.name || m.id))}</span>
             <div><strong>${escapeHtml(m.name || m.id)}</strong><small>@${escapeHtml(m.id)}${m.id === c.ownerId ? ' · Owner' : m.status === 'pending' ? ' · Invited' : ''}</small></div>
             ${owner && m.id !== data.userId ? button('remove', m.status === 'pending' ? 'Revoke' : 'Remove', '', m.friendship) : ''}
           </div>`).join('')}
-          ${owner && choices.length ? `<div class="study-row study-invite">${picker('friend', 'Invite a friend',
-            [['', 'Choose a friend'], ...choices.map(f => [f.friendship, `${f.name || f.username} (@${f.username})`])])}
-            <button class="ghost-button" data-study="invite" disabled>${icon('user-plus')}Invite</button></div>` : ''}
-          ${!active() ? button('alongside', 'Study with this circle', 'timer', c.id) : ''}`}
+          ${!active() ? button('alongside', 'Study with this circle', 'timer', c.id) : ''}
           </section>`;
       }).join('')}
       ${button('friends', 'Manage friends', 'users')}
@@ -291,10 +481,10 @@ const study = (() => {
       } else if (view === 'circles') {
         const draft = panel.querySelector('#study-new input')?.value;
         panel.innerHTML = `<section id="study-live"></section>${circles()}`;
-        if (draft) panel.querySelector('#study-new input').value = draft;
+        if (draft && panel.querySelector('#study-new input')) panel.querySelector('#study-new input').value = draft;
         renderLive();
       } else if (data.history) renderStudyInsights(panel, { ...data, now: now() }, goal => request({ action: 'goal', goal }));
-      else panel.innerHTML = '<p>Loading study history…</p>';
+      else panel.innerHTML = `<p>${!navigator.onLine || syncNotice ? 'Reconnect to load your study history.' : 'Loading study history…'}</p>`;
     }
     if (zen.open) {
       zen.innerHTML = timer(true);
@@ -324,9 +514,8 @@ const study = (() => {
       const digits = face.querySelector('.study-digits');
       if (reading) digits.textContent = reading;
       digits.classList.toggle('long', digits.textContent.length > 5);
-      const fraction = rest ? rest / 300 : !session ? (mode === 'stopwatch' ? 0 : 1)
-        : session.duration ? 1 - elapsed(session) / session.duration : elapsed(session) % 3600 / 3600;
-      face.querySelector('.study-progress').style.strokeDashoffset = 1 - fraction;
+      const progress = face.querySelector('.study-progress');
+      if (progress) progress.style.strokeDashoffset = rest ? 1 - rest / 300 : session ? elapsed(session) / session.duration : 0;
     }
     if (session?.hostId) for (const label of document.querySelectorAll('[data-credit]')) {
       label.textContent = studyTime(session.credited + elapsed(session) - session.elapsed);
@@ -366,7 +555,7 @@ const study = (() => {
 
   async function click(event) {
     const target = event.target.closest('[data-study],[data-panel]');
-    if (!target || busy) return;
+    if (!target) return;
     const action = target.dataset.study;
     const value = target.value;
     const circle = target.closest('[data-circle]');
@@ -431,7 +620,7 @@ const study = (() => {
         && circle.isConnected) await request({ action, circleId: id, friendship: value || undefined });
     }
     if (['start','pause','resume','finish','skip','private','join','alongside'].includes(action) && !zen.open && visible) {
-      panel.querySelector('.study-actions button')?.focus();
+      panel.querySelector('.study-actions button')?.focus({ preventScroll: true });
     }
   }
 
@@ -459,7 +648,14 @@ const study = (() => {
     window.scrollTo(0, 0);
   };
   window.addEventListener('storage', event => {
-    if (event.key === localKey && account === null) {
+    if (journal && event.key === journal.key && journal.read()?.studyVersion !== data?.studyVersion) {
+      if (!busy) {
+        revision++;
+        restore();
+        request();
+      }
+    }
+    if (event.key === localKey && account === null && !journal) {
       data = readLocal();
       render();
     }
@@ -469,11 +665,12 @@ const study = (() => {
     if (account) request();
     else tick();
   });
-  window.addEventListener('online', scheduleRefresh);
+  window.addEventListener('online', () => { if (account) request(); });
+  window.addEventListener('offline', () => { if (account) clearLive(); });
   return {
     connect,
-    disconnect() { if (account) disconnect(); },
-    reset() { disconnect(); safeRemoveItem(localKey); setBreak(0); },
+    disconnect() { if (account || journal) disconnect(); },
+    reset() { if (journal) safeRemoveItem(journal.key); disconnect(); safeRemoveItem(localKey); setBreak(0); },
     friendsChanged() {
       if (visible && account) {
         if (view === 'circles' && !panel.querySelector('input:focus')) render();

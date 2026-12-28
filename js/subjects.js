@@ -246,6 +246,7 @@ function openSubjectModal(subjectId) {
           const grade = getLetterGrade(percent);
           const weight = assessment.weight === null ? '' : ` · W${assessment.weight}`;
           const canShare = canShareSubjectMarks(subject.id);
+          const pending = canShare && leaderboardSharePending(assessment);
           const rel = relativeMarkParts(relative, subject.id, percent);
           return `
             <div class="history-item">
@@ -257,8 +258,8 @@ function openSubjectModal(subjectId) {
                 <div class="history-date">${formatDate(assessment.date)}</div>
                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
                   <button class="ghost-button ghost-button--small" data-action="edit-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}">Edit</button>
-                  <button class="ghost-button ghost-button--small${assessment.leaderboardDocId ? ' is-shared' : ''}" data-action="share-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}" ${canShare ? '' : 'hidden'}>
-                    ${assessment.leaderboardDocId ? '<i class="ph ph-cloud-check" style="margin-right:4px;"></i>Shared' : '<i class="ph ph-share-network" style="margin-right:4px;"></i>Share'}
+                  <button class="ghost-button ghost-button--small${assessment.leaderboardDocId && !pending ? ' is-shared' : ''}" data-action="share-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}" ${canShare ? '' : 'hidden'}>
+                    ${pending ? (assessment.leaderboardDocId ? 'Sharing…' : 'Removing…') : assessment.leaderboardDocId ? '<i class="ph ph-cloud-check" style="margin-right:4px;"></i>Shared' : '<i class="ph ph-share-network" style="margin-right:4px;"></i>Share'}
                   </button>
                   <button class="delete-button" data-action="delete-assessment" data-subject-id="${escapeAttr(subject.id)}" data-assessment-id="${escapeAttr(assessment.id)}">Remove</button>
                 </div>
@@ -1309,6 +1310,8 @@ function buildAssessmentRowV2(row) {
   const { assessment, percent, grade } = row;
   const ids = `data-subject-id="${escapeAttr(assessment.subjectId)}" data-assessment-id="${escapeAttr(assessment.id)}"`;
   const shared = Boolean(assessment.leaderboardDocId);
+  const pending = leaderboardSharePending(assessment);
+  const shareLabel = pending ? (shared ? 'Sharing…' : 'Removing…') : shared ? 'Shared' : 'Share';
   const name = escapeHtml(assessment.name);
   const rel = relativeMarkParts(row.relative || new Map(), assessment.subjectId, percent);
   return `
@@ -1329,7 +1332,7 @@ function buildAssessmentRowV2(row) {
       <td class="v2-an-cell-actions">
         <div class="v2-an-actions">
           <button class="icon-button" type="button" data-action="edit-assessment" ${ids} title="Edit" aria-label="Edit ${name}">${iconHtml('pencil-simple')}</button>
-          <button class="icon-button${shared ? ' is-shared' : ''}" type="button" data-action="share-assessment" ${ids} title="${shared ? 'Shared to leaderboard' : 'Share to leaderboard'}" aria-label="${shared ? 'Shared' : 'Share'} ${name}" ${canShareSubjectMarks(assessment.subjectId) ? '' : 'hidden'}>${iconHtml(shared ? 'cloud-check' : 'share-network')}</button>
+          <button class="icon-button${shared && !pending ? ' is-shared' : ''}" type="button" data-action="share-assessment" ${ids} title="${pending ? shareLabel : shareLabel + ' to leaderboard'}" aria-label="${shareLabel} ${name}" ${canShareSubjectMarks(assessment.subjectId) ? '' : 'hidden'}>${iconHtml(pending ? 'lucide:clock' : shared ? 'cloud-check' : 'share-network')}</button>
           <button class="icon-button v2-an-remove" type="button" data-action="delete-assessment" ${ids} title="Remove" aria-label="Remove ${name}">${iconHtml('trash')}</button>
         </div>
       </td>
@@ -1856,14 +1859,17 @@ function bindSubjectsEvents() {
 
       if (action === 'delete-subject') {
         if (!activeSubjectId) return;
+        const subject = state.data.subjects.find(item => item.id === activeSubjectId);
+        const user = cloudState.user;
         const confirmed = await showConfirm({
           title: 'Delete subject?',
           message: 'This will remove the subject and all assessments.',
           confirmLabel: 'Delete',
           danger: true,
         });
-        if (!confirmed) return;
-        state.data.subjects = state.data.subjects.filter((subject) => subject.id !== activeSubjectId);
+        if (!confirmed || user !== cloudState.user || !state.data.subjects.includes(subject)) return;
+        retireLeaderboardMarks(subject);
+        state.data.subjects = state.data.subjects.filter(item => item !== subject);
         saveData(state.data);
         closeSubjectModal();
         render();
@@ -1876,7 +1882,7 @@ function bindSubjectsEvents() {
         const subject = state.data.subjects.find((item) => item.id === subjectId);
         if (!subject) return;
         const toDelete = subject.assessments.find((item) => item.id === assessmentId);
-        const sharedDocId = toDelete?.leaderboardDocId || null;
+        const user = cloudState.user;
 
         const confirmed = await showConfirm({
           title: 'Delete assessment?',
@@ -1884,18 +1890,13 @@ function bindSubjectsEvents() {
           confirmLabel: 'Delete',
           danger: true,
         });
-        if (!confirmed) return;
+        if (!confirmed || user !== cloudState.user || !state.data.subjects.includes(subject) || !subject.assessments.includes(toDelete)) return;
+        retireLeaderboardMarks(subject, [toDelete]);
         subject.assessments = subject.assessments.filter((item) => item.id !== assessmentId);
         
         saveData(state.data);
         render();
         openSubjectModal(subjectId);
-
-        // Also remove from leaderboard if shared
-        if (sharedDocId && backend.available) {
-          try { await backend.leaderboard.remove(sharedDocId); } catch (_) {}
-          fetchLeaderboard();
-        }
       }
 
       if (action === 'edit-assessment') {
@@ -2244,14 +2245,17 @@ function bindSubjectsEvents() {
       const action = target.dataset.action;
       const subjectId = target.dataset.id;
       if (action === 'delete-subject') {
+        const subject = state.data.subjects.find(item => item.id === subjectId);
+        const user = cloudState.user;
         const confirmed = await showConfirm({
           title: 'Delete subject?',
           message: 'This will remove the subject and all assessments.',
           confirmLabel: 'Delete',
           danger: true,
         });
-        if (!confirmed) return;
-        state.data.subjects = state.data.subjects.filter((subject) => subject.id !== subjectId);
+        if (!confirmed || user !== cloudState.user || !state.data.subjects.includes(subject)) return;
+        retireLeaderboardMarks(subject);
+        state.data.subjects = state.data.subjects.filter(item => item !== subject);
         saveData(state.data);
         render();
       }
@@ -2259,13 +2263,16 @@ function bindSubjectsEvents() {
         const assessmentId = target.dataset.assessmentId;
         const subject = state.data.subjects.find((item) => item.id === target.dataset.subjectId);
         if (!subject) return;
+        const toDelete = subject.assessments.find(item => item.id === assessmentId);
+        const user = cloudState.user;
         const confirmed = await showConfirm({
           title: 'Delete assessment?',
           message: 'This will remove the assessment result.',
           confirmLabel: 'Delete',
           danger: true,
         });
-        if (!confirmed) return;
+        if (!confirmed || user !== cloudState.user || !state.data.subjects.includes(subject) || !subject.assessments.includes(toDelete)) return;
+        retireLeaderboardMarks(subject, [toDelete]);
         subject.assessments = subject.assessments.filter((item) => item.id !== assessmentId);
         saveData(state.data);
         render();
@@ -2287,22 +2294,18 @@ function bindSubjectsEvents() {
         const subject = state.data.subjects.find((item) => item.id === subjectId);
         if (!subject) return;
         const toDelete = subject.assessments.find((item) => item.id === assessmentId);
-        const sharedDocId = toDelete?.leaderboardDocId || null;
+        const user = cloudState.user;
         const confirmed = await showConfirm({
           title: 'Delete assessment?',
           message: 'This will remove the assessment result.',
           confirmLabel: 'Delete',
           danger: true,
         });
-        if (!confirmed) return;
+        if (!confirmed || user !== cloudState.user || !state.data.subjects.includes(subject) || !subject.assessments.includes(toDelete)) return;
+        retireLeaderboardMarks(subject, [toDelete]);
         subject.assessments = subject.assessments.filter((item) => item.id !== assessmentId);
         saveData(state.data);
         render();
-        // Also remove from leaderboard if shared
-        if (sharedDocId && backend.available) {
-          try { await backend.leaderboard.remove(sharedDocId); } catch (_) {}
-          fetchLeaderboard();
-        }
       } else if (action === 'edit-assessment') {
         const subjectId = target.dataset.subjectId;
         const assessmentId = target.dataset.assessmentId;

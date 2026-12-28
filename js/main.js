@@ -32,3 +32,7 @@ bindSchoolYear();
 bindYearSetup();
 bindGradebookYear();
 bindPhone();
+
+if (sapphireApi && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./offline-worker.js').catch(() => {});
+}

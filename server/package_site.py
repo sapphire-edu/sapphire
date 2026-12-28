@@ -1,6 +1,7 @@
 """Package the public static assets and configure the Clerk frontend."""
 
 import argparse
+import json
 from base64 import b64decode
 from hashlib import sha256
 from html import escape
@@ -87,7 +88,16 @@ def package(destination, key, api_base):
     html = LOCAL_ASSET.sub(copy_asset, html)
     # Vendored fonts and their stylesheets are referenced from CSS, so they are copied whole.
     shutil.copytree(ROOT / "css" / "vendor", destination / "css" / "vendor", dirs_exist_ok=True)
-    (destination / "index.html").write_text(html.replace(CLERK_PLACEHOLDER, sdk), encoding="utf-8")
+    html = html.replace(CLERK_PLACEHOLDER, sdk)
+    (destination / "index.html").write_text(html, encoding="utf-8")
+    assets = re.findall(r'(?:src|href)="((?:js/|css/|favicon\.png)[^"]*)"', html)
+    assets.extend(sorted(p.relative_to(destination).as_posix()
+                         for p in (destination / "css/vendor/fonts").glob("*") if p.is_file()))
+    worker = (ROOT / "js/offline-worker.js").read_text(encoding="utf-8")
+    version = sha256((html + worker).encode()).hexdigest()[:16]
+    (destination / "offline-worker.js").write_text(
+        f'const name = "sapphire-shell-{version}";\nconst assets = {json.dumps(assets)};\n' + worker,
+        encoding="utf-8")
 
     not_found = (ROOT / "404.html").read_text(encoding="utf-8")
     product_links = """<a class="primary" href="https://app.sapphire.neonxsl.dev/">Open Sapphire</a>

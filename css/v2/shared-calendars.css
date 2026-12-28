@@ -57,10 +57,13 @@ body:has(#shared-calendars[open]) { overflow: hidden; }
 #shared-calendars h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; line-height: 1.25; }
 #shared-title { outline: none; }
 #shared-calendars h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
-#shared-content { overflow: auto; overscroll-behavior: contain; padding: var(--pad); }
+#shared-content { overflow: auto; overscroll-behavior: contain; padding: var(--pad) var(--pad) 8px; }
 #shared-calendars :is(small, p) { color: var(--text-secondary); margin: 0; font-size: 13px; line-height: 1.5; }
 #shared-calendars small { display: block; }
-#shared-calendars #shared-status:not(:empty) { border-top: 1px solid var(--card-border); padding: 12px var(--pad); }
+#shared-calendars #shared-status { height: 36px; overflow: auto; padding: 4px var(--pad); line-height: 1.25; }
+@media (max-width: 560px) {
+  #shared-calendars #shared-status { height: 46px; }
+}
 #shared-calendars :is(button, select, input, summary):focus-visible, #shared-open:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
