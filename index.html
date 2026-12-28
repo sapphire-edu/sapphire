@@ -608,6 +608,7 @@
               <div class="calendar-v2-heading v2-only">
                 <h2 class="calendar-v2-title" id="calendar-v2-title" aria-live="polite">Month</h2>
                 <p class="calendar-v2-summary" id="calendar-v2-summary"></p>
+                <p class="calendar-v2-status" id="calendar-status" role="status" aria-live="polite"></p>
               </div>
               <div class="calendar-header-actions">
                 <div
@@ -640,7 +641,7 @@
                     All
                   </button>
                 </div>
-                <button class="ghost-button with-icon" type="button" id="shared-open" aria-label="Shared calendars" aria-haspopup="dialog" hidden>
+                <button class="ghost-button with-icon" type="button" id="shared-open" title="Shared calendars" aria-label="Shared calendars" aria-haspopup="dialog" hidden>
                   <i class="ph lu lu-users" aria-hidden="true"></i>
                   <span>Shared<span> calendars</span></span>
                 </button>
@@ -667,7 +668,7 @@
               </div>
             </div>
             <div class="calendar-weekdays">
-              <span class="calendar-v2-week-head v2-only" title="Busy weeks: the number of assessments due that week" aria-hidden="true"><i class="ph lu lu-layers"></i></span>
+              <span class="calendar-v2-week-head v2-only" title="Busy weeks: the number of assessments due that week" role="img" aria-label="Busy weeks: the number of assessments due that week"><i class="ph lu lu-layers"></i></span>
               <span>Mon</span>
               <span>Tue</span>
               <span>Wed</span>
@@ -1283,7 +1284,7 @@
           </label>
           <label class="field">
             <span>Notes (optional)</span>
-            <input name="upcomingNotes" placeholder="e.g. Chapter 6 and 7" />
+            <textarea name="upcomingNotes" rows="3" placeholder="e.g. Chapter 6 and 7"></textarea>
           </label>
           <div id="assessment-picker" hidden>
             <button type="button" class="ghost-button with-icon" id="assessment-add"><i class="lu lu-calendar-plus"></i>Add to shared calendar</button>

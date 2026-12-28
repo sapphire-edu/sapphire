@@ -109,7 +109,34 @@ function setActiveTab(tab, phonePage) {
 
 function modalFocusables(modal) {
   return Array.from(modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'))
-    .filter(el => el.getClientRects().length > 0);
+    .filter(el => el.getClientRects().length > 0 && !el.classList.contains('choice-source') && el.getAttribute('aria-hidden') !== 'true');
+}
+
+let modalFocusTrapBound = false;
+
+function trapModalTab(event) {
+  if (event.key !== 'Tab') return;
+  const openModals = [...document.querySelectorAll('.modal.is-open')];
+  if (!openModals.length) return;
+  const top = openModals[openModals.length - 1];
+  const focusables = modalFocusables(top);
+  if (!focusables.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (!top.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function focusModalStart(modal) {
@@ -123,6 +150,10 @@ function openModal(modal) {
   if (!modal) return;
   const opening = !modal.classList.contains('is-open');
   if (opening && !phoneMedia.matches) modal._returnFocus = document.activeElement;
+  if (opening && !modalFocusTrapBound) {
+    document.addEventListener('keydown', trapModalTab);
+    modalFocusTrapBound = true;
+  }
   modal.classList.add('is-open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.classList.add('modal-open');

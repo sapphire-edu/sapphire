@@ -91,6 +91,17 @@ function calendarRelativeDayLabel(dateKey) {
   return diff > 0 ? `In ${diff} days` : `${-diff} days ago`;
 }
 
+function revealCalendarAgenda() {
+  if (!calendarAgenda || window.innerWidth <= 700) return;
+  const rect = calendarAgenda.getBoundingClientRect();
+  if (rect.top <= window.innerHeight - 96) return;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({
+    top: rect.top - window.innerHeight + 180,
+    behavior: reduceMotion ? 'auto' : 'smooth',
+  });
+}
+
 function selectCalendarDay(dateKey, options = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return;
   const date = calendarDateFromKey(dateKey);
@@ -100,6 +111,25 @@ function selectCalendarDay(dateKey, options = {}) {
   renderCalendar();
   if (options.focus && elements.calendarGrid) {
     elements.calendarGrid.querySelector(`.calendar-v2-day[data-calendar-date="${dateKey}"]`)?.focus();
+  }
+  if (options.reveal) revealCalendarAgenda();
+}
+
+let calendarStatusTimer = 0;
+
+function announceCalendarSaved(name, dateKey) {
+  const status = document.getElementById('calendar-status');
+  if (status) {
+    const date = calendarDateFromKey(dateKey);
+    const label = date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+    status.textContent = `Saved “${name}” for ${label}`;
+    clearTimeout(calendarStatusTimer);
+    calendarStatusTimer = setTimeout(() => {
+      if (status.textContent.startsWith('Saved “')) status.textContent = '';
+    }, 3600);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) {
+    selectCalendarDay(dateKey);
   }
 }
 
@@ -359,7 +389,7 @@ function renderCalendarV2(year, month, activeFilter) {
     const visible = events.length > 3 ? events.slice(0, 2) : events;
     const moreCount = events.length - visible.length;
     const dayLabel = cellDate.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
-    const busyAria = busyWeek && isWeekStart ? `, ${calendarBusyWeekTitle(busyWeek).replace(':', ',')}` : '';
+    const busyAria = busyWeek ? `, ${calendarBusyWeekTitle(busyWeek).replace(':', ',')}` : '';
     const ariaLabel = `${dayLabel}${isToday ? ', today' : ''}${events.length ? `, ${events.length} item${events.length === 1 ? '' : 's'}` : ''}${busyAria}`;
 
     cells.push(`
@@ -468,7 +498,7 @@ function bindCalendarEvents() {
       if (!actionTarget) {
         // Clicking a day (or its "+N more" / a logged mark) selects it for the agenda panel.
         const dayTarget = event.target.closest('[data-calendar-date]');
-        if (dayTarget) selectCalendarDay(dayTarget.dataset.calendarDate);
+        if (dayTarget) selectCalendarDay(dayTarget.dataset.calendarDate, { focus: event.detail === 0, reveal: true });
         return;
       }
       const subjectId = actionTarget.dataset.subjectId;
@@ -476,6 +506,9 @@ function bindCalendarEvents() {
       if (actionTarget.dataset.calendarDate) {
         calendarState.selected = actionTarget.dataset.calendarDate;
         renderCalendar();
+        const reopenedChip = [...elements.calendarGrid.querySelectorAll('.calendar-v2-chip')]
+          .find((chip) => chip.dataset.upcomingId === upcomingId);
+        reopenedChip?.focus({ preventScroll: true });
       }
       openUpcomingEditor(subjectId, upcomingId);
     });
@@ -508,7 +541,7 @@ function bindCalendarEvents() {
   elements.calendarNext?.addEventListener('click', () => stepCalendar(1));
 
   if (calendarTodayButton) {
-    calendarTodayButton.addEventListener('click', () => selectCalendarDay(today));
+    calendarTodayButton.addEventListener('click', () => selectCalendarDay(today, { reveal: true }));
   }
 
   if (calendarAddButton) {
