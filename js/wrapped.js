@@ -333,42 +333,78 @@ function wrappedSapphire() {
 function wrappedScatter(stats) {
   const width = 1000;
   const height = 260;
-  const padX = 26;
-  const padY = 26;
   const values = stats.assessments.map((assessment) => assessment.pct);
+  const plotPad = { left: 58, right: 18, top: 22, bottom: 18 };
   const floor = Math.max(0, Math.floor((Math.min(...values) - 4) / 5) * 5);
   const ceiling = Math.min(100, Math.ceil((Math.max(...values) + 4) / 5) * 5);
   const spread = Math.max(10, ceiling - floor);
   const start = stats.assessments[0].when;
   const end = stats.assessments[stats.assessments.length - 1].when;
   const xFor = (when) =>
-    end === start ? width / 2 : padX + ((when - start) / (end - start)) * (width - padX * 2);
-  const yFor = (value) => height - padY - ((value - floor) / spread) * (height - padY * 2);
+    end === start
+      ? plotPad.left + (width - plotPad.left - plotPad.right) / 2
+      : plotPad.left + ((when - start) / (end - start)) * (width - plotPad.left - plotPad.right);
+  const yFor = (value) => height - plotPad.bottom - ((value - floor) / spread) * (height - plotPad.top - plotPad.bottom);
+  const seen = new Map();
   const dots = stats.assessments
     .map((assessment, index) => {
-      const cx = xFor(assessment.when).toFixed(1);
-      const cy = yFor(assessment.pct).toFixed(1);
+      const baseX = xFor(assessment.when);
+      const baseY = yFor(assessment.pct);
+      const key = `${baseX.toFixed(1)}|${baseY.toFixed(1)}`;
+      const overlap = seen.get(key) || 0;
+      seen.set(key, overlap + 1);
+      const ring = overlap ? Math.ceil(overlap / 2) * 4.5 : 0;
+      const angle = overlap * 2.4;
+      const cx = (baseX + Math.cos(angle) * ring).toFixed(1);
+      const cy = (baseY + Math.sin(angle) * ring).toFixed(1);
       return `<circle class="w-dot" style="--i:${index}" cx="${cx}" cy="${cy}" r="7.5" fill="${safeColor(assessment.subjectColor)}" />`;
     })
     .join('');
   const averageY = yFor(stats.overall).toFixed(1);
+  const tickValues = [...new Set([ceiling, Math.round(((ceiling + floor) / 2) / 5) * 5, floor])].sort((a, b) => b - a);
+  const ticks = tickValues
+    .map((value) => {
+      const y = yFor(value).toFixed(1);
+      return `<line class="w-scatter-grid" x1="${plotPad.left}" x2="${width - plotPad.right}" y1="${y}" y2="${y}" />
+        <text class="w-scatter-axis" x="${plotPad.left - 12}" y="${y}" text-anchor="end" dominant-baseline="middle">${value}%</text>`;
+    })
+    .join('');
   const legend = stats.subjectRows
     .map(
       (subject) => `
       <li><span class="w-key-swatch" style="--subject-color:${safeColor(subject.color)}"></span>${escapeHtml(subject.name)}</li>`
     )
     .join('');
+  const marks = stats.assessments
+    .map(
+      (assessment) => `
+      <li class="w-mark-row">
+        <span class="w-card-mark" style="--subject-color:${safeColor(assessment.subjectColor)}"></span>
+        <span class="w-mark-main"><span class="w-mark-name">${escapeHtml(assessment.name)}</span><span class="w-mark-meta">${escapeHtml(
+          assessment.subjectName
+        )} · ${escapeHtml(wrappedLongDate(assessment.date))}</span></span>
+        <span class="w-mark-pct">${wrappedNumber(assessment.pct)}%</span>
+      </li>`
+    )
+    .join('');
   return `
-    <svg class="w-scatter" viewBox="0 0 ${width} ${height}" role="img" aria-label="Each mark of ${stats.year} plotted in date order, coloured by subject. The dashed line is the year average, ${wrappedNumber(
-      stats.overall
-    )} percent.">
-      <line class="w-scatter-rule" x1="0" x2="${width}" y1="${averageY}" y2="${averageY}" />
-      ${dots}
-    </svg>
-    <p class="w-scatter-ends"><span>${escapeHtml(wrappedLongDate(stats.assessments[0].date))}</span><span>${escapeHtml(
-      wrappedLongDate(stats.assessments[stats.assessments.length - 1].date)
-    )}</span></p>
-    <ul class="w-key">${legend}</ul>`;
+    <div class="w-scatter-chart">
+      <svg class="w-scatter" viewBox="0 0 ${width} ${height}" role="img" aria-label="Each mark of ${stats.year} plotted in date order, coloured by subject. The dashed line is the year average, ${wrappedNumber(
+        stats.overall
+      )} percent.">
+        ${ticks}
+        <line class="w-scatter-rule" x1="${plotPad.left}" x2="${width - plotPad.right}" y1="${averageY}" y2="${averageY}" />
+        <text class="w-scatter-avg-label" x="${width - plotPad.right}" y="${Number(averageY) - 10}" text-anchor="end">average ${wrappedNumber(
+          stats.overall
+        )}%</text>
+        ${dots}
+      </svg>
+      <p class="w-scatter-ends"><span>${escapeHtml(wrappedLongDate(stats.assessments[0].date))}</span><span>${escapeHtml(
+        wrappedLongDate(stats.assessments[stats.assessments.length - 1].date)
+      )}</span></p>
+      <ul class="w-key">${legend}</ul>
+    </div>
+    <ol class="w-mark-list" aria-label="Every mark of ${stats.year} in date order">${marks}</ol>`;
 }
 
 function wrappedRunSentence(stats) {
@@ -421,9 +457,11 @@ function buildWrappedSlides(stats) {
           1
         )}
         ${wrappedRise(
-          `<p class="w-line">From ${wrappedLongDate(first.date)} to ${wrappedLongDate(
-            last.date
-          )}.</p>`,
+          `<p class="w-line">${
+            first.date === last.date
+              ? `On ${wrappedLongDate(first.date)}.`
+              : `From ${wrappedLongDate(first.date)} to ${wrappedLongDate(last.date)}.`
+          }</p>`,
           2
         )}
       </div>`,
@@ -450,7 +488,7 @@ function buildWrappedSlides(stats) {
       <div class="w-frame">
         ${wrappedRise(wrappedHead('Every mark, in order.'), 0)}
         ${wrappedRise(
-          `<p class="w-line">The dashed line is your year average. ${stats.aboveAverage} of ${
+          `<p class="w-line">Your year average is ${wrappedNumber(stats.overall)}%. ${stats.aboveAverage} of ${
             stats.marks
           } marks were on or above it.</p>`,
           1
@@ -816,8 +854,9 @@ function ensureWrappedRoot() {
         <i class="ph ph-x" aria-hidden="true"></i>
       </button>
       <button class="w-motion" type="button" data-wrapped="motion" aria-label="Motion" aria-pressed="true"></button>
+      <span class="w-announce w-sr" role="status" aria-live="polite" aria-atomic="true"></span>
       <div class="w-nav">
-        <span class="w-position" aria-live="polite" aria-atomic="true"></span>
+        <span class="w-position" aria-hidden="true"></span>
         <button class="w-nav-btn" type="button" data-wrapped="prev" aria-label="Previous slide">
           <i class="ph ph-arrow-left" aria-hidden="true"></i>
         </button>
@@ -897,6 +936,8 @@ function goToWrappedSlide(index, options = {}) {
 
   wrappedUi.root.classList.toggle('on-stage', nodes[target].classList.contains('w-spotlit'));
   wrappedUi.root.querySelector('.w-position').textContent = `${target + 1} / ${slides.length}`;
+  const announce = wrappedUi.root.querySelector('.w-announce');
+  if (announce) announce.textContent = `${slides[target].label}. Slide ${target + 1} of ${slides.length}.`;
   const prev = wrappedUi.root.querySelector('.w-nav [data-wrapped="prev"]');
   const next = wrappedUi.root.querySelector('.w-nav [data-wrapped="next"]');
   if (prev) prev.disabled = target === 0;
@@ -938,8 +979,8 @@ function animateWrappedNumbers(slide) {
       element.textContent = wrappedNumber(target, decimals);
       return;
     }
-    const duration = 1150;
-    const started = performance.now() + 180;
+    const duration = 450;
+    const started = performance.now();
     element.textContent = '0';
     const step = (now) => {
       if (token !== wrappedUi.animToken) return;
@@ -1034,6 +1075,20 @@ async function copyWrappedSummary() {
   }
 }
 
+function wrappedCanvasEllipsis(context, text, maxWidth) {
+  const value = String(text);
+  if (context.measureText(value).width <= maxWidth) return value;
+  const ellipsis = '…';
+  let low = 0;
+  let high = value.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (context.measureText(value.slice(0, mid) + ellipsis).width <= maxWidth) low = mid;
+    else high = mid - 1;
+  }
+  return low > 0 ? value.slice(0, low) + ellipsis : ellipsis;
+}
+
 function wrappedCardCanvas(stats) {
   const width = 1080;
   const height = 1350;
@@ -1067,15 +1122,18 @@ function wrappedCardCanvas(stats) {
 
   context.fillStyle = muted;
   context.font = `500 40px ${display}`;
-  context.fillText(stats.name || 'Your year', pad, 330);
+  const stickerX = width - pad - 96;
+  const stickerRadius = 108;
+  const nameWidth = stickerX - stickerRadius - pad - 24;
+  context.fillText(wrappedCanvasEllipsis(context, stats.name || 'Your year', nameWidth), pad, 330);
 
   // Grade sticker, the one loud mark on the sheet.
   context.save();
-  context.translate(width - pad - 96, 224);
+  context.translate(stickerX, 224);
   context.rotate(-0.09);
   context.fillStyle = accent;
   context.beginPath();
-  context.arc(0, 0, 108, 0, Math.PI * 2);
+  context.arc(0, 0, stickerRadius, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = onAccent;
   context.font = `600 88px ${display}`;
@@ -1084,10 +1142,13 @@ function wrappedCardCanvas(stats) {
   context.fillText(String(stats.grade || '--'), 0, 4);
   context.restore();
 
-  const rows = stats.subjectRows.slice(0, 10);
   const tableTop = 452;
   const footerTop = height - 300;
-  const rowHeight = Math.min(82, Math.floor((footerTop - tableTop - 48) / Math.max(rows.length, 1)));
+  const maxRows = 12;
+  const rows = stats.subjectRows.slice(0, maxRows);
+  const extraRows = stats.subjectRows.length - rows.length;
+  const rowSpace = footerTop - (tableTop + 22) - 20 - (extraRows ? 40 : 0);
+  const rowHeight = Math.min(82, Math.floor(rowSpace / Math.max(rows.length, 1)));
 
   context.textAlign = 'left';
   context.textBaseline = 'alphabetic';
@@ -1111,7 +1172,8 @@ function wrappedCardCanvas(stats) {
     context.fill();
     context.fillStyle = ink;
     context.font = `600 ${Math.min(36, rowHeight - 22)}px ${display}`;
-    context.fillText(String(subject.name).slice(0, 24), pad + 24, baseline);
+    const nameRoom = columns.marks - (pad + 24) - 64;
+    context.fillText(wrappedCanvasEllipsis(context, subject.name, nameRoom), pad + 24, baseline);
     context.font = `500 ${Math.min(34, rowHeight - 24)}px ${display}`;
     context.textAlign = 'right';
     context.fillText(String(subject.count), columns.marks, baseline);
@@ -1125,6 +1187,17 @@ function wrappedCardCanvas(stats) {
     context.stroke();
     y += rowHeight;
   });
+
+  if (extraRows) {
+    context.textAlign = 'left';
+    context.fillStyle = muted;
+    context.font = `500 24px ${display}`;
+    context.fillText(
+      `and ${extraRows} more ${extraRows === 1 ? 'subject' : 'subjects'}`,
+      pad,
+      tableTop + 22 + rowHeight * rows.length + 28
+    );
+  }
 
   context.textAlign = 'left';
   context.fillStyle = ink;
@@ -1278,6 +1351,16 @@ function onWrappedPointerUp() {
 }
 
 function onWrappedTrackClick(event) {
+  const progress = event.target.closest('.w-progress');
+  if (progress && !event.target.closest('.w-seg')) {
+    const segments = [...progress.querySelectorAll('.w-seg')];
+    if (!segments.length) return;
+    const first = segments[0].getBoundingClientRect();
+    const last = segments[segments.length - 1].getBoundingClientRect();
+    const ratio = clamp((event.clientX - first.left) / Math.max(1, last.right - first.left), 0, 0.999999);
+    goToWrappedSlide(Math.floor(ratio * segments.length));
+    return;
+  }
   const action = event.target.closest('[data-wrapped]');
   if (!action) return;
   const kind = action.dataset.wrapped;
