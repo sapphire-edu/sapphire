@@ -10,8 +10,8 @@ const study = (() => {
   const restKey = 'sapphire-study-break';
   const modes = { stopwatch: 'Stopwatch', countdown: 'Countdown', pomodoro: 'Pomodoro' };
   const icon = name => `<i class="ph lu lu-${name}" aria-hidden="true"></i>`;
-  const button = (action, text, glyph, value = '', style = 'ghost-button') =>
-    `<button class="${style}" data-study="${action}" value="${escapeAttr(value)}">${glyph ? icon(glyph) : ''}${text}</button>`;
+  const button = (action, text, glyph, value = '', style = 'ghost-button', label = '') =>
+    `<button class="${style}" data-study="${action}" value="${escapeAttr(value)}"${label ? ` aria-label="${escapeAttr(label)}"` : ''}>${glyph ? icon(glyph) : ''}${text}</button>`;
   const picker = (key, label, items, value, disabled = false) =>
     `<select data-setting="${key}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${items.map(([id, name]) =>
       `<option value="${escapeAttr(id)}" ${id === value ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
@@ -25,6 +25,7 @@ const study = (() => {
   let revision = 0;
   let view = 'focus';
   let creating = false, manageId = '';
+  let pendingAction = '', connectionNotice = false;
   let visible = false;
   let offset = 0;
   let mode = 'pomodoro', minutes = 30, subjectId = '', assessmentId = '', circleId = '';
@@ -65,6 +66,8 @@ const study = (() => {
     view = 'focus';
     creating = false;
     manageId = '';
+    pendingAction = '';
+    connectionNotice = false;
     zen.close();
     join.close('cancel');
     delete join.dataset.user;
@@ -290,7 +293,10 @@ const study = (() => {
       if (token !== revision) return;
       busy = false;
       retryAfter = Date.now() + 30000;
-      if (account && data) clearLive();
+      if (account && data) {
+        connectionNotice = true;
+        clearLive();
+      }
       const rejected = [400, 403, 404, 409, 422].includes(error.code);
       const errorText = !account ? 'Could not save on this device. Check your browser storage.'
         : rejected ? 'That session or circle changed. Refresh to check your access.'
@@ -302,7 +308,8 @@ const study = (() => {
           panel.innerHTML = insightsState('Couldn’t load Study insights', errorText, true);
           message('');
         } else {
-          panel.innerHTML = button('retry', 'Try again', 'refresh-cw');
+          const offline = !navigator.onLine;
+          panel.innerHTML = `<div class="study-error"><span class="study-error-art" aria-hidden="true">${icon('wifi-off')}</span><div><strong>${offline ? 'Study is offline' : 'Couldn’t load Study'}</strong><p>${offline ? 'Reconnect to load your circles and live sessions.' : 'Check your connection, then try again.'}</p></div>${button('retry', 'Try again', 'refresh-cw')}</div>`;
           message(errorText);
         }
       } else message(errorText);
@@ -317,7 +324,6 @@ const study = (() => {
   function clearLive() {
     if (!data) return;
     data.live = [];
-    data.circles = [];
     join.close('cancel');
     if (view === 'insights' && panel.querySelector('.si-goal form:not([hidden])')) return;
     render();
@@ -337,6 +343,8 @@ const study = (() => {
     }
     data = next;
     retryAfter = 0;
+    const hadConnectionNotice = connectionNotice;
+    connectionNotice = false;
     if (data.session && breakEnd) setBreak(0);
     if (body?.action === 'finish' && previous && !data.session) {
       notice = `${studyDuration(credit)} of study completed.`;
@@ -356,7 +364,7 @@ const study = (() => {
       tick();
       return true;
     }
-    if (!body && sameClock && sameCircles && visible && panel.querySelector('#study-live')) {
+    if (!body && !hadConnectionNotice && sameClock && sameCircles && visible && panel.querySelector('#study-live')) {
       renderLive();
       if (data.live.length && !ticker) ticker = setInterval(tick, 500);
       tick();
@@ -502,15 +510,15 @@ const study = (() => {
       </header>
       ${circlePeople(c, liveCount)}
       <div class="circle-actions">
-        ${!active() ? button('alongside', 'Study together', 'timer', c.id, 'primary-button circle-study') : ''}
-        ${owner ? `<button type="button" class="ghost-button circle-manage" data-study="manage" value="${escapeAttr(c.id)}" aria-expanded="${open}" aria-controls="${escapeAttr(drawerId)}">${icon('settings-2')}Manage${icon('chevron-down')}</button>`
-          : button('leave', 'Leave', 'log-out')}
+        ${!active() ? button('alongside', 'Study together', 'timer', c.id, 'primary-button circle-study', `Study together: ${c.name}`) : ''}
+        ${owner ? `<button type="button" class="ghost-button circle-manage" data-study="manage" value="${escapeAttr(c.id)}" aria-expanded="${open}" aria-controls="${escapeAttr(drawerId)}" aria-label="Manage ${escapeAttr(c.name)}">${icon('settings-2')}Manage${icon('chevron-down')}</button>`
+          : button('leave', 'Leave', 'log-out', '', 'ghost-button', `Leave ${c.name}`)}
       </div>
       ${owner ? `<div class="circle-drawer" id="${escapeAttr(drawerId)}" ${open ? '' : 'hidden'}>
         ${choices.length ? `<div class="study-row study-invite">
-          <div class="circle-invite-field">${picker('friend', 'Invite a friend',
+          <div class="circle-invite-field">${picker('friend', `Invite a friend to ${c.name}`,
             [['', 'Choose a friend to invite'], ...choices.map(f => [f.friendship, `${f.name || f.username} (@${f.username})`])])}</div>
-          <button type="button" class="primary-button" data-study="invite" disabled>${icon('user-plus')}Invite</button>
+          <button type="button" class="primary-button" data-study="invite" aria-label="Invite to ${escapeAttr(c.name)}" disabled>${icon('user-plus')}Invite</button>
         </div>` : `<div class="circle-all-in"><p>${friends.friends.length ? 'Everyone you’re friends with is already here.' : 'Add friends to invite them to this circle.'}</p>
           ${button('friends', friends.friends.length ? 'Manage friends' : 'Find friends', 'users')}</div>`}
         <ul class="circle-roster">
@@ -518,10 +526,10 @@ const study = (() => {
             <span class="study-avatar" aria-hidden="true">${escapeHtml(usernameInitials(m.name || m.id))}</span>
             <div><strong>${escapeHtml(m.name || m.id)}</strong><small>@${escapeHtml(m.id)}</small></div>
             ${m.id === c.ownerId ? '<span class="circle-tag">Owner</span>' : m.status === 'pending' ? '<span class="circle-tag is-pending">Invited</span>' : ''}
-            ${m.id !== data.userId ? button('remove', m.status === 'pending' ? 'Revoke' : 'Remove', '', m.friendship, 'ghost-button circle-remove') : ''}
+            ${m.id !== data.userId ? button('remove', m.status === 'pending' ? 'Revoke' : 'Remove', '', m.friendship, 'ghost-button circle-remove', `${m.status === 'pending' ? 'Revoke invitation for' : 'Remove'} ${m.name || m.id} from ${c.name}`) : ''}
           </li>`).join('')}
         </ul>
-        <div class="circle-danger">${button('delete', 'Delete circle', 'trash-2', '', 'danger-button')}</div>
+        <div class="circle-danger">${button('delete', 'Delete circle', 'trash-2', '', 'danger-button', `Delete ${c.name}`)}</div>
       </div>` : ''}
     </article>`;
   }
@@ -539,8 +547,8 @@ const study = (() => {
       </header>
       <p class="circle-invite-note">Only sessions you choose to share will be visible to this circle.</p>
       <div class="circle-actions">
-        ${button('decline', 'Decline', 'x')}
-        ${button('accept', 'Accept', 'check', '', 'primary-button')}
+        ${button('decline', 'Decline', 'x', '', 'ghost-button', `Decline invitation to ${c.name}`)}
+        ${button('accept', 'Accept', 'check', '', 'primary-button', `Accept invitation to ${c.name}`)}
       </div>
     </article>`;
   }
@@ -560,14 +568,18 @@ const study = (() => {
         </div>
         <div class="circles-tools">
           ${button('friends', 'Manage friends', 'users')}
-          <button type="button" class="primary-button" data-study="new-circle" aria-expanded="${creating}" aria-controls="study-new">${icon(creating ? 'x' : 'plus')}${creating ? 'Close' : 'New circle'}</button>
+          <button type="button" class="primary-button" data-study="new-circle" aria-expanded="${creating}" aria-controls="study-new"${pendingAction === 'create' ? ' disabled' : ''}>${icon(creating ? 'x' : 'plus')}${creating ? 'Close' : 'New circle'}</button>
         </div>
       </header>
+      ${connectionNotice ? `<div class="circles-notice" role="status">
+        <span>${icon(navigator.onLine ? 'cloud-off' : 'wifi-off')}${navigator.onLine ? 'Couldn’t refresh. Showing your saved circles.' : 'You’re offline. Showing your saved circles.'}</span>
+        ${button('retry', 'Try again', 'refresh-cw')}
+      </div>` : ''}
       ${creating ? `<form id="study-new" class="circle-composer" aria-label="Create a circle">
         <div class="circle-composer-row">
-          <label><span class="circle-composer-mark" aria-hidden="true">${icon('users-round')}</span><input required maxlength="48" aria-label="Circle name" placeholder="Circle name" autocomplete="off"></label>
-          <button type="submit" class="primary-button">${icon('plus')}Create circle</button>
-          <button type="button" class="ghost-button" data-study="create-cancel">Cancel</button>
+          <label><span class="circle-composer-mark" aria-hidden="true">${icon('users-round')}</span><input required maxlength="48" aria-label="Circle name" placeholder="Circle name" autocomplete="off"${pendingAction === 'create' ? ' readonly' : ''}></label>
+          <button type="submit" class="primary-button"${pendingAction === 'create' ? ' disabled aria-busy="true"' : ''}>${icon(pendingAction === 'create' ? 'loader-circle' : 'plus')}${pendingAction === 'create' ? 'Creating…' : 'Create circle'}</button>
+          <button type="button" class="ghost-button" data-study="create-cancel"${pendingAction === 'create' ? ' disabled' : ''}>Cancel</button>
         </div>
         <p>Pick a name you and your friends will recognise. You can invite people once it exists.</p>
       </form>` : ''}
@@ -598,6 +610,16 @@ const study = (() => {
           panel.setAttribute('aria-busy', 'true');
           panel.innerHTML = insightsState('Loading study history…', 'Getting your saved sessions and goals.');
           message('');
+        } else if (view === 'circles') {
+          if (!panel.firstChild) {
+            panel.innerHTML = `<section class="circles-loading" role="status" aria-live="polite">
+              <p class="circles-loading-label">${icon('loader-circle')}Loading circles…</p>
+              <div class="circle-list" aria-hidden="true">
+                <div class="study-circle circles-skeleton"><span></span><span></span><span></span></div>
+                <div class="study-circle circles-skeleton"><span></span><span></span><span></span></div>
+              </div>
+            </section>`;
+          }
         } else if (!panel.firstChild) message('Loading Study…');
       }
       return;
@@ -694,6 +716,47 @@ const study = (() => {
     queueMicrotask(() => (zen.open ? zen : panel).querySelector(`[data-setting="${key}"] + button`)?.focus({ preventScroll: true }));
   }
 
+  function focusCircleControl(id, selector = 'alongside') {
+    if (!id) return false;
+    const control = panel.querySelector(`[data-study="${selector}"][value="${CSS.escape(id)}"]`);
+    if (!control) return false;
+    control.focus({ preventScroll: true });
+    return true;
+  }
+
+  function focusCirclesFallback() {
+    const next = panel.querySelector('.study-circle [data-study="accept"]') ||
+      panel.querySelector('.study-circle [data-study="alongside"]') ||
+      panel.querySelector('.circle-empty [data-study="new-circle"]') ||
+      panel.querySelector('.circles-tools [data-study="new-circle"]');
+    if (next) return next.focus({ preventScroll: true });
+    const heading = panel.querySelector('.circles-title h2');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+
+  function focusCircleAfterChange(id) {
+    if (focusCircleControl(id, 'alongside')) return;
+    if (focusCircleControl(id, 'manage')) return;
+    focusCirclesFallback();
+  }
+
+  function setButtonPending(button, label) {
+    if (!button) return () => {};
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.innerHTML = `${icon('loader-circle')}${label}`;
+    return () => {
+      if (!button.isConnected) return;
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.innerHTML = original;
+      button.focus({ preventScroll: true });
+    };
+  }
+
   async function click(event) {
     const target = event.target.closest('[data-study],[data-panel]');
     if (!target) return;
@@ -710,6 +773,7 @@ const study = (() => {
       if (view === 'insights' && account) request();
       if (view === 'circles' && account) loadFriends({ quiet: true });
     } else if (action === 'new-circle') {
+      if (pendingAction === 'create') return;
       creating = !creating;
       render();
       queueMicrotask(() => {
@@ -717,6 +781,7 @@ const study = (() => {
         (field || panel.querySelector('[data-study="new-circle"]'))?.focus({ preventScroll: true });
       });
     } else if (action === 'create-cancel') {
+      if (pendingAction === 'create') return;
       creating = false;
       render();
       panel.querySelector('[data-study="new-circle"]')?.focus({ preventScroll: true });
@@ -770,27 +835,92 @@ const study = (() => {
         await request({ action, circleId: person.circleId, userId: value, startedAt: person.startedAt });
       }
     } else if (action === 'invite') {
-      await request({ action, circleId: id, friendship: circle.querySelector('select').value });
-    } else if (action === 'accept' || action === 'decline') await request({ action, circleId: id });
-    else if (['delete', 'leave', 'remove'].includes(action)) {
+      if (pendingAction) return;
+      const field = circle.querySelector('[data-setting="friend"]');
+      const friendship = field?.value;
+      if (!friendship) return;
+      pendingAction = `invite:${id}`;
+      const restore = setButtonPending(target, 'Inviting…');
+      if (field?.nextElementSibling) field.nextElementSibling.disabled = true;
+      const ok = await request({ action, circleId: id, friendship });
+      pendingAction = '';
+      if (ok) {
+        const drawer = panel.querySelector(`#circle-manage-${CSS.escape(id)}`);
+        (drawer?.querySelector('.choice-button') || panel.querySelector(`[data-study="manage"][value="${CSS.escape(id)}"]`))?.focus({ preventScroll: true });
+      } else restore();
+    } else if (action === 'accept' || action === 'decline') {
+      if (pendingAction) return;
+      const beforeIds = new Set((data?.circles || []).map(c => c.id));
+      pendingAction = `${action}:${id}`;
+      const controls = [...circle.querySelectorAll('[data-study="accept"], [data-study="decline"]')];
+      controls.forEach(button => { button.disabled = true; });
+      const restore = setButtonPending(target, action === 'accept' ? 'Accepting…' : 'Declining…');
+      const ok = await request({ action, circleId: id });
+      pendingAction = '';
+      if (ok) {
+        if (action === 'accept') {
+          const added = data?.circles.find(c => !beforeIds.has(c.id));
+          focusCircleAfterChange(added?.id || id);
+        } else focusCirclesFallback();
+      } else {
+        controls.forEach(button => { if (button.isConnected) button.disabled = false; });
+        restore();
+      }
+    } else if (['delete', 'leave', 'remove'].includes(action)) {
+      if (pendingAction) return;
       const verb = target.textContent.trim();
-      if (await showConfirm({ title: action === 'remove' ? `${verb} access?` : `${verb}?`,
+      const title = action === 'remove' ? `${verb} access?` : action === 'leave' ? 'Leave circle?' : `${verb}?`;
+      if (await showConfirm({ title,
         message: 'This ends access to shared timers. Personal study history stays private.', confirmLabel: verb, danger: true })
-        && circle.isConnected) await request({ action, circleId: id, friendship: value || undefined });
+        && circle.isConnected) {
+        pendingAction = `${action}:${id}`;
+        const restore = setButtonPending(target, action === 'delete' ? 'Deleting…' : action === 'leave' ? 'Leaving…' : verb === 'Revoke' ? 'Revoking…' : 'Removing…');
+        const ok = await request({ action, circleId: id, friendship: value || undefined });
+        pendingAction = '';
+        if (ok) {
+          if (action === 'remove') {
+            const drawer = panel.querySelector(`#circle-manage-${CSS.escape(id)}`);
+            const next = drawer?.querySelector('.circle-member button, .choice-button') || panel.querySelector(`[data-study="manage"][value="${CSS.escape(id)}"]`);
+            if (next) next.focus({ preventScroll: true });
+            else focusCirclesFallback();
+          } else focusCirclesFallback();
+        } else restore();
+      }
     }
     if (['start','pause','resume','finish','skip','private','join','alongside'].includes(action) && !zen.open && visible) {
       panel.querySelector('.study-actions button')?.focus({ preventScroll: true });
     }
   }
 
-  panel.addEventListener('submit', event => {
+  panel.addEventListener('submit', async event => {
     if (event.target.id !== 'study-new') return;
     event.preventDefault();
-    const name = event.target.querySelector('input').value.trim();
-    if (name) {
-      event.target.reset();
+    if (pendingAction) return;
+    const input = event.target.querySelector('input');
+    const name = input.value.trim();
+    if (!name) return;
+    const beforeIds = new Set((data?.circles || []).map(c => c.id));
+    pendingAction = 'create';
+    const submit = event.target.querySelector('button[type=submit]');
+    const restore = setButtonPending(submit, 'Creating…');
+    input.readOnly = true;
+    const ok = await request({ action: 'create', name });
+    pendingAction = '';
+    if (ok) {
       creating = false;
-      request({ action: 'create', name });
+      const added = data?.circles.find(c => !beforeIds.has(c.id));
+      render();
+      focusCircleAfterChange(added?.id);
+    } else if (event.target.isConnected) {
+      restore();
+      input.readOnly = false;
+    } else {
+      render();
+      const field = panel.querySelector('#study-new input');
+      if (field) {
+        field.value = name;
+        field.focus({ preventScroll: true });
+      }
     }
   });
   for (const area of [root, zen]) {
@@ -826,7 +956,11 @@ const study = (() => {
     else tick();
   });
   window.addEventListener('online', () => { if (account) request(); });
-  window.addEventListener('offline', () => { if (account) clearLive(); });
+  window.addEventListener('offline', () => {
+    if (!account) return;
+    connectionNotice = true;
+    clearLive();
+  });
   return {
     connect,
     disconnect() { if (account || journal) disconnect(); },

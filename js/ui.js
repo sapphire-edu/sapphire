@@ -4,6 +4,8 @@ let confirmResolver = null;
 
 let confirmCleanup = null;
 
+let confirmReturnFocus = null;
+
 let iconPickerResolver = null;
 
 const PAGE_TITLES = {
@@ -210,6 +212,8 @@ function showConfirm(options) {
 
   dismissConfirm(false);
 
+  confirmReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
   return new Promise((resolve) => {
     confirmResolver = resolve;
     const onAccept = () => {
@@ -218,14 +222,35 @@ function showConfirm(options) {
     const onCancel = () => {
       dismissConfirm(false);
     };
+    const onKeydown = (event) => {
+      if (event.key !== 'Tab') return;
+      const focusable = [...elements.confirmModal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => !element.disabled && element.getClientRects().length);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!elements.confirmModal.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
     confirmCleanup = () => {
       elements.confirmAccept.removeEventListener('click', onAccept);
       elements.confirmCancel.removeEventListener('click', onCancel);
+      elements.confirmModal.removeEventListener('keydown', onKeydown);
       elements.confirmAccept.classList.remove('confirm-danger');
       confirmCleanup = null;
     };
     elements.confirmAccept.addEventListener('click', onAccept);
     elements.confirmCancel.addEventListener('click', onCancel);
+    elements.confirmModal.addEventListener('keydown', onKeydown);
     openModal(elements.confirmModal);
     elements.confirmAccept.focus();
   });
@@ -237,6 +262,11 @@ function dismissConfirm(confirmed) {
     confirmCleanup();
   }
   closeModal(elements.confirmModal);
+  const returnTo = confirmReturnFocus;
+  confirmReturnFocus = null;
+  if (returnTo && returnTo.isConnected && returnTo.getClientRects().length) {
+    returnTo.focus({ preventScroll: true });
+  }
   if (confirmResolver) {
     const resolve = confirmResolver;
     confirmResolver = null;

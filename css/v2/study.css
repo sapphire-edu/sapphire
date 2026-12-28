@@ -468,6 +468,56 @@ body:has(#study-mini:not([hidden])) #study-status { bottom: calc(var(--phone-bot
 #study .circle-empty h3 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
 #study .circle-empty p { max-width: 46ch; }
 .circle-empty .primary-button { margin-top: 8px; white-space: nowrap; }
+.circles-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-secondary));
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.circles-notice span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.circles-notice i { flex: none; color: var(--accent); font-size: 17px; }
+#study .circles-notice .ghost-button { height: 36px; white-space: nowrap; }
+.circles-loading { display: grid; gap: 12px; }
+.circles-loading-label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 14px; }
+.circles-loading-label i { animation: study-spin .9s linear infinite; }
+.circles-skeleton { gap: 14px; }
+.circles-skeleton span { display: block; height: 12px; border-radius: 999px; background: var(--bg-depth); }
+.circles-skeleton span:nth-child(1) { width: 42%; height: 18px; }
+.circles-skeleton span:nth-child(2) { width: 78%; height: 48px; border-radius: 10px; }
+.circles-skeleton span:nth-child(3) { width: 60%; }
+.study-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+}
+.study-error-art { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 20px; }
+.study-error div { flex: 1 1 220px; min-width: 0; }
+.study-error strong { display: block; font-size: 16px; }
+.study-error p { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; }
+#study .study-error .ghost-button { height: 36px; white-space: nowrap; align-self: center; }
+@keyframes study-spin { to { transform: rotate(360deg); } }
+#study button[aria-busy="true"] > i { animation: study-spin .8s linear infinite; }
+#study button[aria-busy="true"]:disabled { opacity: .78; cursor: progress; }
+:root:not([data-theme="dark"]) :is(.circle-role.is-owner, .circle-role.is-invite) { color: color-mix(in srgb, var(--accent) 62%, #000); }
+:root:not([data-theme="dark"]) #study .circle-study { color: color-mix(in srgb, var(--accent) 62%, #000); }
+:root:not([data-theme="dark"]) #study .primary-button:not(.confirm-danger):not(.circle-study) { background: color-mix(in srgb, var(--accent) 62%, #000); color: #ffffff; }
+:root:not([data-theme="dark"]) #study .primary-button:not(.confirm-danger):not(.circle-study):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 52%, #000); }
+:root[data-theme="dark"] #study .primary-button:not(.confirm-danger):not(.circle-study) { background: var(--accent); color: #04121f; }
+:root[data-theme="dark"] #study .primary-button:not(.confirm-danger):not(.circle-study):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #ffffff); }
+:root:not([data-theme="dark"]) #study-invites { background: color-mix(in srgb, var(--accent) 62%, #000); color: #ffffff; }
+:root[data-theme="dark"] #study-invites { background: var(--accent); color: #04121f; }
 #study-zen {
   width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 0; border: none;
@@ -545,7 +595,8 @@ body:has(#study-zen[open]) { overflow: hidden; }
   .study-row { gap: 8px; }
   :root[data-ui="v2"] :is(.study-row,.study-paper,#study-new) :is(.primary-button,.ghost-button,.choice-button) { min-height: 44px; }
   :root[data-ui="v2"] .circle-remove { min-height: 36px; }
-  :root[data-ui="v2"] .circle-danger .danger-button { min-height: 40px; }
+  :root[data-ui="v2"] .circle-danger .danger-button { min-height: 44px; }
+  #study .circles-notice .ghost-button, #study .study-error .ghost-button { min-height: 44px; }
   #study-live { margin-top: 16px; }
   .study-avatar { width: 34px; height: 34px; font-size: 12px; }
   #study-zen .study-instrument { padding-top: 60px; }
