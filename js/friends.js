@@ -293,9 +293,9 @@ function openFriendsEditor() {
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(handle);
-      setFriendsMessage('Username copied.');
+      toast.success('Username copied');
     } catch {
-      setFriendsMessage('Could not copy. Select your username instead.', { error: true });
+      toast.error('Could not copy', { description: 'Select your username instead.' });
     }
   };
   if (elements.friendsAddInput) elements.friendsAddInput.value = '';
@@ -326,19 +326,21 @@ async function sendFriendRequest(input, button, message) {
   friendsBusy = true;
   button.disabled = true;
   input.readOnly = true;
-  message('Sending request…');
+  message('');
+  const sending = toast.progress('friend-request', 'Sending request…');
   try {
     const result = await backend.friends.request(username);
-    if (user !== cloudState.user) return;
+    if (user !== cloudState.user) return sending.dismiss();
     input.value = '';
     const accepted = result?.state === 'accepted';
     if (input === elements.friendsAddInput) friendsView = accepted ? 'friends' : 'requests';
-    message(accepted ? `You and @${username} are friends now.` : `Request sent to @${username}.`);
+    sending.success(accepted ? `You and @${username} are friends now` : `Request sent to @${username}`);
     const graph = await loadFriends({ quiet: true });
     if (user !== cloudState.user) return;
     onFriendsChanged();
     return { graph };
   } catch (error) {
+    sending.dismiss();
     if (user !== cloudState.user) return;
     message(friendErrorMessage(error), { error: true });
     input.focus();
@@ -391,7 +393,7 @@ async function friendAction(action, username, trigger) {
     block: `Blocking @${username}…`,
     unblock: `Unblocking @${username}…`,
   };
-  if (trigger && pending[action]) setFriendsMessage(pending[action]);
+  const updating = trigger && pending[action] ? toast.progress('friend-action', pending[action].replace('…', '')) : null;
   try {
     if (action === 'accept') await backend.friends.accept(username);
     else if (action === 'decline') await backend.friends.decline(username);
@@ -400,7 +402,7 @@ async function friendAction(action, username, trigger) {
     else if (action === 'block') await backend.friends.block(username);
     else if (action === 'unblock') await backend.friends.unblock(username);
     else return;
-    if (user !== cloudState.user) return;
+    if (user !== cloudState.user) return updating?.dismiss();
     if (action === 'accept' || action === 'decline') {
       friends.incoming = friends.incoming.filter(friend => friend.username !== username);
       renderFriends();
@@ -408,18 +410,15 @@ async function friendAction(action, username, trigger) {
     await loadFriends({ quiet: true });
     if (user !== cloudState.user) return;
     onFriendsChanged();
-    setFriendsMessage(
-      action === 'accept'
-        ? `You and @${username} are friends now.`
-        : action === 'block'
-          ? `Blocked @${username}. They cannot find you.`
-          : '',
-    );
+    if (action === 'accept') updating?.success(`You and @${username} are friends now`);
+    else if (action === 'block') updating?.success(`Blocked @${username}`, { description: 'They cannot find you.' });
+    else updating?.dismiss();
     if (trigger) {
       const next = elements.friendsList.querySelector('[data-friend-action]') || elements.friendsAddInput;
       if (next) next.focus();
     }
   } catch (error) {
+    updating?.dismiss();
     if (user !== cloudState.user) return;
     setFriendsMessage(friendErrorMessage(error), { error: true });
     return friendErrorMessage(error);

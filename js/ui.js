@@ -354,15 +354,9 @@ function bindChartHover(canvas) {
   });
 }
 
-function setInlineMessage(target, message, { sticky = false } = {}) {
+function setInlineMessage(target, message) {
   if (!target) return;
-  target.textContent = message;
-  if (sticky || !message) return;
-  setTimeout(() => {
-    if (target.textContent === message) {
-      target.textContent = '';
-    }
-  }, 2400);
+  target.textContent = message || '';
 }
 
 function setSettingsMessage(message, isError = false) {

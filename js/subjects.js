@@ -1665,6 +1665,7 @@ function bindSubjectsEvents() {
       saveData(state.data);
       render();
       closeAddSubjectPopup();
+      toast.success('Subject added');
     });
   }
 
@@ -2122,7 +2123,8 @@ function bindSubjectsEvents() {
         && resolveSubjectIcon(subject.icon, subject.name) === nextIcon
         && (subject.target ?? null) === nextTarget;
       if (unchanged) {
-        setEditSubjectMessage('No changes to save.');
+        setEditSubjectMessage('');
+        toast.info('No changes to save');
         return;
       }
 
@@ -2137,6 +2139,7 @@ function bindSubjectsEvents() {
         openSubjectModal(subjectId);
       }
       closeEditSubjectModal();
+      toast.success('Subject updated');
       notifyAchievements(before);
     });
   }
@@ -2285,6 +2288,7 @@ function bindSubjectsEvents() {
       saveData(state.data);
       render();
       closeAssessmentModal();
+      toast.success(assessmentId ? 'Assessment updated' : 'Assessment saved');
       notifyAchievements(before);
       if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId === subjectId) {
         openSubjectModal(subjectId);

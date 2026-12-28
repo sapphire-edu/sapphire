@@ -197,11 +197,12 @@ async function openPeoplePicker({ title, detail, date, calendar, send }) {
     }
     busy = submit.disabled = true;
     list.inert = form.inert = add.disabled = search.disabled = true;
-    status.textContent = 'Sending…';
+    status.textContent = '';
+    const sending = toast.progress('share-send', 'Sending…');
     try {
       await send(recipients);
-      if (!current()) return;
-      status.textContent = `Sent to ${recipients.length} ${recipients.length === 1 ? 'friend' : 'friends'}.`;
+      if (!current()) return sending.dismiss();
+      sending.success(`Sent to ${recipients.length} ${recipients.length === 1 ? 'friend' : 'friends'}`);
       dialog.querySelector('.people-tools').hidden = form.hidden = selection.hidden = true;
       list.querySelectorAll('label').forEach(row => { row.hidden = !row.querySelector(':checked'); });
       list.querySelector('p').hidden = true;
@@ -210,6 +211,7 @@ async function openPeoplePicker({ title, detail, date, calendar, send }) {
       submit.onclick = () => dialog.close();
       submit.focus();
     } catch (error) {
+      sending.dismiss();
       if (!current()) return;
       status.textContent = error.code === 404 ? 'Friend list changed. Reopen to refresh.' : 'Could not send. Check the assessment and try again.';
       if (error.code !== 404) {
@@ -313,7 +315,7 @@ function renderInvitations() {
           renderInvitations();
           return refreshInvitations();
         }
-        row.querySelector('[role="status"]').textContent = 'Could not update. Try again.';
+        toast.error('Could not update invitation', { description: 'Try again.' });
         row.querySelectorAll('button,select').forEach(control => { control.disabled = false; });
         update();
         return;

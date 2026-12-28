@@ -115,21 +115,14 @@ function selectCalendarDay(dateKey, options = {}) {
   if (options.reveal) revealCalendarAgenda();
 }
 
-let calendarStatusTimer = 0;
-
 function announceCalendarSaved(name, dateKey) {
-  const status = document.getElementById('calendar-status');
-  if (status) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) {
     const date = calendarDateFromKey(dateKey);
     const label = date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
-    status.textContent = `Saved “${name}” for ${label}`;
-    clearTimeout(calendarStatusTimer);
-    calendarStatusTimer = setTimeout(() => {
-      if (status.textContent.startsWith('Saved “')) status.textContent = '';
-    }, 3600);
-  }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) {
+    toast.success('Saved to calendar', { description: `“${name}” · ${label}` });
     selectCalendarDay(dateKey);
+  } else {
+    toast.success('Saved to calendar', { description: `“${name}”` });
   }
 }
 

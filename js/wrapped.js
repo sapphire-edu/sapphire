@@ -1224,16 +1224,15 @@ function wrappedCardCanvas(stats) {
 function saveWrappedCard() {
   const stats = wrappedUi.stats;
   if (!stats) return;
-  const status = wrappedUi.root?.querySelector('.w-status');
   const draw = () => {
     const canvas = wrappedCardCanvas(stats);
     if (!canvas) {
-      if (status) status.textContent = 'This browser could not draw the card.';
+      toast.error('Could not draw the card', { description: 'This browser could not draw the PNG.' });
       return;
     }
     canvas.toBlob((blob) => {
       if (!blob) {
-        if (status) status.textContent = 'The card could not be saved.';
+        toast.error('Could not save the card', { description: 'The browser could not save the PNG.' });
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -1244,7 +1243,7 @@ function saveWrappedCard() {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      if (status) status.textContent = 'Card saved as a PNG.';
+      toast.success('Card saved as a PNG');
     }, 'image/png');
   };
   if (document.fonts && document.fonts.ready) {
@@ -1385,8 +1384,8 @@ function onWrappedTrackClick(event) {
     saveWrappedCard();
   } else if (kind === 'copy') {
     copyWrappedSummary().then((copied) => {
-      const status = wrappedUi.root?.querySelector('.w-status');
-      if (status) status.textContent = copied ? 'Summary copied to your clipboard.' : 'Could not copy. Select the card and try again.';
+      if (copied) toast.success('Summary copied to clipboard');
+      else toast.error('Could not copy', { description: 'Select the card and try again.' });
     });
   }
 }
