@@ -17,6 +17,12 @@ use crate::{App, Error, Result, auth::User};
     deny_unknown_fields
 )]
 pub(crate) enum Change {
+    Record {
+        id: String,
+        base: String,
+        at: i64,
+        change: PrivateChange,
+    },
     Create {
         name: String,
     },
@@ -72,6 +78,36 @@ pub(crate) enum Change {
     },
 }
 
+#[derive(Deserialize)]
+#[serde(
+    tag = "action",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub(crate) enum PrivateChange {
+    Start {
+        subject: String,
+        assessment_id: Option<String>,
+        mode: String,
+        duration: i64,
+        #[serde(rename = "circleId")]
+        _circle_id: Option<()>,
+    },
+    Pause {
+        started_at: Option<i64>,
+    },
+    Resume {
+        started_at: Option<i64>,
+    },
+    Finish {
+        started_at: Option<i64>,
+    },
+    Goal {
+        goal: i64,
+    },
+}
+
 fn missing() -> Error {
     Error::new(StatusCode::NOT_FOUND)
 }
@@ -99,6 +135,7 @@ pub(crate) fn reset(db: &Connection, user: &str) -> Result<()> {
         "DELETE FROM study_goals WHERE student=?1",
         "DELETE FROM study_circles WHERE owner=?1",
         "DELETE FROM study_members WHERE member=?1",
+        "INSERT OR REPLACE INTO study_versions(student) VALUES(?1)",
     ] {
         db.execute(sql, [user])?;
     }
@@ -160,6 +197,7 @@ struct Segment {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Study {
+    study_version: String,
     user_id: Option<String>,
     goal: i64,
     circles: Vec<Value>,
@@ -177,11 +215,12 @@ pub(crate) struct Options {
 }
 
 fn state(db: &Connection, user: &str, options: Options) -> Result<Json<Study>> {
-    let (username, goal): (Option<String>, i64) = db.query_row(
+    let (username, goal, study_version): (Option<String>, i64, String) = db.query_row(
         "SELECT (SELECT username FROM profiles WHERE user_id=?1),
-         coalesce((SELECT minutes FROM study_goals WHERE student=?1),0)",
+         coalesce((SELECT minutes FROM study_goals WHERE student=?1),0),
+         coalesce((SELECT version FROM study_versions WHERE student=?1),'0')",
         [user],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     let session = db
         .prepare_cached(
@@ -215,6 +254,7 @@ fn state(db: &Connection, user: &str, options: Options) -> Result<Json<Study>> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Json(Study {
+        study_version,
         user_id: username,
         goal,
         circles: circles(db, user)?,
@@ -261,9 +301,105 @@ fn valid(text: &str, max: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= max && !text.contains(char::is_control)
 }
 
-fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
+fn record(
+    db: &Connection,
+    user: &str,
+    id: &str,
+    base: &str,
+    at: i64,
+    change: PrivateChange,
+) -> Result<bool> {
+    if id.len() != 36
+        || !id.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            14 => b == b'4',
+            19 => matches!(b, b'8' | b'9' | b'a' | b'b'),
+            _ => b.is_ascii_hexdigit() && !b.is_ascii_uppercase(),
+        })
+    {
+        return Err(invalid());
+    }
+    let (version, changed): (String, i64) = db
+        .query_row(
+            "SELECT version,changed FROM study_versions WHERE student=?1",
+            [user],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .unwrap_or_else(|| ("0".into(), 0));
+    if version == id {
+        return Ok(false);
+    }
+    if base != version || at < changed {
+        return Err(conflict());
+    }
+    let received = now(db)?;
+    if at > received && at <= received + 5000 {
+        return Err(Error::new(StatusCode::TOO_EARLY));
+    }
+    if !(received - 367 * 86400000_i64..=received).contains(&at) {
+        return Err(invalid());
+    }
+    if !matches!(change, PrivateChange::Goal { .. }) && db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM study_sessions WHERE student=?1 AND (circle IS NOT NULL OR host IS NOT NULL))",
+        [user], |r| r.get::<_,bool>(0),
+    )? {
+        return Err(conflict());
+    }
+    if db.execute(
+        "INSERT INTO study_records(student,id) VALUES(?1,?2) ON CONFLICT DO NOTHING",
+        [user, id],
+    )? == 0
+    {
+        return Err(conflict());
+    }
+    let action = match change {
+        PrivateChange::Start {
+            subject,
+            assessment_id,
+            mode,
+            duration,
+            ..
+        } => Change::Start {
+            subject,
+            assessment_id,
+            mode,
+            duration,
+            circle_id: None,
+        },
+        PrivateChange::Pause { started_at } => Change::Pause { started_at },
+        PrivateChange::Resume { started_at } => Change::Resume { started_at },
+        PrivateChange::Finish { started_at } => Change::Finish { started_at },
+        PrivateChange::Goal { goal } => Change::Goal { goal },
+    };
+    edit(db, user, action, Some(at))?;
+    db.execute(
+        "UPDATE study_versions SET version=?2,changed=?3 WHERE student=?1",
+        params![user, id, at],
+    )?;
+    Ok(false)
+}
+
+fn pause(db: &Connection, user: &str, time: i64) -> Result<usize> {
+    db.execute(
+        "INSERT INTO study_history
+         SELECT student,id,subject,assessment,running_since,min(cap-head_start-accrued,?2-running_since)
+         FROM study_clock WHERE (student=?1 OR host=?1) AND running_since<?2
+         AND accrued+head_start<cap",
+        params![user, time],
+    )?;
+    Ok(db.execute(
+        "UPDATE study_sessions SET accrued=accrued+max(0,?2-running_since),running_since=NULL
+         WHERE (student=?1 OR host=?1) AND running_since IS NOT NULL",
+        params![user, time],
+    )?)
+}
+
+fn edit(db: &Connection, user: &str, action: Change, recorded: Option<i64>) -> Result<bool> {
     use Change::*;
+    let time = recorded.unwrap_or(now(db)?);
     let count = match action {
+        Record { id, base, at, change } => return record(db, user, &id, &base, at, change),
         Create { name } => {
             if !valid(&name, 80) {
                 return Err(invalid());
@@ -305,6 +441,7 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
                 ON CONFLICT(student) DO UPDATE SET minutes=excluded.minutes",
                 params![user, goal],
             )?;
+            db.execute("INSERT OR REPLACE INTO study_versions(student) VALUES(?1)", [user])?;
             return Ok(false);
         }
         Start {
@@ -328,7 +465,7 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
             if db.execute(
                 "INSERT INTO study_sessions(student,subject,assessment,mode,duration,circle,started,running_since)
                 VALUES(?1,?2,?3,?4,?5,?6,?7,?7) ON CONFLICT(student) DO NOTHING",
-                params![user, subject.trim(), assessment_id, mode, duration, circle_id, now(db)?],
+                params![user, subject.trim(), assessment_id, mode, duration, circle_id, time],
             )? == 0
             {
                 return Err(conflict());
@@ -343,7 +480,7 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
              WHERE a.viewer=?1 AND a.circle=?2 AND p.username=?3 AND s.started=?4
              AND s.host IS NULL AND s.elapsed<s.cap AND s.running_since IS NOT NULL
              ON CONFLICT(student) DO NOTHING",
-            params![user, circle_id, user_id, started_at, now(db)?],
+            params![user, circle_id, user_id, started_at, time],
         )?,
         Pause { started_at } | Resume { started_at } | Private { started_at } | Finish { started_at } | Discard { started_at } => {
             let (id, shared, following): (String, bool, bool) = db
@@ -357,20 +494,7 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
                 .ok_or_else(conflict)?;
             match action {
                 Pause { .. } if !following => {
-                    let time = now(db)?;
-                    db.execute(
-                        "INSERT INTO study_history
-                        SELECT student,id,subject,assessment,running_since,min(cap-head_start-accrued,?2-running_since)
-                        FROM study_clock WHERE (student=?1 OR host=?1) AND running_since<?2
-                        AND accrued+head_start<cap",
-                        params![user, time],
-                    )?;
-                    if db.execute(
-                        "UPDATE study_sessions SET accrued=accrued+max(0,?2-running_since),running_since=NULL
-                        WHERE (student=?1 OR host=?1) AND running_since IS NOT NULL",
-                        params![user, time],
-                    )? == 0
-                    {
+                    if pause(db, user, time)? == 0 {
                         return Err(conflict());
                     }
                 }
@@ -379,7 +503,7 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
                         "UPDATE study_sessions SET running_since=?2
                         WHERE (student=?1 OR host=?1) AND running_since IS NULL
                         AND accrued+head_start<CASE WHEN duration=0 THEN 28800000 ELSE duration*1000 END",
-                        params![user, now(db)?],
+                        params![user, time],
                     )? == 0
                     {
                         return Err(conflict());
@@ -390,6 +514,9 @@ fn edit(db: &Connection, user: &str, action: Change) -> Result<bool> {
                     db.execute("UPDATE study_sessions SET circle=NULL,host=NULL,head_start=0 WHERE student=?1", [user])?;
                 }
                 Finish { .. } | Discard { .. } => {
+                    if recorded.is_some() {
+                        pause(db, user, time)?;
+                    }
                     db.execute("DELETE FROM study_sessions WHERE student=?1", [user])?;
                     if matches!(action, Discard { .. }) {
                         db.execute("DELETE FROM study_history WHERE student=?1 AND session=?2", [user, &id])?;
@@ -416,7 +543,7 @@ pub(crate) async fn change(
         .db
         .run_write(move |db| {
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let notify = edit(&tx, &user.id, action)?;
+            let notify = edit(&tx, &user.id, action, None)?;
             let result = state(&tx, &user.id, options)?;
             tx.commit()?;
             Ok((result, notify))

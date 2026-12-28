@@ -18,9 +18,11 @@ function createClerkBackend(apiBase) {
 
   async function request(path, { method = 'GET', body, headers = {}, signal } = {}) {
     const session = clerk?.session;
+    const owner = cloudState.user?.id;
     // A sign-in in a different tab must not write this page's gradebook to the new account.
     const sameSession = () => !explicitlySignedOut && session?.status === 'active' && session.id === sessionId
-      && clerk.session?.id === sessionId && clerk.session.status === 'active';
+      && clerk.session?.id === sessionId && clerk.session.status === 'active'
+      && (method === 'GET' || (owner && cloudState.user?.id === owner));
     async function send(token) {
       if (!sameSession()) throw signInRequired();
       if (!token) throw sessionUnavailable();
@@ -279,9 +281,11 @@ function createClerkBackend(apiBase) {
         url.searchParams.delete(signInParam);
         explicitlySignedOut = true;
         try {
+          safeRemoveItem(plannerOwnerKey);
           await clerk.signOut({ redirectUrl: url.href });
         } catch (error) {
           explicitlySignedOut = false;
+          if (plannerOwner) safeSetItem(plannerOwnerKey, plannerOwner);
           throw error;
         }
       },
@@ -294,8 +298,8 @@ function createClerkBackend(apiBase) {
     study: {
       subscribe(callback) { return subscribe('study', callback); },
       list(history) { return get(history ? '/study' : '/study?compact=true'); },
-      async change(body, history) {
-        return (await request(history ? '/study' : '/study?compact=true', { method: 'POST', body })).json();
+      async change(body, history, signal) {
+        return (await request(history ? '/study' : '/study?compact=true', { method: 'POST', body, signal })).json();
       },
     },
     calendars: {

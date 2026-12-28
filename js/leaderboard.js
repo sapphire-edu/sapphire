@@ -1,6 +1,8 @@
 // Leaderboard sharing, privacy, ranking and rendering.
 
 let leaderboardDocs = [];
+let leaderboardBoardOwner = null;
+let leaderboardBoardOptions = {};
 
 let leaderboardFetchId = 0;
 
@@ -48,107 +50,38 @@ async function syncSocialSurfaces() {
     stopPresence();
     leaderboardFetchId++;
     leaderboardDocs = [];
-    // No session to read through, but the last board on this device is still the student's own:
-    // show it, labelled, rather than an empty room.
-    const cached = readLeaderboardCache();
-    if (cached?.docs.length) {
-      renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt, cachedUsername: cached.username });
-    } else {
-      renderLeaderboardView([]);
-    }
+    renderLeaderboardView([]);
   }
 }
 
 async function shareAssessmentToLeaderboard(subjectId, assessmentId) {
-  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
+  if (!canUseLeaderboard() || !canShareSubjectMarks(subjectId) || !canEditLeaderboard()) return;
+  const user = cloudState.user;
   const subject = state.data.subjects.find(s => s.id === subjectId);
-  if (!subject) return;
-  if (!assessmentId) return;
-  const assessment = subject.assessments.find(a => a.id === assessmentId);
-  if (!assessment) return;
-
-  // Averages-only: there is no per-mark entry, so sharing a mark just adds it to (or takes it
-  // out of) the subject average, which sync then uploads.
-  if (getLeaderboardPrivacy().averagesOnly) {
-    const alreadyShared = Boolean(assessment.leaderboardDocId);
-    const autoShareOn = Boolean(state.data.leaderboardAutoShare);
-    if (alreadyShared) {
-      const confirmed = await showConfirm({
-        title: 'Remove from your average?',
-        message: autoShareOn
-          ? `This mark will stop counting towards your ${subject.name} average on the leaderboard, and "Keep everything shared" will be turned off.`
-          : `This mark will stop counting towards your ${subject.name} average on the leaderboard.`,
-        confirmLabel: 'Remove',
-        danger: true,
-      });
-      if (!confirmed) return;
-      assessment.leaderboardDocId = null;
-      if (autoShareOn) {
-        state.data.leaderboardAutoShare = false;
-        renderLeaderboardControls();
-      }
-    } else {
-      assessment.leaderboardDocId = leaderboardDocIdFor(assessment);
-    }
-    saveData(state.data, { skipLeaderboardSync: true });
-    render();
-    if (activeSubjectId === subjectId && elements.subjectModal?.classList.contains('is-open')) {
-      openSubjectModal(subjectId);
-    }
-    await syncMyLeaderboardEntries();
-    fetchLeaderboard();
-    return;
-  }
-
-  // If already shared, ask to remove
+  const assessment = subject?.assessments.find(a => a.id === assessmentId);
+  if (!assessment || !(Number(assessment.total) > 0)) return;
   if (assessment.leaderboardDocId) {
-    const autoShare = Boolean(state.data.leaderboardAutoShare);
+    const average = getLeaderboardPrivacy().averagesOnly;
     const confirmed = await showConfirm({
-      title: 'Remove from leaderboard?',
-      message: autoShare
-        ? 'This will remove your mark from the shared leaderboard and turn off "Keep everything shared".'
-        : 'This will remove your mark from the shared leaderboard.',
+      title: average ? 'Remove from your average?' : 'Remove from leaderboard?',
+      message: (average ? 'This mark will stop counting towards your shared average.' : 'This will remove your mark from the leaderboard.') +
+        (state.data.leaderboardAutoShare ? ' “Keep everything shared” will turn off.' : ''),
       confirmLabel: 'Remove',
       danger: true,
     });
-    if (!confirmed) return;
-    try {
-      await backend.leaderboard.remove(assessment.leaderboardDocId);
-      assessment.leaderboardDocId = null;
-      if (autoShare) {
-        state.data.leaderboardAutoShare = false;
-        renderLeaderboardControls();
-      }
-      saveData(state.data);
-      renderAssessments();
-      if (activeSubjectId === subjectId && elements.subjectModal?.classList.contains('is-open')) {
-        openSubjectModal(subjectId);
-      }
-      fetchLeaderboard();
-    } catch (err) {
-      console.error('Error removing from leaderboard:', err);
-      await showConfirm({ title: 'Error', message: 'Could not remove: ' + err.message, confirmLabel: 'OK', cancelLabel: '' });
-    }
-    return;
+    if (!confirmed || user !== cloudState.user || !canUseLeaderboard() || !canEditLeaderboard() ||
+        !state.data.subjects.includes(subject) || !subject.assessments.includes(assessment)) return;
+    state.data.leaderboardAutoShare = false;
+    queueLeaderboardRemoval(assessment.leaderboardDocId);
+    assessment.leaderboardDocId = null;
+  } else {
+    markLeaderboardShares([assessment]);
   }
-
-  try {
-    await createLeaderboardEntry(subject, assessment);
-    saveData(state.data);
-    renderAssessments();
-    if (activeSubjectId === subjectId && elements.subjectModal?.classList.contains('is-open')) {
-      openSubjectModal(subjectId);
-    }
-    await showConfirm({ title: 'Shared!', message: 'Your mark is now on the leaderboard.', confirmLabel: 'OK', cancelLabel: '' });
-    fetchLeaderboard();
-  } catch (err) {
-    console.error('Error sharing to leaderboard:', err);
-    await showConfirm({ title: 'Error', message: 'Failed to share: ' + err.message, confirmLabel: 'OK', cancelLabel: '' });
-  }
+  saveLeaderboardChoices();
 }
 
 function canUseLeaderboard() {
-  return Boolean(cloudState.enabled && cloudState.user && backend.available);
+  return Boolean(cloudState.enabled && cloudState.cloudReady && cloudState.user?.id && backend.available && !signingOut);
 }
 
 // Derived from the assessment so two devices sharing the same mark can't create duplicates.
@@ -217,28 +150,43 @@ function isSubjectShareable(subjectId) {
 // averages-only mode, where a shared mark counts towards the subject's uploaded average).
 function canShareSubjectMarks(subjectId) {
   // Sharing publishes under a username, so an account without one has nothing to share as yet.
-  return Boolean(profileUsername() && isSubjectShareable(subjectId));
+  return Boolean(canUseLeaderboard() && profileUsername() && isSubjectShareable(subjectId));
 }
 
 // The gates above read the username, which arrives after the first paint, so anything already on
 // screen has to be asked again when it lands (and when sign-out takes it away) rather than only on
 // the next full render.
 function refreshShareGates() {
+  const subjects = new Map(state.data.subjects.map(subject => [subject.id, subject]));
   document.querySelectorAll('[data-action="share-assessment"]').forEach((button) => {
     button.hidden = !canShareSubjectMarks(button.dataset.subjectId);
+    if (button.hidden) return;
+    const subject = subjects.get(button.dataset.subjectId);
+    const assessment = subject?.assessments.find(a => a.id === button.dataset.assessmentId);
+    if (!assessment) return;
+    const shared = Boolean(assessment.leaderboardDocId);
+    const pending = leaderboardSharePending(assessment);
+    const label = pending ? (shared ? 'Sharing…' : 'Removing…') : shared ? 'Shared' : 'Share';
+    const icon = pending ? 'lucide:clock' : shared ? 'cloud-check' : 'share-network';
+    button.classList.toggle('is-shared', shared && !pending);
+    if (button.classList.contains('icon-button')) {
+      button.title = pending ? label : label + ' to leaderboard';
+      button.setAttribute('aria-label', `${label} ${assessment.name}`);
+      button.innerHTML = iconHtml(icon);
+    } else button.innerHTML = `${iconHtml(icon)} ${label}`;
   });
   renderShareAllButton();
 }
 
 // The leaderboard documents this user's settings say should exist right now.
-function buildDesiredLeaderboardEntries() {
+function buildDesiredLeaderboardEntries(removals = new Set()) {
   const privacy = getLeaderboardPrivacy();
   const autoShare = Boolean(state.data.leaderboardAutoShare);
   const entries = [];
   for (const subject of state.data.subjects) {
     if (!isSubjectShareable(subject.id)) continue;
     if (privacy.averagesOnly) {
-      const shared = subject.assessments.filter((a) => a.leaderboardDocId && Number(a.total) > 0);
+      const shared = subject.assessments.filter((a) => a.leaderboardDocId && !removals.has(a.leaderboardDocId) && Number(a.total) > 0);
       const payload = leaderboardSummaryPayload(subject, shared);
       if (payload) entries.push({ docId: leaderboardSummaryDocIdFor(subject), subject, payload });
       continue;
@@ -246,8 +194,10 @@ function buildDesiredLeaderboardEntries() {
     for (const assessment of subject.assessments) {
       if (!(Number(assessment.total) > 0)) continue;
       if (!autoShare && !assessment.leaderboardDocId) continue;
+      const docId = assessment.leaderboardDocId || leaderboardDocIdFor(assessment);
+      if (removals.has(docId)) continue;
       entries.push({
-        docId: assessment.leaderboardDocId || leaderboardDocIdFor(assessment),
+        docId,
         subject,
         assessment,
         payload: leaderboardPayload(subject, assessment),
@@ -286,17 +236,96 @@ function leaderboardEntryDiffers(doc, payload) {
   });
 }
 
-async function createLeaderboardEntry(subject, assessment) {
-  const docId = leaderboardDocIdFor(assessment);
-  // Upsert: it may already be shared from another device.
-  await backend.leaderboard.upsert(docId, leaderboardPayload(subject, assessment));
-  assessment.leaderboardDocId = docId;
+let leaderboardRevision = 0;
+let leaderboardRetryDelay = 2000;
+let leaderboardWork;
+
+function pendingLeaderboardChanges() {
+  const owner = cloudState.user?.id;
+  if (leaderboardWork && leaderboardWork.owner === owner) return leaderboardWork;
+  const key = 'sapphire-leaderboard-pending:' + owner;
+  const snapshot = owner && safeGetItem(key);
+  let stored;
+  try { stored = JSON.parse(snapshot); } catch {}
+  const ids = value => new Set(Array.isArray(value) ? value.filter(id => typeof id === 'string') : []);
+  leaderboardWork = { owner, key, snapshot, add: ids(stored?.add), remove: ids(stored?.remove), clear: stored?.clear === true };
+  return leaderboardWork;
 }
 
-function queueLeaderboardSync() {
-  if (!canUseLeaderboard() || !cloudState.cloudReady) return;
+function leaderboardWorkCurrent(work) {
+  return work.snapshot === safeGetItem(work.key);
+}
+
+function canEditLeaderboard() {
+  if (!cloudState.user || leaderboardWorkCurrent(pendingLeaderboardChanges())) return true;
+  const message = 'Sharing changed in another tab. Reload before syncing.';
+  setLeaderboardPrivacyMessage(message);
+  if (!elements.leaderboardPrivacyModal?.classList.contains('is-open')) {
+    showConfirm({ title: 'Reload to update sharing', message, confirmLabel: 'OK', cancelLabel: '' });
+  }
+  return false;
+}
+
+function persistLeaderboardChanges() {
+  const work = pendingLeaderboardChanges();
+  if (!leaderboardWorkCurrent(work)) return;
+  const { key, add, remove, clear } = work;
+  safeSetItem(key, JSON.stringify({ add: [...add], remove: [...remove], clear, changed: Date.now() }));
+  work.snapshot = safeGetItem(key);
+}
+
+function leaderboardSharePending(assessment) {
+  const work = pendingLeaderboardChanges();
+  const id = assessment.leaderboardDocId || leaderboardDocIdFor(assessment);
+  return work.add.has(id) || work.remove.has(id);
+}
+
+function markLeaderboardShares(assessments) {
+  const work = pendingLeaderboardChanges();
+  for (const assessment of assessments) {
+    const id = leaderboardDocIdFor(assessment);
+    work.remove.delete(id);
+    work.add.add(id);
+    assessment.leaderboardDocId = id;
+  }
+  persistLeaderboardChanges();
+}
+
+function queueLeaderboardRemoval(...ids) {
+  if (!cloudState.user?.id) return;
+  const work = pendingLeaderboardChanges();
+  for (const id of ids) {
+    if (!id) continue;
+    work.add.delete(id);
+    work.remove.add(id);
+  }
+  persistLeaderboardChanges();
+  queueLeaderboardSync();
+}
+
+function retireLeaderboardMarks(subject, assessments = subject.assessments) {
+  if (!cloudState.user?.id) return;
+  const ids = assessments.map(mark => mark.leaderboardDocId || leaderboardDocIdFor(mark));
+  if (assessments === subject.assessments) ids.push(leaderboardSummaryDocIdFor(subject));
+  queueLeaderboardRemoval(...ids);
+}
+
+function saveLeaderboardChoices() {
+  saveData(state.data);
+  refreshShareGates();
+  renderLeaderboardControls();
+  setLeaderboardPrivacyMessage('Updating the leaderboard…');
+}
+
+function queueLeaderboardSync(delay = 250) {
+  leaderboardRevision++;
+  if (!canUseLeaderboard()) return;
+  pendingLeaderboardChanges();
+  const user = cloudState.user;
   clearTimeout(leaderboardSyncTimer);
-  leaderboardSyncTimer = setTimeout(() => syncMyLeaderboardEntries(), 1500);
+  leaderboardSyncTimer = setTimeout(() => {
+    if (user === cloudState.user) syncMyLeaderboardEntries();
+  }, delay);
 }
 
 function archivedLeaderboardSubjects() {
@@ -311,19 +340,36 @@ function archivedLeaderboardSubjects() {
 // auto-share is on, removes entries the privacy settings rule out, and (when
 // removeOrphans is set) deletes entries whose assessment no longer exists.
 async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
-  if (!canUseLeaderboard() || !cloudState.cloudReady) return null;
+  if (!canUseLeaderboard() || !profileUsername()) return null;
   if (leaderboardSyncRunning) {
     leaderboardSyncQueued = true;
     return null;
   }
   leaderboardSyncRunning = true;
+  const revision = leaderboardRevision;
+  const user = cloudState.user;
+  const data = state.data;
+  const myName = usernameKey(profileUsername());
+  const work = pendingLeaderboardChanges();
+  const current = () => revision === leaderboardRevision && canUseLeaderboard() && cloudState.user === user &&
+    data === state.data && myName === usernameKey(profileUsername()) && leaderboardWorkCurrent(work);
+  if (!current()) {
+    leaderboardSyncRunning = false;
+    setLeaderboardPrivacyMessage('Sharing changed in another tab. Reload before syncing.');
+    return null;
+  }
+  const pending = work.add.size || work.remove.size || work.clear;
   const result = { created: 0, updated: 0, removed: 0, failed: 0 };
   let localChanged = false;
+  let retry = false;
+  const failed = err => {
+    result.failed++;
+    if (!err?.code || err.code === 408 || err.code === 429 || err.code >= 500 || typeof err.code !== 'number') retry = true;
+  };
 
   try {
-    const myName = usernameKey(profileUsername());
     const allDocs = await fetchAllLeaderboardDocs();
-    if (!myName || usernameKey(profileUsername()) !== myName || !cloudState.cloudReady) return null;
+    if (!myName || !current()) return null;
     const remote = new Map(allDocs.filter((d) => usernameKey(d.username) === myName).map((d) => [d.id, d]));
     const archived = archivedLeaderboardSubjects();
     const historicalIds = new Set();
@@ -341,7 +387,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
     for (const subject of state.data.subjects) {
       const shareable = isSubjectShareable(subject.id);
       for (const assessment of subject.assessments) {
-        if (!shareable) {
+        if (!shareable || work.remove.has(assessment.leaderboardDocId || leaderboardDocIdFor(assessment))) {
           // Hidden by privacy settings: its doc (if any) is removed below.
           if (assessment.leaderboardDocId) {
             assessment.leaderboardDocId = null;
@@ -360,68 +406,86 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
         }
         // Shared from another device before this one synced.
         const derivedId = leaderboardDocIdFor(assessment);
-        if (!assessment.leaderboardDocId && remote.has(derivedId) && !historicalIds.has(derivedId)) {
+        if (!assessment.leaderboardDocId && !work.clear && !work.remove.has(derivedId) &&
+            remote.has(derivedId) && !historicalIds.has(derivedId)) {
           assessment.leaderboardDocId = derivedId;
           localChanged = true;
         }
       }
     }
 
-    for (const entry of buildDesiredLeaderboardEntries()) {
+    const desired = buildDesiredLeaderboardEntries(work.remove);
+    if (work.clear) {
+      const keep = new Set(desired.map(entry => entry.docId));
+      for (const id of remote.keys()) if (!keep.has(id)) work.remove.add(id);
+      work.clear = false;
+      persistLeaderboardChanges();
+    }
+    for (const entry of desired) {
+      if (!current()) return null;
       const { docId, payload, assessment, subject } = entry;
+      referenced.add(docId);
+      const explicit = (assessment ? [assessment] : subject.assessments).filter(a => work.add.has(a.leaderboardDocId));
       try {
         if (remote.has(docId)) {
-          referenced.add(docId);
           if (leaderboardEntryDiffers(remote.get(docId), payload)) {
             await backend.leaderboard.update(docId, payload);
             result.updated += 1;
           }
-          continue;
-        }
-        if (assessment?.leaderboardDocId && !autoShare) {
+        } else if (assessment?.leaderboardDocId && !autoShare && !work.add.has(docId)) {
           // Not in the listing: either just created, or removed on another device.
           try {
             await backend.leaderboard.get(docId);
-            referenced.add(docId);
           } catch (err) {
+            if (!current()) return null;
             if (err?.code !== 404) throw err;
             if (remote.has(leaderboardSummaryDocIdFor(subject))) {
-              // Just switched away from averages-only: the marks were shared, so publish them.
-              await createLeaderboardEntry(subject, assessment);
-              referenced.add(assessment.leaderboardDocId);
+              await backend.leaderboard.upsert(docId, payload);
               result.created += 1;
             } else {
               assessment.leaderboardDocId = null;
             }
             localChanged = true;
           }
-          continue;
+        } else {
+          await backend.leaderboard.upsert(docId, payload);
+          if (!current()) return null;
+          result.created += 1;
+          if (assessment && assessment.leaderboardDocId !== docId) {
+            assessment.leaderboardDocId = docId;
+            localChanged = true;
+          }
         }
-        await backend.leaderboard.upsert(docId, payload);
-        referenced.add(docId);
-        result.created += 1;
-        if (assessment && assessment.leaderboardDocId !== docId) {
-          assessment.leaderboardDocId = docId;
-          localChanged = true;
-        }
+        if (!current()) return null;
+        for (const mark of explicit) work.add.delete(mark.leaderboardDocId);
       } catch (err) {
-        console.error('Leaderboard sync error:', err);
-        result.failed += 1;
+        if (!current()) return null;
+        failed(err);
+        if ([400, 403, 409, 422].includes(err.code)) {
+          for (const mark of explicit) {
+            work.add.delete(mark.leaderboardDocId);
+            if (!assessment || !remote.has(docId)) mark.leaderboardDocId = null;
+            localChanged = true;
+          }
+        }
       }
     }
 
     for (const [docId, doc] of remote) {
+      if (!current()) return null;
       if (referenced.has(docId)) continue;
-      if (!removeOrphans && !historicalIds.has(docId) && !isLeaderboardDocBlockedByPrivacy(doc)) continue;
+      if (!removeOrphans && !work.remove.has(docId) && !historicalIds.has(docId) && !isLeaderboardDocBlockedByPrivacy(doc)) continue;
       try {
         await backend.leaderboard.remove(docId);
         remote.delete(docId);
         result.removed += 1;
       } catch (err) {
-        console.error('Leaderboard orphan removal error:', err);
-        result.failed += 1;
+        if (err.code === 404) remote.delete(docId);
+        else failed(err);
       }
     }
+    if (!current()) return null;
+    for (const id of work.remove) if (!remote.has(id)) work.remove.delete(id);
     for (const subject of archived) {
       for (const assessment of subject.assessments) {
         if (!assessment.leaderboardDocId || remote.has(assessment.leaderboardDocId)) continue;
@@ -430,26 +494,32 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
       }
     }
   } catch (err) {
-    console.error('Leaderboard sync error:', err);
-    result.failed += 1;
+    failed(err);
   } finally {
     leaderboardSyncRunning = false;
-  }
-
-  if (localChanged) {
-    saveData(state.data, { skipLeaderboardSync: true });
-    render();
-    if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
-      openSubjectModal(activeSubjectId);
+    if (leaderboardSyncQueued) {
+      leaderboardSyncQueued = false;
+      queueLeaderboardSync();
     }
   }
+
+  if (!current()) return null;
+  if (retry) {
+    queueLeaderboardSync(leaderboardRetryDelay);
+    leaderboardRetryDelay = Math.min(60000, leaderboardRetryDelay * 2);
+  } else leaderboardRetryDelay = 2000;
+  if (!result.failed) {
+    work.add.clear();
+    work.remove.clear();
+  }
+  if (pending) persistLeaderboardChanges();
+  if (localChanged) saveData(state.data, { skipLeaderboardSync: true });
+  if ((localChanged || pending) && elements.shareAllAssessments) refreshShareGates();
   if (result.created || result.updated || result.removed) {
     fetchLeaderboard();
   }
-  if (leaderboardSyncQueued) {
-    leaderboardSyncQueued = false;
-    queueLeaderboardSync();
-  }
+  if (elements.leaderboardPrivacyMessage) setLeaderboardPrivacyMessage(retry ? 'Not synced yet. Retrying…' :
+    result.failed ? 'Could not sync all changes. Check your settings and resync.' : '');
   return result;
 }
 
@@ -532,141 +602,66 @@ function setLeaderboardPrivacyMessage(message) {
 }
 
 function updateLeaderboardPrivacy(changes) {
+  if (!canEditLeaderboard()) return renderLeaderboardControls();
   state.data.leaderboardPrivacy = { ...getLeaderboardPrivacy(), ...changes };
-  saveData(state.data);
-  render();
-  renderShareAllButton();
-  renderLeaderboardControls();
-  if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
-    openSubjectModal(activeSubjectId);
+  for (const subject of state.data.subjects) {
+    if (isSubjectShareable(subject.id)) continue;
+    retireLeaderboardMarks(subject);
+    for (const mark of subject.assessments) mark.leaderboardDocId = null;
   }
-  setLeaderboardPrivacyMessage('Saved. Updating the leaderboard…');
+  if (cloudState.user) persistLeaderboardChanges();
+  saveLeaderboardChoices();
 }
 
 async function unshareEverythingFromLeaderboard() {
   if (!canUseLeaderboard()) return;
+  const user = cloudState.user;
+  const data = state.data;
   const confirmed = await showConfirm({
     title: 'Unshare everything?',
     message: 'This removes all of your marks from the leaderboard and turns off auto-sharing. Your marks stay saved in Sapphire.',
     confirmLabel: 'Unshare',
     danger: true,
   });
-  if (!confirmed) return;
-
-  // Turn sharing off first so a queued sync can't put anything back.
-  clearTimeout(leaderboardSyncTimer);
-  state.data.leaderboardAutoShare = false;
-  [...state.data.subjects, ...archivedLeaderboardSubjects()].forEach((subject) => {
-    subject.assessments.forEach((assessment) => {
+  if (!confirmed || user !== cloudState.user || data !== state.data || !canUseLeaderboard() || !canEditLeaderboard()) return;
+  data.leaderboardAutoShare = false;
+  const work = pendingLeaderboardChanges();
+  work.clear = true;
+  work.add.clear();
+  for (const subject of [...data.subjects, ...archivedLeaderboardSubjects()]) {
+    for (const assessment of subject.assessments) {
+      if (assessment.leaderboardDocId) work.remove.add(assessment.leaderboardDocId);
       assessment.leaderboardDocId = null;
-    });
-  });
-  saveData(state.data, { skipLeaderboardSync: true });
-
-  let removed = 0;
-  let failed = 0;
-  try {
-    const myName = usernameKey(profileUsername());
-    const mine = (await fetchAllLeaderboardDocs()).filter((doc) => usernameKey(doc.username) === myName);
-    for (const doc of mine) {
-      try {
-        await backend.leaderboard.remove(doc.id);
-        removed += 1;
-      } catch (err) {
-        console.error('Leaderboard unshare error:', err);
-        failed += 1;
-      }
     }
-  } catch (err) {
-    console.error('Leaderboard unshare error:', err);
-    failed += 1;
   }
-
-  render();
-  renderLeaderboardControls();
-  if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
-    openSubjectModal(activeSubjectId);
-  }
-  fetchLeaderboard();
-  setLeaderboardPrivacyMessage(
-    failed
-      ? 'Some marks could not be removed. Try again in a moment.'
-      : `Removed ${removed} entr${removed === 1 ? 'y' : 'ies'} from the leaderboard.`
-  );
+  persistLeaderboardChanges();
+  saveLeaderboardChoices();
 }
 
 async function shareAllAssessmentsToLeaderboard() {
-  if (!cloudState.enabled || !cloudState.user || !backend.available) return;
+  if (!canUseLeaderboard()) return;
+  const user = cloudState.user;
   const pending = state.data.subjects
-    .filter((subject) => canShareSubjectMarks(subject.id))
-    .flatMap((subject) =>
-      subject.assessments.filter((a) => !a.leaderboardDocId).map((assessment) => ({ subject, assessment }))
-    );
-  if (pending.length === 0) return;
-
-  if (getLeaderboardPrivacy().averagesOnly) {
-    const confirmedAverages = await showConfirm({
-      title: 'Share everything?',
-      message: `This will count ${pending.length} mark${pending.length !== 1 ? 's' : ''} towards your subject averages on the leaderboard.`,
-      confirmLabel: 'Share all',
-    });
-    if (!confirmedAverages) return;
-    pending.forEach(({ assessment }) => {
-      assessment.leaderboardDocId = leaderboardDocIdFor(assessment);
-    });
-    saveData(state.data, { skipLeaderboardSync: true });
-    render();
-    if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
-      openSubjectModal(activeSubjectId);
-    }
-    await syncMyLeaderboardEntries();
-    fetchLeaderboard();
-    return;
-  }
-
+    .filter(subject => canShareSubjectMarks(subject.id))
+    .flatMap(subject => subject.assessments.filter(a => !a.leaderboardDocId && Number(a.total) > 0));
+  if (!pending.length) return;
+  const revision = leaderboardRevision;
   const confirmed = await showConfirm({
     title: 'Share everything?',
-    message: `This will share ${pending.length} assessment${pending.length !== 1 ? 's' : ''} to the leaderboard.`,
+    message: getLeaderboardPrivacy().averagesOnly
+      ? `This will count ${pending.length} mark${pending.length !== 1 ? 's' : ''} towards your subject averages on the leaderboard.`
+      : `This will share ${pending.length} assessment${pending.length !== 1 ? 's' : ''} to the leaderboard.`,
     confirmLabel: 'Share all',
   });
-  if (!confirmed) return;
-
-  if (elements.shareAllAssessments) elements.shareAllAssessments.disabled = true;
-  let failed = 0;
-  for (const { subject, assessment } of pending) {
-    try {
-      await createLeaderboardEntry(subject, assessment);
-    } catch (err) {
-      console.error('Error sharing to leaderboard:', err);
-      failed += 1;
-    }
-  }
-  saveData(state.data);
-  render();
-  if (elements.subjectModal?.classList.contains('is-open') && activeSubjectId) {
-    openSubjectModal(activeSubjectId);
-  }
-  fetchLeaderboard();
-
-  const shared = pending.length - failed;
-  await showConfirm({
-    title: failed ? 'Partly shared' : 'Shared!',
-    message: failed
-      ? `Shared ${shared} of ${pending.length}. ${failed} failed — try again in a moment.`
-      : `All ${shared} assessment${shared !== 1 ? 's are' : ' is'} now on the leaderboard.`,
-    confirmLabel: 'OK',
-    cancelLabel: '',
-  });
+  if (!confirmed || user !== cloudState.user || !canUseLeaderboard() || revision !== leaderboardRevision || !canEditLeaderboard()) return;
+  markLeaderboardShares(pending);
+  saveLeaderboardChoices();
 }
 
 function fetchAllLeaderboardDocs() {
   return backend.leaderboard.listAll();
 }
 
-// The cache holds what the student last saw, tied to the account it was read for. It is painted
-// only when a read fails: nothing here satisfies a write or a friend action, and a fresh online
-// read replaces the whole entry rather than merging into it, so a name never outlives a friendship.
-// The handle rides along because offline there is no live profile to say which row is the caller's.
 function saveLeaderboardCache(docs) {
   const owner = cloudState.user?.id;
   if (!owner) return;
@@ -686,13 +681,12 @@ function readLeaderboardCache() {
     const value = JSON.parse(safeGetItem(LEADERBOARD_CACHE_KEY) || 'null');
     if (!value || !value.owner || !Array.isArray(value.docs)) return null;
     const owner = cloudState.user?.id;
-    // The owner must match the account we can verify. Offline there is no verification to be had
-    // — the session check needs the network — so the device's own session stands in for it; the
-    // cache is dropped the moment that session ends.
-    if (owner ? value.owner !== owner : !backend.auth?.hasSession) return null;
+    if (value.owner !== owner) return null;
+    const allowed = new Set([usernameKey(value.username)]);
+    if (friends.loaded) for (const friend of friends.friends) allowed.add(usernameKey(friend.username));
     return {
       fetchedAt: Number(value.fetchedAt) || 0,
-      docs: value.docs,
+      docs: value.docs.filter(doc => allowed.has(usernameKey(doc.username))),
       // '' when the board was cached before this device knew the handle: "you" is then unknown,
       // which the summary says by leaving the rank out rather than by printing a dash.
       username: typeof value.username === 'string' ? value.username : '',
@@ -703,7 +697,25 @@ function readLeaderboardCache() {
 }
 
 function clearLeaderboardCache() {
+  leaderboardRevision++;
+  leaderboardFetchId++;
+  clearTimeout(leaderboardSyncTimer);
+  leaderboardRetryDelay = 2000;
+  leaderboardRankBaseline = null;
+  leaderboardDocs = [];
+  leaderboardBoardOwner = null;
+  leaderboardBoardOptions = {};
+  leaderboardViewer = '';
+  leaderboardLoading = false;
+  leaderboardReturnFocus = null;
+  closeLeaderboardPopup();
+  clearLeaderboardSummary();
+  if (elements.leaderboardList) {
+    elements.leaderboardList._userData = [];
+    elements.leaderboardList.replaceChildren();
+  }
   safeRemoveItem(LEADERBOARD_CACHE_KEY);
+  safeRemoveItem(LEADERBOARD_RANKS_KEY);
 }
 
 // Says plainly that this is not live, and since when.
@@ -721,26 +733,38 @@ function staleBoardHtml(fetchedAt) {
 
 async function fetchLeaderboard() {
   if (!elements.leaderboardList) return;
+  const user = cloudState.user;
+  if (leaderboardBoardOwner && leaderboardBoardOwner !== user?.id) clearLeaderboardCache();
+  const fetchId = ++leaderboardFetchId;
+  const current = () => user === cloudState.user && fetchId === leaderboardFetchId && leaderboardPhase() === 'ready';
   // Not signed in, or the session is still being decided: the view picks the one state that fits
   // and there is nothing to read yet.
   if (leaderboardPhase() !== 'ready') {
     renderLeaderboardView([]);
     return;
   }
-  const fetchId = ++leaderboardFetchId;
   leaderboardLoading = true;
-  if (leaderboardDocs.length === 0) renderLeaderboardView([]);
+  const cached = readLeaderboardCache();
+  if (leaderboardDocs.length === 0 && cached?.docs.length) {
+    renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt, cachedUsername: cached.username });
+  } else if (leaderboardDocs.length === 0) renderLeaderboardView([]);
+  else if (friends.loaded && cached && cached.docs.length < leaderboardDocs.length) {
+    closeLeaderboardPopup();
+    renderLeaderboardView(cached.docs, { cachedAt: cached.fetchedAt, cachedUsername: cached.username });
+  }
 
   try {
     const docs = await fetchAllLeaderboardDocs();
     // A newer fetch (e.g. from a live update) has already started.
-    if (fetchId !== leaderboardFetchId) return;
+    if (!current()) return;
     leaderboardLoading = false;
+    if (leaderboardReturnFocus && !docs.some(doc => usernameKey(doc.username) === usernameKey(leaderboardReturnFocus.dataset.username))) closeLeaderboardPopup();
     saveLeaderboardCache(docs);
     renderLeaderboardView(docs);
   } catch (err) {
-    if (fetchId !== leaderboardFetchId) return;
+    if (!current()) return;
     leaderboardLoading = false;
+    if (err.code === 401 || err.code === 403) clearLeaderboardCache();
     // Offline is not an error to report when there is a board to show instead.
     const cached = readLeaderboardCache();
     if (cached?.docs?.length) {
@@ -979,6 +1003,8 @@ function renderLeaderboardView(docs, options = {}) {
 }
 
 function renderLeaderboardBoard(docs, options = {}) {
+  leaderboardBoardOwner = cloudState.user?.id;
+  leaderboardBoardOptions = options;
   // A cached board is read out, never written back: it drives no movement, no rank baseline.
   const cachedAt = options.cachedAt || 0;
   // Offline the profile read fails, so the caller's own row could not match "you" and the summary
@@ -1400,13 +1426,17 @@ function renderShareAllButton() {
   const assessments = getAllAssessments().filter((a) => canShareSubjectMarks(a.subjectId));
   button.hidden = assessments.length === 0;
   const unshared = assessments.filter((a) => !a.leaderboardDocId).length;
+  const pending = assessments.some(leaderboardSharePending);
   button.disabled = unshared === 0;
-  button.innerHTML = unshared === 0
+  button.innerHTML = !unshared && pending ? 'Sharing…' : unshared === 0
     ? '<i class="ph ph-cloud-check"></i>All shared'
     : `<i class="ph ph-share-network"></i>Share all (${unshared})`;
 }
 
 function bindLeaderboardEvents() {
+  window.addEventListener('online', () => {
+    if (canUseLeaderboard()) queueLeaderboardSync(0);
+  });
   if (elements.leaderboardPrivacyOpen) {
     elements.leaderboardPrivacyOpen.addEventListener('click', () => {
       setLeaderboardPrivacyMessage('');
@@ -1444,7 +1474,9 @@ function bindLeaderboardEvents() {
 
   if (elements.leaderboardAutoShare) {
     elements.leaderboardAutoShare.addEventListener('change', (event) => {
+      if (!canEditLeaderboard()) return renderLeaderboardControls();
       state.data.leaderboardAutoShare = event.target.checked;
+      if (cloudState.user) persistLeaderboardChanges();
       saveData(state.data);
     });
   }
@@ -1478,13 +1510,13 @@ function bindLeaderboardEvents() {
     elements.leaderboardSubjectSelect.addEventListener('change', () => {
       // A different subject means different assessments, so the second filter starts over.
       if (elements.leaderboardAssessmentSelect) elements.leaderboardAssessmentSelect.value = 'all';
-      renderLeaderboardView(leaderboardDocs);
+      renderLeaderboardView(leaderboardDocs, leaderboardBoardOptions);
     });
   }
 
   if (elements.leaderboardAssessmentSelect) {
     elements.leaderboardAssessmentSelect.addEventListener('change', () => {
-      renderLeaderboardView(leaderboardDocs);
+      renderLeaderboardView(leaderboardDocs, leaderboardBoardOptions);
     });
   }
 

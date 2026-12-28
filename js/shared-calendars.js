@@ -9,7 +9,8 @@ let sharedLoad = 0;
 let sharedPage = 0;
 let sharedCurrent = null;
 let sharedView = {};
-let sharedRequest = 0;
+let sharedListOwner = null;
+const sharedWritesInFlight = new Map();
 const sharedConfirm = document.getElementById('shared-confirm');
 
 function clearCalendars() {
@@ -17,9 +18,8 @@ function clearCalendars() {
   sharedPage++;
   sharedList = [];
   sharedCurrent = null;
-  sharedRequest++;
-  sharedDialog.removeAttribute('aria-busy');
-  sharedContent.inert = calendarInbox.inert = false;
+  sharedListOwner = null;
+  sharedWritesInFlight.clear();
   sharedConfirm.close();
   sharedDialog.close();
   sharedContent.replaceChildren();
@@ -39,7 +39,8 @@ async function refreshCalendars() {
   sharedOpen.hidden = false;
   try {
     const list = await backend.calendars.list();
-    if (load !== sharedLoad || user !== cloudState.user) return;
+    if (load !== sharedLoad || user !== cloudState.user || !cloudState.cloudReady) return;
+    sharedListOwner = user;
     sharedList = list;
     renderNotices();
     if (sharedDialog.open && sharedCurrent &&
@@ -48,8 +49,13 @@ async function refreshCalendars() {
       sharedStatus.textContent = 'Your access changed. Open the calendar again to check.';
     }
     return list;
-  } catch {
-    if (load === sharedLoad && noticePanel.matches(':popover-open')) {
+  } catch (error) {
+    if (load !== sharedLoad || user !== cloudState.user || !cloudState.cloudReady) return;
+    if ([401, 403].includes(error.code)) {
+      clearCalendars();
+      return;
+    }
+    if (noticePanel.matches(':popover-open')) {
       noticeStatus.textContent = 'Could not refresh shared calendars.';
     }
   }
@@ -119,7 +125,7 @@ function resolvePlannerDate(key, update) {
     renderNotices();
     noticeStatus.textContent = update ? 'Planner date updated.' : 'Your date was kept.';
     if (noticePanel.matches(':popover-open')) noticePanel.querySelector('.icon-button').focus();
-  });
+  }, 'Checking the latest date…');
 }
 
 function renderCalendarNotices() {
@@ -284,7 +290,7 @@ async function openCalendarPicker({ title, subject, date, weight }) {
     if (!current() || !calendar || submit.disabled) return;
     list.onchange = null;
     list.inert = submit.disabled = true;
-    status.textContent = 'Adding…';
+    const feedback = setTimeout(() => { if (current()) status.textContent = 'Adding…'; }, 1200);
     try {
       await backend.calendars.change(calendar.id, { action: 'save', title, subject, date, weight });
       if (!current()) return;
@@ -296,6 +302,8 @@ async function openCalendarPicker({ title, subject, date, weight }) {
         ? 'Your access changed. Reopen to choose another calendar.'
         : error.code === 400 ? 'Check the assessment details and due date.'
           : 'Could not confirm the addition. Check the calendar before trying again.';
+    } finally {
+      clearTimeout(feedback);
     }
     submit.textContent = 'Done';
     submit.disabled = false;
@@ -463,43 +471,46 @@ function updateCopyButton(select) {
   button.textContent = duplicate ? 'Already added' : 'Add to planner';
 }
 
-async function sharedTask(work) {
+async function sharedTask(work, message, key = '') {
   const user = cloudState.user;
   if (!user || !cloudState.cloudReady) return;
-  const request = ++sharedRequest;
-  const page = ++sharedPage;
-  const current = () => page === sharedPage && cloudState.user === user && cloudState.cloudReady;
   const status = sharedDialog.open ? sharedStatus : noticeStatus;
+  if (key && sharedWritesInFlight.has(key)) return;
+  const page = ++sharedPage;
+  const active = () => cloudState.user === user && cloudState.cloudReady;
+  const current = () => active() && page === sharedPage && sharedDialog.open === (status === sharedStatus);
+  if (key) sharedWritesInFlight.set(key, page);
   status.textContent = '';
-  sharedDialog.setAttribute('aria-busy', 'true');
-  sharedContent.inert = calendarInbox.inert = true;
+  const feedback = setTimeout(() => { if (current()) status.textContent = message; }, 1200);
   try {
-    await work(current);
+    await work(current, active);
   } catch (error) {
+    if (!active()) return;
+    if ([403, 404].includes(error.code)) refreshCalendars();
     if (!current()) return;
     if (error.code === 404 || error.code === 403) {
-      refreshCalendars();
       if (status === noticeStatus) status.textContent = 'This invitation is no longer available.';
       else {
         sharedCurrent = null;
         sharedScreen('Shared calendars', sharedEmpty('lock', 'Access changed', 'Refresh to see your available calendars.', sharedButton('retry', 'Refresh', false, '', 'refresh-cw')));
       }
     } else {
-      status.textContent = error.code === 400 ? 'Check the details and due date.' : 'Could not update calendars. Try again.';
+      status.textContent = error.code === 400 ? 'Check the details and due date.' :
+        key ? 'Could not confirm the change. Check the calendar before trying again.' : 'Could not load calendars. Try again.';
     }
   } finally {
-    if (request === sharedRequest) {
-      sharedDialog.removeAttribute('aria-busy');
-      sharedContent.inert = calendarInbox.inert = false;
-    }
+    clearTimeout(feedback);
+    if (key && sharedWritesInFlight.get(key) === page) sharedWritesInFlight.delete(key);
+    if (current() && status.textContent === message) status.textContent = '';
   }
 }
 
 async function afterSharedChange(current, id, action) {
-  if (!current()) return;
+  if (!current()) return refreshCalendars();
   if (['delete', 'leave'].includes(action)) sharedCurrent = null;
   try {
-    const list = await refreshCalendars();
+    const removed = ['decline', 'delete', 'leave'].includes(action);
+    const [list, detail] = await Promise.all([refreshCalendars(), removed ? null : backend.calendars.detail(id)]);
     if (!current()) return;
     if (!list) throw new Error('Refresh failed');
     if (action === 'decline') {
@@ -507,8 +518,7 @@ async function afterSharedChange(current, id, action) {
       return;
     }
     if (['delete', 'leave'].includes(action)) return showSharedList();
-    const detail = await backend.calendars.detail(id);
-    if (!current()) return;
+    if (!list.some(c => c.id === id && c.role === detail.role)) return showSharedList();
     if (['invite', 'permission', 'remove'].includes(action) && detail.role === 'host') {
       sharedCurrent = detail;
       showPeople();
@@ -529,7 +539,7 @@ async function afterSharedChange(current, id, action) {
 }
 
 function changeShared(body, id = sharedCurrent.id) {
-  sharedTask(async current => {
+  return sharedTask(async (current, active) => {
     try {
       await backend.calendars.change(id, body);
     } catch (error) {
@@ -542,8 +552,8 @@ function changeShared(body, id = sharedCurrent.id) {
       sharedStatus.textContent = 'The people on this calendar changed. Check the refreshed list.';
       return;
     }
-    await afterSharedChange(current, id, body.action);
-  });
+    if (active()) await afterSharedChange(current, id, body.action);
+  }, 'Saving changes…', id);
 }
 
 function copyShared(id, subjectId) {
@@ -576,7 +586,7 @@ function copyShared(id, subjectId) {
     if (target === entry) target.tabIndex = -1;
     requestAnimationFrame(() => target.focus());
     sharedStatus.textContent = added ? 'Added to your planner.' : 'Already in your planner.';
-  });
+  }, 'Checking the assessment…');
 }
 
 function handleSharedClick(event) {
@@ -603,18 +613,23 @@ function handleSharedClick(event) {
   if (action === 'reset-dates') return updateSharedView({ range: '' }, '[data-shared="period"][aria-pressed="true"]');
   if (action === 'back') return value === 'list' ? showSharedList() : showSharedDetail(sharedCurrent);
   if (action === 'open') return sharedTask(async current => {
+    const previous = sharedList;
     const detail = await backend.calendars.detail(value);
-    if (current()) showSharedDetail(detail);
-  });
+    if (!current()) return;
+    if (previous !== sharedList && !sharedList.some(c => c.id === value && c.role === detail.role)) {
+      throw Object.assign(new Error('Access changed'), { code: 403 });
+    }
+    showSharedDetail(detail);
+  }, 'Opening calendar…');
   if (action === 'join' || action === 'decline') return changeShared({ action }, value);
   if (action === 'invite-friend' && sharedCurrent?.role === 'host') {
     return openPeoplePicker({ title: sharedCurrent.name, detail: 'Shared calendar', calendar: sharedCurrent });
   }
-  if (action === 'people' && sharedCurrent?.role === 'host') return sharedTask(async current => {
-    const graph = await loadFriends({ quiet: true });
-    if (!graph) throw new Error('Friends unavailable');
-    if (current()) showPeople();
-  });
+  if (action === 'people' && sharedCurrent?.role === 'host') {
+    showPeople();
+    loadFriends({ quiet: true });
+    return;
+  }
   if (action === 'edit') return showSharedEditor(sharedCurrent.items.find(i => i.id === value));
   if (action === 'copy') return copyShared(value, button.parentElement.querySelector('select').value);
   if (!sharedCurrent) return;
@@ -638,14 +653,20 @@ function handleSharedClick(event) {
   sharedConfirm.showModal();
 }
 
-function openSharedCalendars() {
-  sharedScreen('Shared calendars', '<p class="shared-loading" role="status">Loading calendars…</p>');
-  sharedTask(async current => {
-    const list = await refreshCalendars();
-    if (current() && list) showSharedList();
-    else if (current()) sharedScreen('Shared calendars', sharedEmpty('calendar-days', 'Could not load calendars',
-      'Check your connection and try again.', sharedButton('retry', 'Try again', false, '', 'refresh-cw')));
-  });
+async function openSharedCalendars() {
+  if (!cloudState.user || !cloudState.cloudReady) return;
+  const previous = sharedListOwner === cloudState.user ? sharedList : null;
+  if (previous) showSharedList();
+  else sharedScreen('Shared calendars', '<p class="shared-loading" role="status">Loading calendars…</p>');
+  const page = sharedPage;
+  const user = cloudState.user;
+  const list = await refreshCalendars();
+  if (page !== sharedPage || !sharedDialog.open || user !== cloudState.user || !cloudState.cloudReady) return;
+  if (list && JSON.stringify(previous) === JSON.stringify(list)) return;
+  if (list) showSharedList();
+  else if (previous) sharedStatus.textContent = 'Could not refresh calendars. Showing your last update.';
+  else sharedScreen('Shared calendars', sharedEmpty('calendar-days', 'Could not load calendars',
+    'Check your connection and try again.', sharedButton('retry', 'Try again', false, '', 'refresh-cw')));
 }
 sharedOpen.onclick = openSharedCalendars;
 sharedDialog.onclose = () => {
@@ -678,10 +699,10 @@ sharedContent.onsubmit = event => {
   const form = event.target;
   const body = Object.fromEntries(new FormData(form));
   const action = form.dataset.form;
-  if (action === 'create') return sharedTask(async current => {
+  if (action === 'create') return sharedTask(async (current, active) => {
     const { id } = await backend.calendars.create(body.name);
-    await afterSharedChange(current, id, action);
-  });
+    if (active()) await afterSharedChange(current, id, action);
+  }, 'Creating calendar…', 'create');
   if (action === 'save') {
     body.subject = calendarSubjectName(body.subject);
     body.item = form.dataset.id || null;

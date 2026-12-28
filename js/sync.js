@@ -8,7 +8,6 @@ const cloudState = {
   ready: false,
   user: null,
   syncing: false,
-  syncingVisible: false,
   pending: false,
   lastSyncedAt: null,
   error: null,
@@ -19,7 +18,7 @@ let syncTimer = null;
 
 let syncTimerKind = null;
 
-let syncStatusTimer = null;
+let syncFailures = 0;
 
 let syncStatusInterval = null;
 
@@ -66,9 +65,23 @@ async function initCloud() {
   initializingCloud = true;
   if (backend.auth.returning) setSignInStatus('Finishing Google sign-in…');
   try {
+    if (cloudState.decided && sapphireApi && !window.Clerk && navigator.onLine) {
+      for (const tag of [sapphireApi.previousElementSibling, sapphireApi]) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          for (const attr of tag.attributes) script.setAttribute(attr.name, attr.value);
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Sign-in is unavailable.'));
+          document.head.append(script);
+        });
+      }
+    }
     cloudState.enabled = await backend.init((active) => {
       if (signingOut || !cloudState.enabled) return;
       if (!active) {
+        cloudState.cloudReady = false;
+        cloudState.user = null;
+        selectPlanner('');
         stopLeaderboardLive();
         stopPresence();
         clearFriends();
@@ -110,6 +123,16 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     const user = await backend.auth.currentUser({ recheck: recheck || returning });
     if (signingOut) return;
     if (cloudState.user?.id !== user.id) clearProfile();
+    let importLocal = false;
+    if (!plannerOwner && safeGetItem(STORAGE_KEY) && !safeGetItem(`${STORAGE_KEY}:${user.id}`)) {
+      importLocal = !loadLastSync() || await showConfirm({
+        title: 'Is this gradebook yours?',
+        message: 'This browser has a previously synced gradebook without an account label. Only combine it with your account if it belongs to you.',
+        confirmLabel: 'Combine gradebooks', cancelLabel: 'Keep separate',
+      });
+      if (signingOut || sessionChanged === false) return;
+    }
+    selectPlanner(user.id, importLocal);
     cloudState.user = user;
     cloudState.ready = true;
     cloudState.error = null;
@@ -136,7 +159,10 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     const signedOut = error.code === 401 && !backend.auth.hasSession;
     const retryable = (returning && signedOut) || typeof error.code !== 'number' || error.code >= 500;
     cloudState.error = signedOut ? null : error;
-    if (signedOut) cloudState.user = null;
+    if (signedOut) {
+      cloudState.user = null;
+      selectPlanner('');
+    }
     if (retryable && attempt < sessionRetryDelays.length && navigator.onLine) {
       sessionRetry = window.setTimeout(() => {
         sessionRetry = null;
@@ -152,6 +178,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     }
     cloudState.ready = true;
     updateAuthUI();
+    if (!cloudState.user && plannerOwner && !navigator.onLine) study.connect();
   } finally {
     checkingSession = false;
     const changed = sessionChanged;
@@ -178,6 +205,7 @@ function handleAuthAction() {
       .signOut()
       .then(() => {
         cloudState.user = null;
+        selectPlanner('');
         cloudState.error = null;
         cloudState.cloudReady = false;
         backend.auth.clearSignInReturn?.();
@@ -362,12 +390,8 @@ function updateSyncStatus(customMessage) {
     return;
   }
 
-  if (cloudState.syncingVisible) {
-    elements.syncStatus.textContent = 'Syncing…';
-    return;
-  }
   if (cloudState.error) {
-    elements.syncStatus.textContent = 'Sync issue';
+    elements.syncStatus.textContent = syncFailures ? 'Changes waiting to sync' : 'Sync issue';
     return;
   }
   elements.syncStatus.textContent = formatSyncTimestamp(cloudState.lastSyncedAt);
@@ -414,9 +438,10 @@ function queueCloudSync(immediate = false) {
     performCloudSync();
     return;
   }
+  const owner = cloudState.user;
   const schedule = () => {
     syncTimer = null;
-    performCloudSync();
+    if (cloudState.user === owner) performCloudSync();
   };
   if ('requestIdleCallback' in window) {
     syncTimer = window.requestIdleCallback(schedule, { timeout: 1500 });
@@ -447,17 +472,6 @@ async function performCloudSync() {
 
   cloudState.syncing = true;
   cloudState.error = null;
-  cloudState.syncingVisible = false;
-  if (syncStatusTimer) {
-    clearTimeout(syncStatusTimer);
-    syncStatusTimer = null;
-  }
-  syncStatusTimer = window.setTimeout(() => {
-    cloudState.syncingVisible = true;
-    updateSyncStatus();
-  }, 500);
-  updateSyncStatus();
-
   const userId = cloudState.user.id;
   const payload = buildCloudPayload();
   const document = {
@@ -468,18 +482,22 @@ async function performCloudSync() {
   try {
     await backend.data.save(userId, document);
   } catch (error) {
-    cloudState.error = error;
+    if (cloudState.user?.id === userId) cloudState.error = error;
   } finally {
-    if (syncStatusTimer) {
-      clearTimeout(syncStatusTimer);
-      syncStatusTimer = null;
+    cloudState.syncing = false;
+    if (cloudState.user?.id !== userId) {
+      syncFailures = 0;
+      if (cloudState.pending) {
+        cloudState.pending = false;
+        queueCloudSync(true);
+      }
+      return;
     }
-    cloudState.syncingVisible = false;
     if (!cloudState.error) {
+      syncFailures = 0;
       cloudState.lastSyncedAt = Date.now();
       safeSetItem(LAST_SYNC_KEY, String(cloudState.lastSyncedAt));
     }
-    cloudState.syncing = false;
     if (cloudState.error) {
       console.error(`Cloud sync failed (payload ${document.payload.length} chars):`, cloudState.error);
     }
@@ -491,6 +509,14 @@ async function performCloudSync() {
     if (cloudState.pending) {
       cloudState.pending = false;
       queueCloudSync(true);
+    } else if (cloudState.error && !syncTimer && (!cloudState.error.code ||
+      cloudState.error.code === 429 || cloudState.error.code >= 500)) {
+      syncTimerKind = 'timeout';
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        if (navigator.onLine && cloudState.user?.id === userId) performCloudSync();
+      }, Math.min(60000, 2000 * 2 ** syncFailures++));
+      updateSyncStatus();
     }
   }
 }
@@ -631,6 +657,11 @@ async function signOutAfterReset() {
 }
 
 function bindSyncEvents() {
+  window.addEventListener('storage', event => {
+    if (event.key === plannerOwnerKey && plannerOwner && event.newValue !== plannerOwner) {
+      window.location.reload();
+    }
+  });
   function retrySignIn() {
     if (!cloudState.enabled) {
       if (window.Clerk) initCloud();
