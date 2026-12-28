@@ -147,8 +147,8 @@ function renderCalendarNotices() {
       <div><strong>${escapeHtml(c.name)}</strong>
         ${c.role === 'pending' ? `
           <small>@${escapeHtml(c.host)} invited you · ${sharedRoles[c.access]}</small>
-          <div class="invite-actions">${sharedButton('join', 'Join', true, c.id)}
-            ${sharedButton('decline', 'Decline', false, c.id)}</div>` : `
+          <div class="invite-actions">${sharedButton('decline', 'Decline', false, c.id)}
+            ${sharedButton('join', 'Join', true, c.id)}</div>` : `
           <small>${c.title ? `Updated: ${escapeHtml(c.title)} · ${escapeHtml(formatDate(c.date))}` : 'An assessment was removed'}</small>
           <div class="invite-actions">${sharedButton('open', 'View calendar', false, c.id)}</div>`}
       </div>
@@ -219,7 +219,7 @@ function roleOptions(role) {
 function showPeople() {
   const { name, members } = sharedCurrent;
   sharedScreen('People', `
-    <div class="shared-tools"><h3>Members (${1 + members.filter(m => m.joined).length})</h3>
+    <div class="shared-tools"><h3>Members (${1 + members.length})</h3>
       ${sharedButton('invite-friend', 'Invite friend', true, '', 'user-plus')}</div>
     <div class="shared-member"><span class="friend-avatar">${iconHtml('lucide:crown')}</span><strong>You</strong><span class="shared-role">Host</span></div>
     ${members.map(m => {
@@ -471,7 +471,7 @@ function updateCopyButton(select) {
   button.textContent = duplicate ? 'Already added' : 'Add to planner';
 }
 
-async function sharedTask(work, message, key = '') {
+async function sharedTask(work, message, key = '', invalid = 'Check the details and due date.') {
   const user = cloudState.user;
   if (!user || !cloudState.cloudReady) return;
   const status = sharedDialog.open ? sharedStatus : noticeStatus;
@@ -495,7 +495,7 @@ async function sharedTask(work, message, key = '') {
         sharedScreen('Shared calendars', sharedEmpty('lock', 'Access changed', 'Refresh to see your available calendars.', sharedButton('retry', 'Refresh', false, '', 'refresh-cw')));
       }
     } else {
-      status.textContent = error.code === 400 ? 'Check the details and due date.' :
+      status.textContent = error.code === 400 ? invalid :
         key ? 'Could not confirm the change. Check the calendar before trying again.' : 'Could not load calendars. Try again.';
     }
   } finally {
@@ -505,7 +505,7 @@ async function sharedTask(work, message, key = '') {
   }
 }
 
-async function afterSharedChange(current, id, action) {
+async function afterSharedChange(current, id, action, body = {}) {
   if (!current()) return refreshCalendars();
   if (['delete', 'leave'].includes(action)) sharedCurrent = null;
   try {
@@ -514,15 +514,34 @@ async function afterSharedChange(current, id, action) {
     if (!current()) return;
     if (!list) throw new Error('Refresh failed');
     if (action === 'decline') {
-      if (sharedDialog.open) showSharedList();
+      if (sharedDialog.open) return showSharedList();
+      noticeStatus.textContent = 'Invitation declined.';
+      if (noticePanel.matches(':popover-open')) {
+        (calendarInbox.querySelector('[data-shared]') || noticePanel.querySelector('.icon-button')).focus();
+      }
       return;
     }
     if (['delete', 'leave'].includes(action)) return showSharedList();
     if (!list.some(c => c.id === id && c.role === detail.role)) return showSharedList();
     if (['invite', 'permission', 'remove'].includes(action) && detail.role === 'host') {
+      const scroll = sharedContent.scrollTop;
+      const index = action === 'remove' ? sharedCurrent.members.findIndex(m => m.friendship === body.friendship) : -1;
+      const removed = action === 'remove' ? sharedCurrent.members[index]?.username : '';
+      const updated = action === 'permission' ? detail.members.find(m => m.friendship === body.friendship)?.username : '';
       sharedCurrent = detail;
       showPeople();
-      if (action === 'invite') sharedStatus.textContent = 'Invitation sent.';
+      if (action === 'invite') {
+        sharedStatus.textContent = 'Invitation sent.';
+      } else {
+        sharedStatus.textContent = action === 'permission' ? `Access updated for @${updated}.` : `@${removed} removed.`;
+        requestAnimationFrame(() => {
+          sharedContent.scrollTop = scroll;
+          const next = action === 'permission'
+            ? sharedContent.querySelector(`select[data-permission="${CSS.escape(body.friendship)}"] + .choice-button`)
+            : sharedContent.querySelectorAll('.shared-member .choice-button')[index] || sharedContent.querySelector('[data-shared="invite-friend"]');
+          next?.focus({ preventScroll: true });
+        });
+      }
     } else {
       if (action === 'save') sharedView = { filter: '', past: false, range: '', expanded: false };
       showSharedDetail(detail);
@@ -552,7 +571,7 @@ function changeShared(body, id = sharedCurrent.id) {
       sharedStatus.textContent = 'The people on this calendar changed. Check the refreshed list.';
       return;
     }
-    if (active()) await afterSharedChange(current, id, body.action);
+    if (active()) await afterSharedChange(current, id, body.action, body);
   }, 'Saving changes…', id);
 }
 
@@ -702,7 +721,7 @@ sharedContent.onsubmit = event => {
   if (action === 'create') return sharedTask(async (current, active) => {
     const { id } = await backend.calendars.create(body.name);
     if (active()) await afterSharedChange(current, id, action);
-  }, 'Creating calendar…', 'create');
+  }, 'Creating calendar…', 'create', 'Check the calendar name.');
   if (action === 'save') {
     body.subject = calendarSubjectName(body.subject);
     body.item = form.dataset.id || null;
