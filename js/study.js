@@ -19,6 +19,7 @@ const study = (() => {
   let journal, sending, retryTimer, pendingTimer, noticeTimer, syncNotice = '', failures = 0;
   let revision = 0;
   let view = 'focus';
+  let creating = false, manageId = '';
   let visible = false;
   let offset = 0;
   let mode = 'pomodoro', minutes = 30, subjectId = '', assessmentId = '', circleId = '';
@@ -57,6 +58,8 @@ const study = (() => {
     offset = breakEnd = retryAfter = 0;
     subjectId = assessmentId = circleId = notice = '';
     view = 'focus';
+    creating = false;
+    manageId = '';
     zen.close();
     join.close('cancel');
     delete join.dataset.user;
@@ -423,44 +426,148 @@ const study = (() => {
         </div>`).join('') || `<p>${memberCircles().length ? 'No friends are sharing a session right now.' : 'Study alongside friends in a private circle.'}</p>`}`;
   }
 
+  const circleGlyphs = ['book-open', 'flask-conical', 'graduation-cap', 'atom', 'music', 'palette',
+    'globe', 'brain', 'leaf', 'coffee', 'library', 'code', 'calculator', 'languages', 'compass',
+    'dumbbell', 'pen-tool', 'camera'];
+
+  const circleThemes = [
+    ['library', 'library'], ['book', 'book-open'], ['read', 'book-open'], ['english', 'book-open'],
+    ['physic', 'atom'], ['chem', 'flask-conical'], ['biolog', 'leaf'], ['math', 'calculator'],
+    ['art', 'palette'], ['music', 'music'], ['band', 'music'], ['code', 'code'], ['comput', 'code'],
+    ['language', 'languages'], ['history', 'library'], ['geo', 'globe'], ['world', 'globe'],
+    ['school', 'graduation-cap'], ['exam', 'graduation-cap'], ['revis', 'brain'], ['study', 'brain'],
+    ['cafe', 'coffee'], ['coffee', 'coffee'], ['gym', 'dumbbell'], ['sport', 'dumbbell'],
+    ['photo', 'camera'], ['design', 'pen-tool'], ['drama', 'palette'], ['debate', 'compass'],
+  ];
+
+  function circleIdentity(circle) {
+    let hash = 17;
+    for (const ch of `${circle.name}:${circle.id}`) hash = (Math.imul(hash, 31) + ch.codePointAt(0)) >>> 0;
+    const name = circle.name.toLowerCase();
+    const match = circleThemes.find(([word]) => name.includes(word));
+    return { glyph: match ? match[1] : circleGlyphs[hash % circleGlyphs.length], hue: hash % 360 };
+  }
+
+  function circlePeople(circle, liveCount) {
+    const shown = circle.members.slice(0, 4);
+    const extra = circle.members.length - shown.length;
+    const invited = circle.members.filter(m => m.status === 'pending').length;
+    const accepted = circle.members.filter(m => m.status !== 'pending').length;
+    const names = circle.members.map(m => m.name || m.id).join(', ');
+    return `<div class="circle-people">
+      <div class="circle-stack" role="group" aria-label="Members: ${escapeAttr(names || 'None yet')}">
+        ${shown.map(m => `<span class="circle-stack-avatar${m.status === 'pending' ? ' is-pending' : ''}" aria-hidden="true">${m.status === 'pending' ? icon('mail') : escapeHtml(usernameInitials(m.name || m.id))}</span>`).join('')}
+        ${extra > 0 ? `<span class="circle-stack-avatar is-extra" aria-hidden="true">+${extra}</span>` : ''}
+      </div>
+      <div class="circle-people-meta">
+        <strong>${accepted} ${accepted === 1 ? 'member' : 'members'}</strong>
+        ${invited ? `<small>${invited} invited</small>` : liveCount ? `<small class="is-live">${liveCount} studying now</small>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function circleCard(c) {
+    const owner = c.ownerId === data.userId;
+    const open = owner && manageId === c.id;
+    const choices = owner ? friends.friends.filter(f => !c.members.some(m => m.id === f.username)) : [];
+    const liveCount = data.live.filter(p => p.circleId === c.id && !expired(p)).length;
+    const { glyph, hue } = circleIdentity(c);
+    const drawerId = `circle-manage-${c.id}`;
+    return `<article class="study-circle${open ? ' is-managing' : ''}" data-circle="${escapeAttr(c.id)}" style="--circle-hue:${hue}">
+      <header class="circle-head">
+        <span class="circle-mark" aria-hidden="true">${icon(glyph)}</span>
+        <div class="circle-name">
+          <h4>${escapeHtml(c.name)}</h4>
+          <p>${owner ? 'Private study circle' : `Owned by @${escapeHtml(c.ownerId)}`}</p>
+        </div>
+        <span class="circle-role${owner ? ' is-owner' : ''}">${owner ? `${icon('crown')}Owner` : `${icon('users')}Member`}</span>
+      </header>
+      ${circlePeople(c, liveCount)}
+      <div class="circle-actions">
+        ${!active() ? button('alongside', 'Study together', 'timer', c.id, 'primary-button circle-study') : ''}
+        ${owner ? `<button type="button" class="ghost-button circle-manage" data-study="manage" value="${escapeAttr(c.id)}" aria-expanded="${open}" aria-controls="${escapeAttr(drawerId)}">${icon('settings-2')}Manage${icon('chevron-down')}</button>`
+          : button('leave', 'Leave', 'log-out')}
+      </div>
+      ${owner ? `<div class="circle-drawer" id="${escapeAttr(drawerId)}" ${open ? '' : 'hidden'}>
+        ${choices.length ? `<div class="study-row study-invite">
+          <div class="circle-invite-field">${picker('friend', 'Invite a friend',
+            [['', 'Choose a friend to invite'], ...choices.map(f => [f.friendship, `${f.name || f.username} (@${f.username})`])])}</div>
+          <button type="button" class="primary-button" data-study="invite" disabled>${icon('user-plus')}Invite</button>
+        </div>` : `<div class="circle-all-in"><p>${friends.friends.length ? 'Everyone you’re friends with is already here.' : 'Add friends to invite them to this circle.'}</p>
+          ${button('friends', friends.friends.length ? 'Manage friends' : 'Find friends', 'users')}</div>`}
+        <ul class="circle-roster">
+          ${c.members.map(m => `<li class="circle-member">
+            <span class="study-avatar" aria-hidden="true">${escapeHtml(usernameInitials(m.name || m.id))}</span>
+            <div><strong>${escapeHtml(m.name || m.id)}</strong><small>@${escapeHtml(m.id)}</small></div>
+            ${m.id === c.ownerId ? '<span class="circle-tag">Owner</span>' : m.status === 'pending' ? '<span class="circle-tag is-pending">Invited</span>' : ''}
+            ${m.id !== data.userId ? button('remove', m.status === 'pending' ? 'Revoke' : 'Remove', '', m.friendship, 'ghost-button circle-remove') : ''}
+          </li>`).join('')}
+        </ul>
+        <div class="circle-danger">${button('delete', 'Delete circle', 'trash-2', '', 'danger-button')}</div>
+      </div>` : ''}
+    </article>`;
+  }
+
+  function circleInviteCard(c) {
+    const { hue } = circleIdentity(c);
+    return `<article class="study-circle study-invitation" data-circle="${escapeAttr(c.id)}" style="--circle-hue:${hue}">
+      <header class="circle-head">
+        <span class="circle-mark" aria-hidden="true">${icon('mail')}</span>
+        <div class="circle-name">
+          <h4>${escapeHtml(c.name)}</h4>
+          <p>@${escapeHtml(c.ownerId)} invited you to join</p>
+        </div>
+        <span class="circle-role is-invite">Invitation</span>
+      </header>
+      <p class="circle-invite-note">Only sessions you choose to share will be visible to this circle.</p>
+      <div class="circle-actions">
+        ${button('decline', 'Decline', 'x')}
+        ${button('accept', 'Accept', 'check', '', 'primary-button')}
+      </div>
+    </article>`;
+  }
+
   function circles() {
     if (!account) return `<div class="study-paper"><h2>Study with friends</h2><p>Sign in to create or join a private circle. Solo sessions stay on this device.</p>
       ${cloudState.enabled ? button('signin', 'Sign in', 'log-in') : ''}</div>`;
     if (!data.userId) return `<div class="study-paper"><h2>Study with friends</h2>
       <p>Choose a username before inviting friends to a circle.</p>${button('profile', 'Set up profile', 'user-plus')}</div>`;
-    return `<div class="study-paper">
-      <div class="study-create">
-        <div><h2>Private circles</h2><p>Only sessions you share are visible to your circle.</p></div>
-        <form id="study-new">
-          <label>${icon('users-round')}<input required maxlength="48" aria-label="Circle name" placeholder="Circle name"></label>
-          ${button('create', 'Create', 'plus', '', 'primary-button')}
-        </form>
-      </div>
-      ${[...data.circles].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map(c => {
-        if (c.status === 'pending') return `<section class="study-circle study-invitation" data-circle="${escapeAttr(c.id)}">
-          <div class="study-row"><span class="study-avatar">${icon('mail')}</span>
-            <div><h3>${escapeHtml(c.name)}</h3><p>@${escapeHtml(c.ownerId)} invited you to join</p></div>
-          </div>
-          <div class="study-row">${button('decline', 'Decline', 'x')}${button('accept', 'Accept', 'check', '', 'primary-button')}</div>
-        </section>`;
-        const owner = c.ownerId === data.userId;
-        const choices = friends.friends.filter(f => !c.members.some(m => m.id === f.username));
-        return `<section class="study-circle" data-circle="${escapeAttr(c.id)}">
-          <div class="study-row"><h3>${escapeHtml(c.name)}</h3>
-          ${owner ? button('delete', 'Delete', 'trash-2') : button('leave', 'Leave', 'log-out')}</div>
-          ${owner && choices.length ? `<div class="study-row study-invite">${picker('friend', 'Invite a friend',
-            [['', 'Choose a friend'], ...choices.map(f => [f.friendship, `${f.name || f.username} (@${f.username})`])])}
-            <button class="primary-button" data-study="invite" disabled>${icon('user-plus')}Invite</button></div>` : ''}
-          ${c.members.map(m => `<div class="study-row study-person">
-            <span class="study-avatar">${escapeHtml(usernameInitials(m.name || m.id))}</span>
-            <div><strong>${escapeHtml(m.name || m.id)}</strong><small>@${escapeHtml(m.id)}${m.id === c.ownerId ? ' · Owner' : m.status === 'pending' ? ' · Invited' : ''}</small></div>
-            ${owner && m.id !== data.userId ? button('remove', m.status === 'pending' ? 'Revoke' : 'Remove', '', m.friendship) : ''}
-          </div>`).join('')}
-          ${!active() ? button('alongside', 'Study with this circle', 'timer', c.id) : ''}
-          </section>`;
-      }).join('')}
-      ${button('friends', 'Manage friends', 'users')}
-    </div>`;
+    const pending = data.circles.filter(c => c.status === 'pending');
+    const mine = data.circles.filter(c => c.status !== 'pending');
+    return `<section class="circles-shell">
+      <header class="circles-head">
+        <div class="circles-title">
+          <h2>Private circles</h2>
+          <p>Small rooms for you and the friends you study with. Only sessions you share are visible inside.</p>
+        </div>
+        <div class="circles-tools">
+          ${button('friends', 'Manage friends', 'users')}
+          <button type="button" class="primary-button" data-study="new-circle" aria-expanded="${creating}" aria-controls="study-new">${icon(creating ? 'x' : 'plus')}${creating ? 'Close' : 'New circle'}</button>
+        </div>
+      </header>
+      ${creating ? `<form id="study-new" class="circle-composer" aria-label="Create a circle">
+        <div class="circle-composer-row">
+          <label><span class="circle-composer-mark" aria-hidden="true">${icon('users-round')}</span><input required maxlength="48" aria-label="Circle name" placeholder="Circle name" autocomplete="off"></label>
+          <button type="submit" class="primary-button">${icon('plus')}Create circle</button>
+          <button type="button" class="ghost-button" data-study="create-cancel">Cancel</button>
+        </div>
+        <p>Pick a name you and your friends will recognise. You can invite people once it exists.</p>
+      </form>` : ''}
+      ${pending.length ? `<section class="circles-group" aria-labelledby="circle-invites-title">
+        <h3 class="circles-group-title" id="circle-invites-title">Invitations<span>${pending.length}</span></h3>
+        <div class="circle-list">${pending.map(circleInviteCard).join('')}</div>
+      </section>` : ''}
+      ${mine.length ? `<section class="circles-group" aria-labelledby="circle-mine-title">
+        <h3 class="circles-group-title" id="circle-mine-title">Your circles<span>${mine.length}</span></h3>
+        <div class="circle-list">${mine.map(circleCard).join('')}</div>
+      </section>` : ''}
+      ${!data.circles.length ? `<section class="circle-empty">
+        <span class="circle-empty-art" aria-hidden="true">${icon('users-round')}</span>
+        <h3>No circles yet</h3>
+        <p>Start a private circle for the friends you revise with. Share a timer when you want company, stay private when you don’t.</p>
+        <button type="button" class="primary-button" data-study="new-circle">${icon('plus')}Create a circle</button>
+      </section>` : ''}
+    </section>`;
   }
 
   function render() {
@@ -480,8 +587,11 @@ const study = (() => {
         renderLive();
       } else if (view === 'circles') {
         const draft = panel.querySelector('#study-new input')?.value;
+        const typing = document.activeElement?.matches('#study-new input');
         panel.innerHTML = `<section id="study-live"></section>${circles()}`;
-        if (draft && panel.querySelector('#study-new input')) panel.querySelector('#study-new input').value = draft;
+        const field = panel.querySelector('#study-new input');
+        if (draft && field) field.value = draft;
+        if (typing && field) field.focus({ preventScroll: true });
         renderLive();
       } else if (data.history) renderStudyInsights(panel, { ...data, now: now() }, goal => request({ action: 'goal', goal }));
       else panel.innerHTML = `<p>${!navigator.onLine || syncNotice ? 'Reconnect to load your study history.' : 'Loading study history…'}</p>`;
@@ -563,9 +673,26 @@ const study = (() => {
     if (target.dataset.panel || action === 'circles') {
       view = target.dataset.panel || 'circles';
       notice = '';
+      creating = false;
+      manageId = '';
       render();
       if (view === 'insights' && account) request();
       if (view === 'circles' && account) loadFriends({ quiet: true });
+    } else if (action === 'new-circle') {
+      creating = !creating;
+      render();
+      queueMicrotask(() => {
+        const field = panel.querySelector('#study-new input');
+        (field || panel.querySelector('[data-study="new-circle"]'))?.focus({ preventScroll: true });
+      });
+    } else if (action === 'create-cancel') {
+      creating = false;
+      render();
+      panel.querySelector('[data-study="new-circle"]')?.focus({ preventScroll: true });
+    } else if (action === 'manage') {
+      manageId = manageId === value ? '' : value;
+      render();
+      panel.querySelector(`[data-study="manage"][value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
     } else if (action === 'retry') request();
     else if (action === 'signin') handleAuthAction();
     else if (action === 'profile') openProfileEditor({ required: true });
@@ -582,6 +709,7 @@ const study = (() => {
     } else if (action === 'alongside') {
       circleId = value;
       view = 'focus';
+      manageId = '';
       render();
       root.scrollIntoView({ block: 'start' });
     } else if (action === 'start') {
@@ -615,7 +743,7 @@ const study = (() => {
     } else if (action === 'accept' || action === 'decline') await request({ action, circleId: id });
     else if (['delete', 'leave', 'remove'].includes(action)) {
       const verb = target.textContent.trim();
-      if (await showConfirm({ title: `${verb} ${action === 'remove' ? 'access' : 'circle'}?`,
+      if (await showConfirm({ title: action === 'remove' ? `${verb} access?` : `${verb}?`,
         message: 'This ends access to shared timers. Personal study history stays private.', confirmLabel: verb, danger: true })
         && circle.isConnected) await request({ action, circleId: id, friendship: value || undefined });
     }
@@ -630,6 +758,7 @@ const study = (() => {
     const name = event.target.querySelector('input').value.trim();
     if (name) {
       event.target.reset();
+      creating = false;
       request({ action: 'create', name });
     }
   });
