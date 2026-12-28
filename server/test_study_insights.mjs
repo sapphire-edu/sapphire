@@ -58,6 +58,9 @@ test('a streak continues through yesterday but expires after a missed day', () =
   const heatmap = a.studyActivityHtml(current);
   assert.equal(heatmap.match(/<button/g).length, 365);
   assert.equal(heatmap.match(/tabindex="0"/g).length, 1);
+  assert.equal(heatmap.match(/aria-pressed="true"/g).length, 1);
+  assert.match(heatmap, /aria-label="[^"]+ 2026: /);
+  assert.match(heatmap, /<h2>Past year<\/h2>/);
   assert.match(heatmap, /4 days studied/);
 });
 
@@ -81,6 +84,8 @@ test('deadlines use this week’s subject time; actual marks use only explicitly
   assert.match(html, /25m this week/);
   assert.match(html, />0m this week/);
   assert.match(html, /Next &lt;test&gt;/);
+  assert.match(html, /data-insight-mark="m"/);
+  assert.match(html, /data-insight-upcoming="/);
   assert.match(html, />0%</);
   assert.doesNotMatch(html, /Past|<test>/);
   assert.equal(html.match(/>Test</g).length, 1);
@@ -97,4 +102,14 @@ test('empty histories and removed subjects retain useful labels without adding m
   const day = a.studyWeekHtml(summary, summary.today);
   assert.match(day, /&lt;removed&gt;/);
   assert.match(day, /45s/);
+});
+
+test('week reset exposes its action and section headings start at h2', () => {
+  const a = app();
+  const now = Date.parse('2026-05-06T01:00:00Z');
+  const summary = a.studySummary([segment('2026-05-06', 900)], [], now);
+  const html = a.studyWeekHtml(summary, summary.today);
+  assert.match(html, /aria-label="Show all of this week"/);
+  assert.match(html, /<h2>This week<\/h2>/);
+  assert.match(html, /<h2>By subject<\/h2>/);
 });
