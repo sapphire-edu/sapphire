@@ -334,7 +334,7 @@ function wrappedScatter(stats) {
   const width = 1000;
   const height = 260;
   const values = stats.assessments.map((assessment) => assessment.pct);
-  const plotPad = { left: 58, right: 18, top: 22, bottom: 18 };
+  const plotPad = { left: 58, right: 190, top: 22, bottom: 18 };
   const floor = Math.max(0, Math.floor((Math.min(...values) - 4) / 5) * 5);
   const ceiling = Math.min(100, Math.ceil((Math.max(...values) + 4) / 5) * 5);
   const spread = Math.max(10, ceiling - floor);
@@ -355,7 +355,7 @@ function wrappedScatter(stats) {
       seen.set(key, overlap + 1);
       const ring = overlap ? Math.ceil(overlap / 2) * 4.5 : 0;
       const angle = overlap * 2.4;
-      const cx = (baseX + Math.cos(angle) * ring).toFixed(1);
+      const cx = Math.min(width - plotPad.right - 8, Math.max(plotPad.left + 8, baseX + Math.cos(angle) * ring)).toFixed(1);
       const cy = (baseY + Math.sin(angle) * ring).toFixed(1);
       return `<circle class="w-dot" style="--i:${index}" cx="${cx}" cy="${cy}" r="7.5" fill="${safeColor(assessment.subjectColor)}" />`;
     })
@@ -394,7 +394,7 @@ function wrappedScatter(stats) {
       )} percent.">
         ${ticks}
         <line class="w-scatter-rule" x1="${plotPad.left}" x2="${width - plotPad.right}" y1="${averageY}" y2="${averageY}" />
-        <text class="w-scatter-avg-label" x="${width - plotPad.right}" y="${Number(averageY) - 10}" text-anchor="end">average ${wrappedNumber(
+        <text class="w-scatter-avg-label" x="${width - plotPad.right + 14}" y="${averageY}" dominant-baseline="middle">average ${wrappedNumber(
           stats.overall
         )}%</text>
         ${dots}
