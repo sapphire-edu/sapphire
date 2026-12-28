@@ -140,7 +140,8 @@ CREATE TABLE IF NOT EXISTS calendar_items (
     due TEXT NOT NULL,
     weight REAL,
     revision INTEGER NOT NULL,
-    removed INTEGER NOT NULL DEFAULT 0
+    removed INTEGER NOT NULL DEFAULT 0,
+    date_revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS calendar_revision ON calendar_items(calendar,revision DESC);
 
@@ -160,4 +161,4 @@ CREATE VIEW IF NOT EXISTS visible_calendar_items AS
         AND max(f.requester,f.addressee)=max(a.viewer,i.writer)
     );
 
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;

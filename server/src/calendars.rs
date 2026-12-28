@@ -95,7 +95,11 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Vec<
     app.db
         .run(move |db| {
             let mut query = db.prepare_cached(
-                "SELECT c.id,c.name,p.username,a.role,m.role,latest.revision,latest.title,latest.due
+                "SELECT c.id,c.name,p.username,a.role,m.role,latest.revision,latest.title,latest.due,
+                (SELECT json_group_array(json_object('id',i.id,'date',i.due,'revision',i.date_revision)
+                                          ORDER BY i.date_revision DESC)
+                 FROM visible_calendar_items i
+                 WHERE i.calendar=c.id AND i.viewer=?1 AND i.removed=0 AND i.date_revision>0)
              FROM calendar_access a JOIN calendars c ON c.id=a.calendar
              JOIN profiles p ON p.user_id=c.host
              LEFT JOIN calendar_members m ON m.calendar=c.id AND m.member=?1
@@ -106,12 +110,18 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Vec<
              WHERE a.viewer=?1 ORDER BY c.name,c.id",
             )?;
             let rows = query.query_map([user.id], |r| {
-                Ok(json!({
+                let mut calendar = json!({
                     "id":r.get::<_,String>(0)?, "name":r.get::<_,String>(1)?,
                     "host":r.get::<_,String>(2)?, "role":r.get::<_,String>(3)?,
                     "access":r.get::<_,Option<String>>(4)?, "revision":r.get::<_,Option<i64>>(5)?,
                     "title":r.get::<_,Option<String>>(6)?, "date":r.get::<_,Option<String>>(7)?
-                }))
+                });
+                let dates: Value = serde_json::from_str(&r.get::<_, String>(8)?)
+                    .map_err(|e| rusqlite::Error::FromSqlConversionFailure(8, rusqlite::types::Type::Text, Box::new(e)))?;
+                if dates.as_array().is_some_and(|items| !items.is_empty()) {
+                    calendar["dateChanges"] = dates;
+                }
+                Ok(calendar)
             })?;
             Ok(Json(rows.collect::<rusqlite::Result<_>>()?))
         })
@@ -139,11 +149,11 @@ pub(crate) async fn detail(
             })))?.collect::<rusqlite::Result<_>>()?;
         }
         let mut query = tx.prepare(
-            "SELECT id,title,subject,due,weight FROM visible_calendar_items
+            "SELECT id,title,subject,due,weight,date_revision FROM visible_calendar_items
              WHERE calendar=?1 AND viewer=?2 AND removed=0 ORDER BY due,title,id")?;
         let items = query.query_map([&id,&user.id], |r| Ok(json!({
             "id":r.get::<_,String>(0)?, "title":r.get::<_,String>(1)?, "subject":r.get::<_,String>(2)?,
-            "date":r.get::<_,String>(3)?, "weight":r.get::<_,Option<f64>>(4)?
+            "date":r.get::<_,String>(3)?, "weight":r.get::<_,Option<f64>>(4)?, "dateRevision":r.get::<_,i64>(5)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(Json(json!({"id":id,"name":name,"role":access,"members":members,"items":items})))
     }).await
@@ -190,7 +200,8 @@ pub(crate) async fn change(
                 }
                 let revision = next_revision(&tx,&id)?;
                 if let Some(item) = item {
-                    tx.execute("UPDATE calendar_items SET writer=?2,title=?3,subject=?4,due=?5,weight=?6,revision=?7
+                    tx.execute("UPDATE calendar_items SET writer=?2,title=?3,subject=?4,due=?5,weight=?6,revision=?7,
+                        date_revision=CASE WHEN due<>?5 THEN ?7 ELSE date_revision END
                         WHERE id=?8 AND removed=0 AND id IN (SELECT id FROM visible_calendar_items WHERE calendar=?1 AND viewer=?2)",
                         params![id,user.id,title.trim(),subject.trim(),date,weight,revision,item])?
                 } else {

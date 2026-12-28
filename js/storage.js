@@ -170,6 +170,7 @@ function normalizeSubjects(sourceSubjects, todayValue) {
           date,
           notes: item.notes || '',
           createdAt,
+          ...(Number.isSafeInteger(item.sharedDateRevision) ? { sharedDateRevision: item.sharedDateRevision } : {}),
           ...(item.importKey ? { importKey: String(item.importKey) } : {}),
           ...(item.importedDate ? { importedDate: String(item.importedDate) } : {}),
           ...(item.importedName ? { importedName: String(item.importedName) } : {}),

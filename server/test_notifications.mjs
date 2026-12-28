@@ -557,6 +557,78 @@ async function checkPhone(page, origin) {
   })()`);
 }
 
+async function checkPlannerDates(page) {
+  await page.evaluate(`(async () => {
+    const subject = state.data.subjects[1];
+    const copy = subject.upcoming[1];
+    delete copy.sharedDateRevision;
+    Object.assign(copy, {name:'My draft', notes:'Private', weight:17, date:'2099-03-05'});
+    const unrelated = {...copy, id:'unlinked'};
+    subject.upcoming.push(unrelated);
+    const button = () => calendarInbox.querySelector('[data-shared=update-date]');
+    if (button()) throw Error('Title edit offered a date change');
+    sharedFixture = {...sharedFixture, revision:3, dateChanges:[{id:'first', revision:3, date:'2099-03-12'}]};
+    await refreshCalendars();
+    if (!calendarInbox.textContent.includes('5 Mar → 12 Mar') || copy.date !== '2099-03-05')
+      throw Error('Legacy copy not offered the right dates');
+    calendarInbox.querySelector('[data-shared=keep-date]').click();
+  })()`);
+  await page.waitFor('date kept', 'noticeStatus.textContent.includes("kept")');
+  await page.evaluate(`(async () => {
+    state.data = normalizeData(JSON.parse(localStorage.getItem('${STORAGE_KEY}')));
+    const subject = state.data.subjects[1];
+    const copy = subject.upcoming.find(item => item.id === 'shared-first');
+    const button = () => calendarInbox.querySelector('[data-shared=update-date]');
+    sharedFixture = {...sharedFixture, revision:4, title:'Renamed'};
+    await refreshCalendars();
+    if (button() || copy.date !== '2099-03-05') throw Error('Keep did not survive reload and title edit');
+    noticePanel.hidePopover();
+    openUpcomingEditor(subject.id, copy.id);
+    const fields = elements.upcomingForm.elements;
+    fields.upcomingName.value = 'My report';
+    fields.upcomingDate.value = '2099-03-07';
+    fields.upcomingNotes.value = 'Keep my notes';
+    fields.upcomingWeight.value = '12';
+    fields.subjectId.value = state.data.subjects[0].id;
+    elements.upcomingForm.requestSubmit();
+    const moved = state.data.subjects[0].upcoming.find(item => item.id === copy.id);
+    if (moved?.sharedDateRevision !== 3 || moved.name !== 'My report' || moved.notes !== 'Keep my notes' ||
+        moved.weight !== 12 || moved.date !== '2099-03-07') throw Error('Local edit lost copied data');
+    noticeBell.click();
+  })()`);
+  await page.waitFor('edited copy', 'noticePanel.matches(":popover-open") && !calendarInbox.querySelector("[data-shared=update-date]")');
+  await page.evaluate(`(async () => {
+    const copy = state.data.subjects[0].upcoming.find(item => item.id === 'shared-first');
+    const button = () => calendarInbox.querySelector('[data-shared=update-date]');
+    const change = (revision, date) => {
+      sharedFixture = {...sharedFixture, revision, date, dateChanges:[{id:'first', revision, date}]};
+    };
+    change(5, '2099-03-19');
+    await refreshCalendars();
+    change(6, '2099-03-12');
+    await resolvePlannerDate(button().value, true);
+    if (!button() || copy.date !== '2099-03-07') throw Error('Stale date accepted');
+    const current = sharedFixture;
+    for (const list of [[], [{...current, dateChanges:[]}], [{...current, role:'pending'}]]) {
+      backend.calendars.list = async () => list;
+      await resolvePlannerDate(button().value, true);
+      if (button() || copy.date !== '2099-03-07') throw Error('Unavailable assessment changed planner');
+      backend.calendars.list = async () => [sharedFixture];
+      await refreshCalendars();
+    }
+    const before = structuredClone(state.data.subjects);
+    Object.assign(before[0].upcoming.find(item => item.id === copy.id), {date:'2099-03-12', sharedDateRevision:6});
+    button().click();
+    window.expectedPlanner = before;
+  })()`);
+  await page.waitFor('planner updated', 'noticeStatus.textContent.includes("Planner date updated")');
+  await page.evaluate(`(() => {
+    const saved = JSON.parse(localStorage.getItem('${STORAGE_KEY}'));
+    if (JSON.stringify(saved.subjects) !== JSON.stringify(expectedPlanner) ||
+        calendarInbox.querySelector('[data-shared=update-date]')) throw Error('Wrong planner mutation');
+  })()`);
+}
+
 async function run({ chromium, debug, keep }) {
   const server = await startServer();
   const { port } = server.address();
@@ -735,6 +807,7 @@ async function run({ chromium, debug, keep }) {
       problems.push(`expected 2 saved subjects, rendered ${state.names.length} and stored ${storedSubjects.length}`);
     }
 
+    await checkPlannerDates(page);
     await page.evaluate(`(async () => {
       requests = [{ username: 'casey' }];
       offers = [{ id: 'late', sender: 'jordan', title: 'Private invite', subject: 'Science', date: schoolDate() }];
