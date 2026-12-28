@@ -227,6 +227,15 @@ function hideChartTooltip() {
   elements.chartTooltip.setAttribute('aria-hidden', 'true');
 }
 
+function chartPointTooltip(point) {
+  return point.label ? `${point.label} · ${point.value.toFixed(1)}%` : `${point.value.toFixed(1)}%`;
+}
+
+function showChartPoint(canvas, point) {
+  const rect = canvas.getBoundingClientRect();
+  showChartTooltip(chartPointTooltip(point), rect.left + point.x, rect.top + point.y);
+}
+
 function bindChartHover(canvas) {
   if (!canvas || canvas.dataset.hoverBound) return;
   canvas.dataset.hoverBound = 'true';
@@ -239,17 +248,40 @@ function bindChartHover(canvas) {
     }
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
-    const nearest = points.reduce((best, point) => {
-      const bestDiff = Math.abs(best.x - x);
-      const nextDiff = Math.abs(point.x - x);
-      return nextDiff < bestDiff ? point : best;
-    });
-
-    const label = nearest.label ? `${nearest.label} · ${nearest.value.toFixed(1)}%` : `${nearest.value.toFixed(1)}%`;
-    showChartTooltip(label, rect.left + nearest.x, rect.top + nearest.y);
+    const nearestIndex = points.reduce((best, point, index) =>
+      Math.abs(point.x - x) < Math.abs(points[best].x - x) ? index : best, 0);
+    canvas._chartIndex = nearestIndex;
+    showChartPoint(canvas, points[nearestIndex]);
   });
 
   canvas.addEventListener('mouseleave', () => {
+    hideChartTooltip();
+  });
+
+  // Keyboard and screen-reader users can step through each point with the arrow keys.
+  canvas.addEventListener('keydown', (event) => {
+    const points = canvas._chartPoints;
+    if (!points || points.length === 0) return;
+    let index = Number.isInteger(canvas._chartIndex) ? canvas._chartIndex : points.length - 1;
+    if (event.key === 'ArrowLeft') index = Math.max(0, index - 1);
+    else if (event.key === 'ArrowRight') index = Math.min(points.length - 1, index + 1);
+    else if (event.key === 'Home') index = 0;
+    else if (event.key === 'End') index = points.length - 1;
+    else return;
+    event.preventDefault();
+    canvas._chartIndex = index;
+    showChartPoint(canvas, points[index]);
+  });
+
+  canvas.addEventListener('focus', () => {
+    const points = canvas._chartPoints;
+    if (!points || points.length === 0) return;
+    canvas._chartIndex = Number.isInteger(canvas._chartIndex) ? canvas._chartIndex : points.length - 1;
+    showChartPoint(canvas, points[canvas._chartIndex]);
+  });
+
+  canvas.addEventListener('blur', () => {
+    canvas._chartIndex = null;
     hideChartTooltip();
   });
 }

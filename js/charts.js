@@ -221,6 +221,27 @@ function chartFont(size) {
   return `${size}px "Space Grotesk", sans-serif`;
 }
 
+function configureChartA11y(canvas, label, points, emptyText) {
+  canvas.setAttribute('role', 'img');
+  if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = 0;
+  const title = label || 'Mark history';
+  const values = (points || []).filter((point) => Number.isFinite(point.value));
+  if (!values.length) {
+    canvas.setAttribute('aria-label', `${title}: ${emptyText || 'No marks yet'}`);
+    return;
+  }
+  const first = values[0];
+  const last = values[values.length - 1];
+  const highest = Math.max(...values.map((point) => point.value));
+  const lowest = Math.min(...values.map((point) => point.value));
+  const from = first.label ? `${first.value.toFixed(1)}% (${first.label})` : `${first.value.toFixed(1)}%`;
+  const to = last.label ? `${last.value.toFixed(1)}% (${last.label})` : `${last.value.toFixed(1)}%`;
+  canvas.setAttribute(
+    'aria-label',
+    `${title}. ${values.length} mark${values.length === 1 ? '' : 's'}, from ${from} to ${to}. Highest ${highest.toFixed(1)}%, lowest ${lowest.toFixed(1)}%. Use the left and right arrow keys to step through each mark.`
+  );
+}
+
 function drawLineChart(canvas, points, options = {}) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -254,6 +275,7 @@ function drawLineChart(canvas, points, options = {}) {
   if (!hasPlottableValues && v2) {
     if (!compact) drawV2EmptyChart(ctx, width, height, v2Colors, options.emptyText);
     canvas._chartPoints = [];
+    if (!compact) configureChartA11y(canvas, options.chartLabel, [], options.emptyText);
     bindChartHover(canvas);
     return;
   }
@@ -267,6 +289,7 @@ function drawLineChart(canvas, points, options = {}) {
       showAxis,
     });
     canvas._chartPoints = [];
+    if (!compact) configureChartA11y(canvas, options.chartLabel, [], options.emptyText);
     bindChartHover(canvas);
     return;
   }
@@ -384,6 +407,7 @@ function drawLineChart(canvas, points, options = {}) {
     ctx.lineTo(width - paddingRight, paddingTop);
     ctx.stroke();
     canvas._chartPoints = [];
+    if (!compact) configureChartA11y(canvas, options.chartLabel, [], options.emptyText);
     bindChartHover(canvas);
     return;
   }
@@ -453,6 +477,7 @@ function drawLineChart(canvas, points, options = {}) {
   }
 
   canvas._chartPoints = drawablePoints;
+  if (!compact) configureChartA11y(canvas, options.chartLabel, drawablePoints);
   bindChartHover(canvas);
 }
 

@@ -39,7 +39,11 @@ function renderV2Stats({ overallAverage, overallGrade, assessmentCount, topSubje
       latest
         ? `${subjectMarkHtml(latest.subjectIcon, latest.subjectName, latest.subjectColor, 'v2-stat-mark')}${escapeHtml(latest.name)}`
         : '—',
-      latest ? `${latestPercent.toFixed(1)}% · ${escapeHtml(latest.subjectName)} · ${formatDate(latest.date)}` : 'Nothing logged yet',
+      latest
+        ? latestPercent === null
+          ? `Not graded yet · ${escapeHtml(latest.subjectName)} · ${formatDate(latest.date)}`
+          : `${latestPercent.toFixed(1)}% · ${escapeHtml(latest.subjectName)} · ${formatDate(latest.date)}`
+        : 'Nothing logged yet',
       ' v2-stat--text'
     ),
   ].join('');
@@ -464,6 +468,7 @@ function renderAnalyticsTermsV2() {
   };
 
   container.innerHTML = `
+    <div class="an-terms-scroll-wrap">
     <div class="an-terms-scroll">
       <table class="an-terms-table${view === 'semester' ? ' is-semesters' : ''}">
         <thead>
@@ -499,11 +504,44 @@ function renderAnalyticsTermsV2() {
         </tbody>
       </table>
     </div>
+    </div>
     <p class="an-terms-note">
       ${iconHtml('lucide:info', '')}
       <span>Marks fill each subject's usual tasks per term in order, because dates are often entered late${reordered ? ` (${reordered} mark${reordered === 1 ? '' : 's'} sit${reordered === 1 ? 's' : ''} in a different term from ${reordered === 1 ? 'its' : 'their'} date)` : ''}. To move one, edit the mark and set its Term.</span>
     </p>
   `;
+  bindTermsScrollCue(container);
+}
+
+// On phones the term table scrolls sideways. Start with the current term in view and fade the
+// edge that still has terms behind it, so nothing is hidden without a cue.
+function bindTermsScrollCue(container) {
+  const wrap = container.querySelector('.an-terms-scroll-wrap');
+  const scroller = container.querySelector('.an-terms-scroll');
+  if (!wrap || !scroller) return;
+  const update = () => {
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    wrap.classList.toggle('can-scroll-left', scroller.scrollLeft > 2);
+    wrap.classList.toggle('can-scroll-right', max - scroller.scrollLeft > 2);
+  };
+  const showCurrent = () => {
+    if (!scroller.clientWidth) return false;
+    const current = scroller.querySelector('thead .is-current');
+    const sticky = scroller.querySelector('tbody tr > :first-child');
+    if (current && scroller.scrollWidth > scroller.clientWidth + 1) {
+      const stickyWidth = sticky ? sticky.getBoundingClientRect().width : 0;
+      scroller.scrollLeft = Math.max(0, current.offsetLeft - stickyWidth - 8);
+    }
+    update();
+    return true;
+  };
+  scroller.addEventListener('scroll', update, { passive: true });
+  if (!showCurrent()) {
+    const retry = () => {
+      if (!showCurrent() && scroller.isConnected) requestAnimationFrame(retry);
+    };
+    requestAnimationFrame(retry);
+  }
 }
 
 // Relative performance: how a mark sits against the rest of its subject, as a z-score (SDs from
@@ -946,7 +984,9 @@ function renderOverallChartV2(sorted, points) {
     const dir = change === null || Math.abs(change) < 0.05 ? 'flat' : change > 0 ? 'up' : 'down';
     const changeText = change === null ? '—' : dir === 'flat' ? '0.0' : `${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}`;
     figure.innerHTML = current
-      ? `<span class="v2-an-figure-value" data-dir="${dir}">${changeText}<span class="v2-stat-unit">${change === null ? '' : '%'}</span></span>
+      ? visible.length === 0
+        ? `<span class="v2-an-figure-value">—</span><span class="v2-an-figure-change">No marks in this range</span>`
+        : `<span class="v2-an-figure-value" data-dir="${dir}">${changeText}<span class="v2-stat-unit">${change === null ? '' : '%'}</span></span>
          <span class="v2-an-figure-change">${change === null ? 'Not enough marks to show a change yet' : `Average ${rangeLabel}`}</span>`
       : '<span class="v2-an-figure-value">—</span><span class="v2-an-figure-change">Add marks to see your trend</span>';
   }
@@ -964,6 +1004,7 @@ function renderOverallChartV2(sorted, points) {
     showAxis: true,
     v2: true,
     emptyText: points.length ? 'No marks in this range' : 'No marks yet',
+    chartLabel: 'Average over time',
   });
 }
 
@@ -981,7 +1022,7 @@ function renderSubjectCharts() {
     const subject = state.data.subjects.find((item) => item.id === subjectId);
     if (!subject) return;
     const points = buildSubjectTimelinePoints(subject.assessments);
-    drawLineChart(canvas, points, { stroke: subject.color, showAxis: false });
+    drawLineChart(canvas, points, { stroke: subject.color, showAxis: false, chartLabel: `${subject.name} mark history` });
   });
 }
 

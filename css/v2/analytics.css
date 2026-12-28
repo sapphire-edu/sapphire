@@ -147,6 +147,12 @@
   margin: 0;
 }
 
+:root[data-ui="v2"] .view[data-view="analytics"] .chart-wrap canvas:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 :root[data-ui="v2"] .subjects-chart-section .chart-wrap {
   height: 280px;
 }
@@ -190,11 +196,11 @@
 }
 
 :root[data-ui="v2"] .v2-an-delta[data-dir="up"] {
-  color: var(--grade-a);
+  color: var(--year-up);
 }
 
 :root[data-ui="v2"] .v2-an-delta[data-dir="down"] {
-  color: var(--grade-d);
+  color: var(--year-down);
 }
 
 :root[data-ui="v2"] .v2-an-delta-icon {
@@ -273,17 +279,14 @@
 
 :root[data-ui="v2"] .v2-an-recent-name {
   font-weight: 500;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 :root[data-ui="v2"] .v2-an-recent-meta {
   font-size: 12px;
+  line-height: 1.35;
   color: var(--text-tertiary);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 :root[data-ui="v2"] .v2-an-recent-percent {
@@ -365,7 +368,7 @@
 }
 
 :root[data-ui="v2"] .v2-an-target-text.is-met {
-  color: var(--grade-a);
+  color: var(--year-up);
 }
 
 :root[data-ui="v2"] .v2-an-target-text.is-below {
@@ -740,8 +743,41 @@
   text-align: left;
 }
 
+:root[data-ui="v2"] .an-terms-scroll-wrap {
+  position: relative;
+}
+
 :root[data-ui="v2"] .an-terms-scroll {
   overflow-x: auto;
+}
+
+/* Edge fades appear only while there are more terms offscreen. */
+:root[data-ui="v2"] .an-terms-scroll-wrap::before,
+:root[data-ui="v2"] .an-terms-scroll-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+:root[data-ui="v2"] .an-terms-scroll-wrap::before {
+  left: 0;
+  background: linear-gradient(to right, var(--card-surface), transparent);
+}
+
+:root[data-ui="v2"] .an-terms-scroll-wrap::after {
+  right: 0;
+  background: linear-gradient(to left, var(--card-surface), transparent);
+}
+
+:root[data-ui="v2"] .an-terms-scroll-wrap.can-scroll-left::before,
+:root[data-ui="v2"] .an-terms-scroll-wrap.can-scroll-right::after {
+  opacity: 1;
 }
 
 :root[data-ui="v2"] .an-terms-table {
@@ -1366,6 +1402,26 @@
     min-width: 560px;
   }
 
+  :root[data-ui="v2"] .an-terms-table tbody tr > :first-child {
+    height: auto;
+  }
+
+  :root[data-ui="v2"] .an-terms-name {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  :root[data-ui="v2"] .an-terms-name-text {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
   :root[data-ui="v2"] .an-terms-note {
     padding: 12px 16px;
   }
@@ -1374,27 +1430,64 @@
     margin: 16px -16px -16px;
   }
 
-  /* Phones: name and numbers on the first line, the plot full width beneath. */
+  /* Phones: full-width name, full-width plot, then the four numbers beneath. */
   :root[data-ui="v2"] .an-spread-head,
   :root[data-ui="v2"] .an-spread-row {
-    grid-template-columns: minmax(0, 1fr) 36px 36px 40px 34px;
-    gap: 4px 10px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px 8px;
     padding: 10px 16px;
   }
 
   :root[data-ui="v2"] .an-spread-head {
     height: auto;
     padding-block: 8px 6px;
+    grid-template-areas:
+      "subject subject subject subject"
+      "scale scale scale scale"
+      "c1 c2 c3 c4";
   }
 
+  :root[data-ui="v2"] .an-spread-row {
+    grid-template-areas:
+      "name name name name"
+      "plot plot plot plot"
+      "c1 c2 c3 c4";
+  }
+
+  :root[data-ui="v2"] .an-spread-head > :first-child { grid-area: subject; }
+  :root[data-ui="v2"] .an-spread-row .an-spread-name { grid-area: name; }
   :root[data-ui="v2"] .an-spread-plot,
-  :root[data-ui="v2"] .an-spread-head .an-spread-scale {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  :root[data-ui="v2"] .an-spread-head .an-spread-scale { grid-area: scale; }
+  :root[data-ui="v2"] .an-spread-row .an-spread-plot { grid-area: plot; }
+  :root[data-ui="v2"] .an-spread-head > .an-spread-num:nth-child(3),
+  :root[data-ui="v2"] .an-spread-row > .an-spread-num:nth-child(3) { grid-area: c1; justify-self: end; }
+  :root[data-ui="v2"] .an-spread-head > .an-spread-num:nth-child(4),
+  :root[data-ui="v2"] .an-spread-row > .an-spread-num:nth-child(4) { grid-area: c2; justify-self: end; }
+  :root[data-ui="v2"] .an-spread-head > .an-spread-num:nth-child(5),
+  :root[data-ui="v2"] .an-spread-row > .an-spread-num:nth-child(5) { grid-area: c3; justify-self: end; }
+  :root[data-ui="v2"] .an-spread-head > .an-spread-num:nth-child(6),
+  :root[data-ui="v2"] .an-spread-row > .an-spread-num:nth-child(6) { grid-area: c4; justify-self: end; }
+
+  :root[data-ui="v2"] .an-spread-name-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
   }
 
   :root[data-ui="v2"] .an-spread-plot {
     height: 40px;
+  }
+
+  :root[data-ui="v2"] .an-grades {
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+  }
+
+  :root[data-ui="v2"] .an-grade-col {
+    flex: 1 0 32px;
+    min-width: 32px;
+    scroll-snap-align: center;
   }
 
   :root[data-ui="v2"] .an-overall-plot {
@@ -1435,13 +1528,64 @@
   }
 
   :root[data-ui="v2"] .v2-an-subject {
-    grid-template-columns: 36px minmax(0, 1fr) auto 40px;
-    gap: 12px;
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "icon main average grade"
+      "icon target target target";
+    align-items: start;
+    gap: 8px 12px;
     padding: 12px 16px;
   }
 
-  :root[data-ui="v2"] .v2-an-target {
-    display: none;
+  :root[data-ui="v2"] .v2-an-subject > .v2-subject-icon { grid-area: icon; align-self: start; }
+  :root[data-ui="v2"] .v2-an-subject > .v2-subject-main { grid-area: main; }
+  :root[data-ui="v2"] .v2-an-subject > .v2-an-target { grid-area: target; display: grid; }
+  :root[data-ui="v2"] .v2-an-target .v2-subject-progress { display: block; }
+  :root[data-ui="v2"] .v2-an-subject > .v2-an-average { grid-area: average; align-self: center; }
+  :root[data-ui="v2"] .v2-an-subject > .v2-grade { grid-area: grade; align-self: center; }
+
+  :root[data-ui="v2"] .v2-an-subject .v2-subject-name {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  :root[data-ui="v2"] .v2-an-subject .v2-subject-meta {
+    white-space: normal;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  :root[data-ui="v2"] .v2-an-target-text {
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  /* Recent marks: the name gets the full row; z-score sits under the percentage. */
+  :root[data-ui="v2"] .v2-an-recent {
+    grid-template-columns: 16px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "mark main percent grade"
+      "mark main rel grade";
+    align-items: start;
+    gap: 4px 10px;
+  }
+
+  :root[data-ui="v2"] .v2-an-recent > .v2-an-recent-mark { grid-area: mark; align-self: center; }
+  :root[data-ui="v2"] .v2-an-recent-main { grid-area: main; }
+  :root[data-ui="v2"] .v2-an-recent-rel { grid-area: rel; align-self: center; }
+  :root[data-ui="v2"] .v2-an-recent-percent { grid-area: percent; justify-self: end; }
+  :root[data-ui="v2"] .v2-an-recent > .v2-grade { grid-area: grade; align-self: center; }
+
+  :root[data-ui="v2"] .v2-an-recent-title {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    row-gap: 2px;
   }
 
   :root[data-ui="v2"] .an-subjects,
@@ -1661,7 +1805,7 @@
   inset: auto 0 0;
   border-radius: 6px;
   background: color-mix(in srgb, var(--band) 80%, transparent);
-  transition: height 0.3s ease, background 0.15s ease, opacity 0.15s ease;
+  transition: background 0.15s ease, opacity 0.15s ease;
 }
 
 :root[data-ui="v2"] .an-grade-label {
@@ -1742,6 +1886,15 @@
   :root[data-ui="v2"] .an-grades {
     gap: 3px;
     height: 140px;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+
+  :root[data-ui="v2"] .an-grade-col {
+    flex: 1 0 32px;
+    min-width: 32px;
+    scroll-snap-align: center;
   }
 
   :root[data-ui="v2"] .an-grade-col.is-band-start {
