@@ -1,6 +1,43 @@
 // localStorage access and loading, saving and normalizing app data.
 
+const plannerOwnerKey = 'sapphire-planner-owner';
+let plannerOwner = '';
+try {
+  const previous = sessionStorage.getItem(plannerOwnerKey);
+  if (previous && previous === localStorage.getItem(plannerOwnerKey)) plannerOwner = previous;
+} catch {}
+
+function plannerKey(key) {
+  return plannerOwner && [STORAGE_KEY, USER_NAME_KEY, LAST_SYNC_KEY].includes(key)
+    ? `${key}:${plannerOwner}` : key;
+}
+
+function selectPlanner(owner, importLocal = false) {
+  const changed = plannerOwner !== owner;
+  if (changed && !plannerOwner && owner && importLocal && !safeGetItem(`${STORAGE_KEY}:${owner}`)) {
+    for (const key of [STORAGE_KEY, USER_NAME_KEY, LAST_SYNC_KEY]) {
+      const value = safeGetItem(key);
+      if (!value) continue;
+      safeSetItem(`${key}:${owner}`, value);
+      if (safeGetItem(`${key}:${owner}`) !== value) throw new Error('Not enough space for this gradebook.');
+      safeRemoveItem(key);
+    }
+  }
+  plannerOwner = owner;
+  if (owner) safeSetItem(plannerOwnerKey, owner);
+  else safeRemoveItem(plannerOwnerKey);
+  if (!changed) return;
+  clearSyncTimer();
+  clearLeaderboardCache();
+  state.data = loadData();
+  cloudState.lastSyncedAt = loadLastSync();
+  updateGreeting();
+  render();
+  maybeCompleteOnboardingFromCloud();
+}
+
 function safeGetItem(key) {
+  key = plannerKey(key);
   try {
     return localStorage.getItem(key);
   } catch (error) {
@@ -14,6 +51,7 @@ function safeGetItem(key) {
 }
 
 function safeSetItem(key, value) {
+  key = plannerKey(key);
   try {
     localStorage.setItem(key, value);
   } catch (error) {
@@ -27,6 +65,7 @@ function safeSetItem(key, value) {
 }
 
 function safeRemoveItem(key) {
+  key = plannerKey(key);
   try {
     localStorage.removeItem(key);
   } catch (error) {
