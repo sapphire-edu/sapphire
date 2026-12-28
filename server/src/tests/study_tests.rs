@@ -50,6 +50,154 @@ fn join(id: &Value, state: &Value) -> Value {
         "startedAt":state["session"]["startedAt"]})
 }
 
+fn record(id: u32, state: &Value, at: i64, change: Value) -> Value {
+    json!({"action":"record", "id":format!("00000000-0000-4000-8000-{id:012}"),
+        "base":state["studyVersion"], "at":at, "change":change})
+}
+
+#[tokio::test]
+async fn recorded_study_counts_only_running_intervals_and_never_reapplies_ids() {
+    let app = TestApp::new();
+    let a = token(&claims("offline"));
+    let initial = app.get("/study?compact=true", &a).await;
+    assert_eq!(initial["studyVersion"], "0");
+    let t = initial["now"].as_i64().unwrap() - 86400000;
+    let first = record(1, &initial, t, start(&Value::Null));
+    let running = app.study(&a, first.clone()).await;
+    assert_eq!(running["studyVersion"], first["id"]);
+    assert_eq!(running["session"]["startedAt"], t);
+    assert_eq!(running["session"]["elapsed"], 600.);
+    let paused = app
+        .study(
+            &a,
+            record(
+                2,
+                &running,
+                t + 12345,
+                json!({"action":"pause","startedAt":t}),
+            ),
+        )
+        .await;
+    assert_eq!(paused["session"]["elapsed"], 12.345);
+    let resume = json!({"action":"resume","startedAt":t});
+    for bad in [
+        record(3, &paused, t + 12344, resume.clone()),
+        record(3, &running, t + 12345, resume.clone()),
+        record(1, &paused, t + 12345, resume.clone()),
+    ] {
+        assert_eq!(
+            app.send(Request::post("/study"), &a, bad).await.status(),
+            StatusCode::CONFLICT
+        );
+    }
+    let resumed = app.study(&a, record(3, &paused, t + 700000, resume)).await;
+    let finish = record(
+        4,
+        &resumed,
+        t + 723456,
+        json!({"action":"finish","startedAt":t}),
+    );
+    let done = app.study(&a, finish.clone()).await;
+    assert!(done["session"].is_null());
+    assert_eq!(done["history"].as_array().unwrap().len(), 2);
+    assert_eq!(done["history"][0]["startedAt"], t + 700000);
+    assert_eq!(done["history"][0]["seconds"], 23.456);
+    assert_eq!(done["history"][1]["seconds"], 12.345);
+    let retry = app.study(&a, finish).await;
+    assert_eq!(retry["history"], done["history"]);
+    assert_eq!(retry["studyVersion"], done["studyVersion"]);
+    let goal = app
+        .study(
+            &a,
+            record(5, &done, t + 723456, json!({"action":"goal","goal":75})),
+        )
+        .await;
+    assert_eq!(goal["goal"], 75);
+    assert_ne!(goal["studyVersion"], done["studyVersion"]);
+    let running = app
+        .study(&a, record(6, &goal, t + 723456, start(&Value::Null)))
+        .await;
+    let capped = app
+        .study(
+            &a,
+            record(7, &running, t + 2000000, json!({"action":"finish"})),
+        )
+        .await;
+    assert_eq!(capped["history"][0]["seconds"], 600.);
+}
+
+#[tokio::test]
+async fn recorded_study_cannot_change_shared_sessions_or_bypass_reset() {
+    let app = TestApp::new();
+    let (a, b, id, _) = app.invited().await;
+    app.study(&b, json!({"action":"accept","circleId":id}))
+        .await;
+    let initial = app.get("/study", &a).await;
+    let t = initial["now"].as_i64().unwrap();
+    let first = record(1, &initial, t, start(&Value::Null));
+    assert_eq!(
+        app.send(
+            Request::post("/study"),
+            &a,
+            record(1, &initial, t + 4000, start(&Value::Null))
+        )
+        .await
+        .status(),
+        StatusCode::TOO_EARLY
+    );
+    for bad in [
+        record(1, &initial, t, start(&id)),
+        record(1, &initial, t, first.clone()),
+        record(1, &initial, t, json!({"action":"create","name":"Other"})),
+        record(1, &initial, t + 86400000, start(&Value::Null)),
+        record(1, &initial, t - 368 * 86400000_i64, start(&Value::Null)),
+    ] {
+        assert!(
+            app.send(Request::post("/study"), &a, bad)
+                .await
+                .status()
+                .is_client_error()
+        );
+    }
+    let host = app.study(&a, start(&id)).await;
+    let follower = app.study(&b, join(&id, &host)).await;
+    for (who, state) in [(&a, &host), (&b, &follower)] {
+        let finish = record(
+            2,
+            state,
+            state["now"].as_i64().unwrap(),
+            json!({"action":"finish"}),
+        );
+        assert_eq!(
+            app.send(Request::post("/study"), who, finish)
+                .await
+                .status(),
+            StatusCode::CONFLICT
+        );
+    }
+    app.study(&a, json!({"action":"pause"})).await;
+    assert_ne!(
+        app.get("/study", &b).await["studyVersion"],
+        follower["studyVersion"]
+    );
+    let ended = app.study(&a, json!({"action":"finish"})).await;
+    let updated = app.study(&a, json!({"action":"goal","goal":30})).await;
+    assert_ne!(updated["studyVersion"], ended["studyVersion"]);
+    assert_eq!(
+        app.send(Request::delete("/me/data"), &a, Value::Null)
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    let cleared = app.get("/study", &a).await;
+    assert_ne!(cleared["studyVersion"], "0");
+    assert_ne!(cleared["studyVersion"], updated["studyVersion"]);
+    assert_eq!(
+        app.send(Request::post("/study"), &a, first).await.status(),
+        StatusCode::CONFLICT
+    );
+}
+
 #[tokio::test]
 async fn circle_membership_does_not_override_friendships_or_relay_a_hosts_subject() {
     let app = TestApp::new();
