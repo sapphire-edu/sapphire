@@ -192,6 +192,10 @@
   color: var(--text-secondary);
 }
 
+:root[data-ui="v2"] .form-message.is-error {
+  color: var(--danger);
+}
+
 /* An empty message takes no room (it would otherwise hold a flex/grid gap open);
    it shows as soon as JS fills it. */
 :root[data-ui="v2"] .form-message:empty {

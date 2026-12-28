@@ -616,7 +616,7 @@ function renderLeaderboardPrivacyModal() {
       ? state.data.subjects
           .map(
             (subject) => `
-              <label class="lb-toggle privacy-subject">
+              <label class="lb-toggle privacy-subject" title="${escapeHtml(subject.name)}">
                 <input type="checkbox" data-privacy-subject-id="${escapeHtml(subject.id)}" ${isSubjectShareable(subject.id) ? 'checked' : ''} />
                 <span class="privacy-subject-icon" style="background:${safeColor(subject.color)}">${subjectIconHtml(resolveSubjectIcon(subject.icon, subject.name))}</span>
                 <span>${escapeHtml(subject.name)}</span>

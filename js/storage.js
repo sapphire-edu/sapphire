@@ -275,8 +275,10 @@ function bindStorageEvents() {
       event.preventDefault();
       const name = String(elements.settingsName?.value || '').trim();
       if (!name) {
-        return setSettingsMessage('Please enter a name.');
+        elements.settingsName?.setAttribute('aria-invalid', 'true');
+        return setSettingsMessage('Please enter a name.', true);
       }
+      elements.settingsName?.removeAttribute('aria-invalid');
       setUserName(name);
       updateGreeting();
       setSettingsMessage('Saved ✓');
@@ -300,6 +302,10 @@ function bindStorageEvents() {
         danger: true,
       });
       if (!confirmed) return;
+      elements.resetData.disabled = true;
+      elements.resetData.setAttribute('aria-busy', 'true');
+      const resetLabel = elements.resetData.querySelector('#reset-data-label');
+      if (resetLabel) resetLabel.textContent = 'Resetting…';
       clearAllStoredData();
       study.reset();
       try {
