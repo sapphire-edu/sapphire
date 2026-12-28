@@ -111,15 +111,18 @@ function showConfirm(options) {
   if (!elements.confirmModal || !elements.confirmAccept || !elements.confirmCancel) {
     return Promise.resolve(false);
   }
-  const { title, message, confirmLabel, cancelLabel, danger } = options || {};
+  const { title, message, confirmLabel, cancelLabel, danger, eyebrow } = options || {};
   if (elements.confirmTitle) {
     elements.confirmTitle.textContent = title || 'Are you sure?';
   }
   if (elements.confirmMessage) {
     elements.confirmMessage.textContent = message || 'This action can’t be undone.';
   }
+  const confirmEyebrow = elements.confirmModal.querySelector('.modal-header .section-eyebrow');
+  if (confirmEyebrow) confirmEyebrow.textContent = eyebrow || 'Confirm';
   elements.confirmAccept.textContent = confirmLabel || 'Confirm';
   elements.confirmAccept.classList.toggle('confirm-danger', Boolean(danger));
+  elements.confirmCancel.hidden = cancelLabel === '';
   elements.confirmCancel.textContent = cancelLabel || 'Cancel';
 
   dismissConfirm(false);

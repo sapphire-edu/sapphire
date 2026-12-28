@@ -71,6 +71,10 @@
   gap: 8px;
 }
 
+:root[data-ui="v2"] .leaderboard-filters[hidden] {
+  display: none !important;
+}
+
 :root[data-ui="v2"] .leaderboard-filters .field {
   order: -1;
   width: 200px;
@@ -167,14 +171,14 @@
 
 :root[data-ui="v2"] .lb-stat-sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   margin-top: 4px;
   font-size: 12px;
+  line-height: 1.35;
   color: var(--text-tertiary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* ── Ranked table ── */
@@ -943,8 +947,10 @@
 :root[data-ui="v2"] #leaderboard-privacy-modal .delete-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 32px;
+  min-height: 44px;
+  height: auto;
   padding: 0 12px;
   border: 1px solid var(--danger-border);
   border-radius: var(--radius);
@@ -1061,13 +1067,89 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  :root[data-ui="v2"] #leaderboard-privacy-modal .lb-danger-wrap {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    margin: 0 calc(-1 * var(--modal-padding)) calc(-1 * var(--modal-padding));
+    padding: 12px var(--modal-padding) max(12px, env(safe-area-inset-bottom));
+    background: var(--modal-surface);
+  }
+
   :root[data-ui="v2"] #leaderboard-privacy-modal .lb-danger-wrap .form-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 
   :root[data-ui="v2"] #leaderboard-privacy-modal .delete-button {
-    justify-self: start;
+    justify-self: stretch;
+    width: 100%;
+    min-height: 48px;
+    font-size: 15px;
   }
+}
+
+/* Small light-theme pills and badges need 4.5:1; keep the tints, deepen the text. */
+:root[data-ui="v2"]:not([data-theme="dark"]) .lb-move--up {
+  color: #166534;
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) .lb-move--down {
+  color: #b91c1c;
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) .lb-move--new {
+  color: color-mix(in srgb, var(--accent) 72%, #000);
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .leaderboard-entry--you .lb-avatar,
+  .lb-avatar.is-you,
+  .lb-name .badge,
+  .lb-you-badge
+) {
+  color: color-mix(in srgb, var(--accent) 72%, #000);
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .lb-grade,
+  .lb-stat-value,
+  .lb-pop-subject-avg
+) .v2-grade[data-grade="A"] {
+  color: #166534;
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .lb-grade,
+  .lb-stat-value,
+  .lb-pop-subject-avg
+) .v2-grade[data-grade="B"] {
+  color: #1d4ed8;
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .lb-grade,
+  .lb-stat-value,
+  .lb-pop-subject-avg
+) .v2-grade[data-grade="C"] {
+  color: #92400e;
+}
+
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .lb-grade,
+  .lb-stat-value,
+  .lb-pop-subject-avg
+) .v2-grade[data-grade="D"],
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .lb-grade,
+  .lb-stat-value,
+  .lb-pop-subject-avg
+) .v2-grade[data-grade="E"],
+:root[data-ui="v2"]:not([data-theme="dark"]) :is(
+  .lb-grade,
+  .lb-stat-value,
+  .lb-pop-subject-avg
+) .v2-grade[data-grade="F"] {
+  color: #b91c1c;
 }
 
 /* Presence: the online dot sits on the avatar, not beside the name. */
