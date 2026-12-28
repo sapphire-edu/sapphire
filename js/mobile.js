@@ -1,7 +1,7 @@
 // Phone navigation shares the desktop views, but never stores phone routes in TAB_KEY.
 const phoneMedia = matchMedia('(max-width: 700px)');
 const phoneSheet = document.getElementById('phone-sheet');
-const phoneTitles = { today: 'Today', subjects: 'Subjects', calendar: 'Planner', timetable: 'Planner', analytics: 'Analytics', leaderboard: 'Leaderboard' };
+const phoneTitles = { today: 'Today', subjects: 'Subjects', calendar: 'Planner', timetable: 'Planner', study: 'Study', analytics: 'Analytics', leaderboard: 'Leaderboard' };
 let phonePlanner = 'calendar';
 let phoneWorkExpanded = false;
 const phoneScreens = [];

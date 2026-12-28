@@ -74,6 +74,7 @@ function setActiveTab(tab, phonePage) {
   });
   if (phoneMedia.matches) syncPhonePage(tab, phonePage);
   else safeSetItem(TAB_KEY, tab);
+  study.navigate(tab);
   if (tab === 'leaderboard') {
     loadLeaderboardRankBaseline();
     fetchLeaderboard();

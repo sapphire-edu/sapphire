@@ -119,6 +119,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     if (cloudState.user !== user || signingOut || sessionChanged === false) return;
     // A failed initial read must not replace a restored gradebook or unshare its marks.
     cloudState.cloudReady = true;
+    study.connect();
     // The username prompt is the one-time step for accounts that signed up before usernames.
     await refreshProfile({ prompt: true });
     if (returning) {
@@ -218,6 +219,7 @@ function updateAuthUI() {
     setProfileAvatar(null);
     updateProfileCard(null);
     clearProfile();
+    if (cloudState.decided && !backend.auth.hasSession) study.connect();
     updateAuthMenu();
     if (elements.onboardingAuth) {
       elements.onboardingAuth.disabled = true;
@@ -234,6 +236,7 @@ function updateAuthUI() {
     setProfileAvatar(null);
     updateProfileCard(null);
     clearProfile();
+    if (cloudState.ready && !backend.auth.hasSession) study.connect();
     updateAuthMenu();
     if (cloudState.ready) syncSocialSurfaces();
     if (elements.onboardingAuth) {

@@ -1,0 +1,260 @@
+.main:has(#study.is-active) > .page-header { display: none; }
+#study {
+  position: relative;
+  width: min(100%, 960px);
+  margin: auto;
+  scroll-margin-top: 125px;
+}
+:is(#study, #study-zen) :is(h1,h2,h3,p) { margin: 0; }
+:is(#study, #study-zen) :is(h2,h3) { font-size: 18px; letter-spacing: -.025em; font-weight: 600; }
+:is(#study, #study-zen) p { font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
+.study-header, .study-row, .study-running, .study-running span, .study-actions, #study-new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.study-header { justify-content: space-between; margin-bottom: 20px; }
+.study-switch {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-depth);
+}
+.study-switch button, .study-expand, #study-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font: 500 14px var(--font-sans);
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.study-switch button:hover, .study-expand:hover { color: var(--text-primary); background: var(--bg-hover); }
+.study-switch button[aria-pressed=true] {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px #0001, 0 0 0 1px #00000007;
+}
+.study-switch i, .study-running i, #study-mini i { font-size: 17px; }
+#study-invites { border-radius: 12px; padding: 1px 6px; background: var(--accent); color: var(--text-on-accent); font-size: 12px; }
+#study-status:not(:empty) { font-size: 14px; margin: 0 0 12px; color: var(--text-secondary); }
+.study-instrument, .study-paper {
+  background: var(--bg-secondary);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+.study-instrument {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  gap: 18px;
+  text-align: center;
+}
+.study-expand {
+  position: absolute;
+  z-index: 1;
+  right: 14px;
+  top: 18px;
+  font-size: 19px;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+}
+.study-modes { background: color-mix(in srgb, var(--text-primary) 6%, var(--bg-secondary)); }
+.study-modes button { min-height: 32px; font-size: 13px; }
+.study-face {
+  position: relative;
+  width: min(370px,100%);
+  aspect-ratio: 340 / 300;
+  container-type: inline-size;
+}
+.study-face svg { width: 100%; display: block; fill: none; stroke: var(--card-border); stroke-linecap: round; }
+.study-face g { stroke-width: 1.5; stroke: color-mix(in srgb, var(--text-secondary) 32%, var(--bg-secondary)); }
+.study-face g path:nth-child(5n + 1) { stroke: var(--text-tertiary); }
+.study-track, .study-progress { stroke-width: 6; }
+.study-progress { stroke: var(--dial); }
+.study-readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: clamp(12px,4.2cqi,16px);
+  color: var(--text-secondary);
+}
+.study-readout strong {
+  white-space: nowrap;
+  max-width: 61%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.study-digits {
+  font-size: 23cqi;
+  letter-spacing: -.065em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  line-height: 1.04;
+}
+.study-digits.long { font-size: 16cqi; }
+.study-actions {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 8px;
+  white-space: nowrap;
+}
+:root[data-ui="v2"] .study-actions button { height: 46px; padding: 0 20px; font-size: 16px; border-radius: 24px; }
+:root[data-ui="v2"] .study-actions button:only-child { min-width: 156px; }
+:root[data-ui="v2"] .study-actions:has(button + button) button { padding-inline: 14px; }
+.study-actions i { font-size: 18px; }
+.study-settings {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  width: min(100%,760px);
+}
+.study-settings > div { position: relative; display: flex; align-items: center; }
+.study-settings > div > i { position: absolute; left: 14px; pointer-events: none; font-size: 17px; color: var(--course,var(--text-secondary)); }
+.study-settings .choice-button { width: 100%; padding-left: 42px; height: 46px; font-weight: 500; }
+.study-settings .choice-button:disabled { opacity: 1; color: var(--text-secondary); border-style: dashed; }
+.study-settings .choice-button:disabled i { display: none; }
+.study-running { justify-content: center; flex-wrap: wrap; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.study-running span { gap: 6px; }
+#study-live { margin-top: 24px; }
+#study-live:first-child { margin: 0 0 20px; }
+#study .study-row :is(h2,h3), .study-person div { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+#study-live p { padding-block: 8px; }
+.study-person { border-top: 1px solid var(--card-border); padding: 14px 0; font-size: 15px; }
+.study-avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-control);
+  font-size: 14px;
+  font-weight: 600;
+}
+.study-avatar.studying::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--grade-a);
+  border: 2px solid var(--bg-primary);
+}
+.study-person strong, .study-person b { font-weight: 600; }
+.study-person b, #study-mini strong { font-variant-numeric: tabular-nums; }
+.study-person small { display: block; color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+.study-row + .study-person { margin-top: 12px; }
+.study-person + .study-person { margin-top: 0; }
+.study-paper { display: grid; gap: 16px; }
+.study-paper > * { min-width: 0; }
+.study-paper > button { justify-self: start; }
+.study-circle { padding-block: 20px; border-top: 1px solid var(--card-border); }
+.study-circle p { margin-top: 8px; }
+.study-invite { margin-bottom: 14px; }
+.study-invite .choice-button, #study-new input { flex: 1; min-width: 0; }
+#study-new input { border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--input-bg); color: inherit; padding: 0 12px; height: 42px; font: inherit; }
+#study-zen {
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: none;
+  color: var(--text-primary); background: var(--bg-primary);
+}
+body:has(#study-zen[open]) { overflow: hidden; }
+#study-zen .study-instrument { min-height: 100%; background: none; border: none; justify-content: center; }
+#study-zen .study-face { width: min(100%,66dvh,640px); }
+#study-mini {
+  position: fixed;
+  z-index: 39;
+  bottom: calc(var(--phone-bottom,0px) + 14px);
+  right: 20px;
+  max-width: min(280px,90vw);
+  min-height: 46px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-popover);
+  border-radius: 28px;
+}
+#study-mini span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#study-mini i { color: var(--accent); }
+.main:has(+ #study-mini:not([hidden])) { padding-bottom: calc(100px + var(--phone-bottom,0px)); }
+:is(#study,#study-zen,#study-join) :is(button,input):focus-visible, #study-mini:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#study-join {
+  width: min(420px,92vw);
+  padding: 24px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  overflow-wrap: anywhere;
+}
+#study-join::backdrop { background: #0007; }
+#study-join h2 { font-size: 20px; margin: 0; padding-right: 30px; }
+#study-join p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin: 10px 0 18px; }
+#study-join form { display: grid; gap: 10px; }
+#study-join form button { height: 46px; }
+#study-join .study-expand { top: 12px; right: 10px; }
+@media (max-width:700px) {
+  .study-header h1 { display: none; }
+  .study-header { margin-bottom: 14px; }
+  .study-switch { width: 100%; }
+  .study-switch button { flex: 1; padding: 0 4px; gap: 5px; min-height: 44px; font-size: 13px; }
+  .study-instrument { padding: 12px; gap: 12px; }
+  #study .study-instrument { position: static; }
+  #study .study-expand { top: -54px; right: -8px; font-size: 19px; }
+  .study-modes button { font-size: clamp(12px,3.4vw,14px); }
+  .study-settings { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 8px; }
+  .study-settings > div:nth-child(2) { grid-row: 2; grid-column: 1/-1; }
+  .study-settings > div > i { left: 9px; font-size: 15px; }
+  .study-settings .choice-button { font-size: 13px; padding: 0 6px 0 30px; gap: 4px; }
+  .study-paper { padding: 16px; }
+  .study-row { gap: 8px; }
+  :root[data-ui="v2"] :is(.study-row,.study-paper,#study-new) :is(.primary-button,.ghost-button,.choice-button) { min-height: 44px; padding: 0 10px; }
+  #study-live { margin-top: 16px; }
+  .study-avatar { width: 34px; height: 34px; font-size: 12px; }
+  #study-zen .study-instrument { padding-top: 60px; }
+  #study-zen .study-modes { width: 100%; }
+  :root[data-ui="v2"] .main:has(+ #study-mini:not([hidden])) { padding-bottom: calc(90px + var(--phone-bottom)); }
+}
+@container (max-width: 340px) {
+  :root[data-ui="v2"] .study-actions button { font-size: 14px; padding: 0 12px; height: 44px; }
+  :root[data-ui="v2"] .study-actions button:only-child { min-width: 132px; }
+  .study-actions:has(button + button) { bottom: -1%; }
+}
+@container (max-width: 302px) {
+  .study-actions:has(button + button) { bottom: -18%; }
+  .study-readout { gap: 4px; }
+  .study-digits { font-size: 22cqi; }
+}
+@media (max-width:380px) {
+  :root[data-ui="v2"] #phone-nav button { font-size: 11px; }
+  .study-switch i { font-size: 14px; }
+  .study-modes button { padding: 0 2px; }
+  #study-live .study-person i { display: none; }
+  .study-face:has(.study-actions button + button) { margin-bottom: 44px; }
+  .study-settings .choice-button { font-size: 12px; }
+}

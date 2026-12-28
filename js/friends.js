@@ -203,6 +203,7 @@ async function loadFriends({ quiet = false } = {}) {
     friends.incoming = Array.isArray(value?.incoming) ? value.incoming : [];
     friends.outgoing = Array.isArray(value?.outgoing) ? value.outgoing : [];
     friends.blocked = Array.isArray(value?.blocked) ? value.blocked : [];
+    study.friendsChanged();
     renderFriends();
     return friends;
   } catch (error) {
@@ -216,6 +217,7 @@ async function loadFriends({ quiet = false } = {}) {
 
 // Signing out must not leave the previous account's friends in memory on a shared computer.
 function clearFriends() {
+  study.disconnect();
   friendsLoadId++;
   closeModal(elements.friendsModal);
   elements.friendsModal.querySelector('.handle-copy').replaceChildren();

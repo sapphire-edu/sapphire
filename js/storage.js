@@ -262,6 +262,7 @@ function bindStorageEvents() {
       });
       if (!confirmed) return;
       clearAllStoredData();
+      study.reset();
       try {
         await clearCloudData();
       } finally {
