@@ -69,9 +69,13 @@
 }
 
 :root[data-ui="v2"] #notice-status:not(:empty) {
-  padding-top: 6px;
+  margin: 8px -12px -10px -18px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
   font-size: 13px;
-  color: var(--text-secondary);
+  font-weight: 500;
 }
 
 :root[data-ui="v2"] .notice-row {
@@ -131,6 +135,15 @@
   color: var(--text-secondary);
 }
 
+:root[data-ui="v2"] #notice-status:not(:empty) {
+  padding: 10px 18px;
+  border-top: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 /* ── The @ field ──
    The prefix sits inside the control's border so the student reads the name as an account
    handle, not a display name. */
@@ -167,6 +180,11 @@
   color: var(--text-primary);
   font: inherit;
   font-size: 14px;
+}
+
+:root[data-ui="v2"] .profile-username-field input::placeholder,
+:root[data-ui="v2"] .people-tools input::placeholder {
+  color: var(--text-tertiary);
 }
 
 :root[data-ui="v2"] .profile-username-field input,
@@ -492,6 +510,61 @@
   height: 32px;
   padding: 0 10px;
   font-size: 13px;
+}
+
+:root[data-ui="v2"] :is(.primary-button--small, .ghost-button--small) {
+  height: 32px;
+}
+
+:root[data-ui="v2"] .friends-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 20px 0 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+:root[data-ui="v2"] .friends-state--error {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-ui="v2"] .friends-state-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+:root[data-ui="v2"] .friends-state-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+:root[data-ui="v2"] .friends-spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid var(--card-border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: friends-spin 0.7s linear infinite;
+}
+
+@keyframes friends-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui="v2"] .friends-spinner {
+    animation-duration: 1.6s;
+  }
 }
 
 :root[data-ui="v2"] .friend-action.is-danger {

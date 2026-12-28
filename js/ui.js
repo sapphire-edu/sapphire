@@ -641,7 +641,7 @@ function bindUiEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Tab' && !phoneMedia.matches) {
-      const modal = document.querySelector('.modal.is-open');
+      const modal = [...document.querySelectorAll('.modal.is-open')].pop();
       if (!modal) return;
       const focusables = modalFocusables(modal);
       if (!focusables.length) {
@@ -665,7 +665,8 @@ function bindUiEvents() {
     if (event.key !== 'Escape') return;
     if (document.querySelector('dialog[open]')) return;
     if (elements.friendsModal?.classList.contains('is-open')) {
-      closeModal(elements.friendsModal);
+      if (typeof closeFriendsEditor === 'function') closeFriendsEditor();
+      else closeModal(elements.friendsModal);
       return;
     }
     if (elements.quickAddMenu && !elements.quickAddMenu.hidden) {

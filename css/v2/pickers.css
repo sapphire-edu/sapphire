@@ -152,7 +152,8 @@
 #people-picker footer:has(select) { display: grid; grid-template-columns: 1fr auto; align-items: end; }
 #people-picker footer small { grid-row: 2; grid-column: 1 / -1; }
 #people-picker footer button { flex: none; min-width: 90px; }
-.people-status { margin: 0; }
+.people-status { margin: 0; order: 5; }
+#people-picker footer { order: 6; }
 .people-status:empty, #people-picker [hidden], #assessment-picker[hidden], #shared-open[hidden], .handle-copy[hidden] { display: none; }
 .shared-member { border-top: 1px solid var(--card-border); padding: 14px 0; }
 .shared-member .choice-button { flex: none; }

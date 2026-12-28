@@ -4,6 +4,8 @@
 
 const friends = {
   loaded: false,
+  loading: false,
+  error: false,
   friends: [],
   incoming: [],
   outgoing: [],
@@ -13,6 +15,7 @@ const friends = {
 let friendsBusy = false;
 let friendsLoadId = 0;
 let friendsView = 'friends';
+let friendsOpener = null;
 
 function friendCounts() {
   return {
@@ -75,6 +78,24 @@ function renderFriends() {
       ${title}${count ? ` <span>${count}</span>` : ''}
     </button>`).join('');
   if (focused) tabs.querySelector('[aria-pressed=true]').focus();
+  body.setAttribute('aria-busy', String(friends.loading && !friends.loaded));
+  if (!friends.loaded && friends.loading) {
+    body.innerHTML = `<p class="friends-state" role="status"><span class="friends-spinner" aria-hidden="true"></span>Loading friends…</p>`;
+    renderFriendSummary();
+    renderLeaderboardBadges();
+    return;
+  }
+  if (!friends.loaded && friends.error) {
+    body.innerHTML = `
+      <div class="friends-state friends-state--error" role="alert">
+        <p class="friends-state-title">Couldn’t load friends</p>
+        <p class="friends-state-hint">Check your connection and try again.</p>
+        <button type="button" class="ghost-button ghost-button--small" data-friend-action="retry">Try again</button>
+      </div>`;
+    renderFriendSummary();
+    renderLeaderboardBadges();
+    return;
+  }
   const sections = [
     friendSectionHtml(
       'Received',
@@ -185,6 +206,8 @@ function setFriendsMessage(message, { error = false } = {}) {
 async function loadFriends({ quiet = false } = {}) {
   if (!cloudState.user || !backend.available || !cloudState.cloudReady) {
     friends.loaded = false;
+    friends.loading = false;
+    friends.error = false;
     friends.friends = [];
     friends.incoming = [];
     friends.outgoing = [];
@@ -193,12 +216,17 @@ async function loadFriends({ quiet = false } = {}) {
     return null;
   }
   const loadId = ++friendsLoadId;
+  friends.loading = true;
+  friends.error = false;
+  renderFriends();
   refreshInvitations();
   refreshCalendars();
   try {
     const value = await backend.friends.list();
     if (loadId !== friendsLoadId) return null;
     friends.loaded = true;
+    friends.loading = false;
+    friends.error = false;
     friends.friends = Array.isArray(value?.friends) ? value.friends : [];
     friends.incoming = Array.isArray(value?.incoming) ? value.incoming : [];
     friends.outgoing = Array.isArray(value?.outgoing) ? value.outgoing : [];
@@ -207,8 +235,13 @@ async function loadFriends({ quiet = false } = {}) {
     renderFriends();
     return friends;
   } catch (error) {
-    if (loadId === friendsLoadId && noticePanel.matches(':popover-open')) {
-      noticeStatus.textContent = 'Could not refresh friend requests. Reopen to retry.';
+    if (loadId === friendsLoadId) {
+      friends.loading = false;
+      friends.error = true;
+      renderFriends();
+      if (noticePanel.matches(':popover-open')) {
+        noticeStatus.textContent = 'Could not refresh friend requests. Reopen to retry.';
+      }
     }
     if (!quiet) console.error('Friends fetch failed:', error);
     return null;
@@ -220,6 +253,7 @@ function clearFriends() {
   study.disconnect();
   friendsLoadId++;
   closeModal(elements.friendsModal);
+  friendsOpener = null;
   elements.friendsModal.querySelector('.handle-copy').replaceChildren();
   elements.friendsAddInput.value = '';
   setFriendsMessage('');
@@ -227,6 +261,8 @@ function clearFriends() {
   clearInvitations();
   clearCalendars();
   friends.loaded = false;
+  friends.loading = false;
+  friends.error = false;
   friends.friends = [];
   friends.incoming = [];
   friends.outgoing = [];
@@ -234,9 +270,19 @@ function clearFriends() {
   renderFriends();
 }
 
+function closeFriendsEditor() {
+  if (!elements.friendsModal) return;
+  closeModal(elements.friendsModal);
+  const opener = friendsOpener;
+  friendsOpener = null;
+  if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+}
+
 function openFriendsEditor() {
   if (!elements.friendsModal) return;
   if (!cloudState.user || !backend.available) return;
+  const opener = document.activeElement;
+  friendsOpener = opener && opener !== document.body && elements.friendsModal.contains(opener) === false ? opener : null;
   setFriendsMessage('');
   friendsView = friends.incoming.length ? 'requests' : 'friends';
   const copy = elements.friendsModal.querySelector('.handle-copy');
@@ -318,10 +364,34 @@ function friendErrorMessage(error) {
   }
 }
 
-async function friendAction(action, username) {
+async function friendAction(action, username, trigger) {
   if (!username || friendsBusy) return;
   const user = cloudState.user;
+  if (action === 'block') {
+    const confirmed = await showConfirm({
+      title: `Block @${username}?`,
+      message: 'This removes your friendship. They can no longer find you or see your marks, and unblocking does not bring the friendship back.',
+      confirmLabel: 'Block',
+      danger: true,
+    });
+    if (!confirmed) {
+      if (trigger) trigger.focus();
+      return;
+    }
+  }
   friendsBusy = true;
+  const row = trigger?.closest('.friend-row');
+  const rowButtons = row ? [...row.querySelectorAll('button')] : [];
+  rowButtons.forEach(control => { control.disabled = true; });
+  const pending = {
+    accept: `Accepting @${username}…`,
+    decline: `Declining @${username}…`,
+    cancel: `Cancelling request to @${username}…`,
+    remove: `Removing @${username}…`,
+    block: `Blocking @${username}…`,
+    unblock: `Unblocking @${username}…`,
+  };
+  if (trigger && pending[action]) setFriendsMessage(pending[action]);
   try {
     if (action === 'accept') await backend.friends.accept(username);
     else if (action === 'decline') await backend.friends.decline(username);
@@ -345,12 +415,17 @@ async function friendAction(action, username) {
           ? `Blocked @${username}. They cannot find you.`
           : '',
     );
+    if (trigger) {
+      const next = elements.friendsList.querySelector('[data-friend-action]') || elements.friendsAddInput;
+      if (next) next.focus();
+    }
   } catch (error) {
     if (user !== cloudState.user) return;
     setFriendsMessage(friendErrorMessage(error), { error: true });
     return friendErrorMessage(error);
   } finally {
     friendsBusy = false;
+    rowButtons.forEach(control => { if (control.isConnected) control.disabled = false; });
   }
 }
 
@@ -372,11 +447,36 @@ function initFriends() {
   if (elements.friendsModal) {
     elements.friendsModal.addEventListener('click', (event) => {
       if (event.target.closest('[data-action="close-friends"]')) {
-        closeModal(elements.friendsModal);
+        closeFriendsEditor();
         return;
       }
       const action = event.target.closest('[data-friend-action]');
-      if (action) friendAction(action.dataset.friendAction, action.dataset.username);
+      if (!action) return;
+      if (action.dataset.friendAction === 'retry') {
+        loadFriends();
+        return;
+      }
+      friendAction(action.dataset.friendAction, action.dataset.username, action);
+    });
+    elements.friendsModal.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      event.stopPropagation();
+      const focusable = [...elements.friendsModal.querySelectorAll('button, input, summary, select, textarea, [href]')]
+        .filter(el => !el.disabled && !el.hidden && el.getClientRects().length);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!elements.friendsModal.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     });
   }
   if (elements.friendsAddForm) {
