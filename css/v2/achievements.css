@@ -117,20 +117,29 @@ body:has(#achievements[open]) { overflow: hidden; }
 .achievement-card .icon-button { position: relative; }
 .achievement-card .icon-button::after { content: ''; position: absolute; inset: -6px; }
 #achievements button:disabled { opacity: .5; cursor: default; }
-:root[data-ui="v2"] #achievements #save-pins[aria-disabled="true"],
-:root[data-ui="v2"] #achievements #save-pins[aria-disabled="true"]:hover {
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  border-color: var(--card-border);
-  opacity: 1;
-  cursor: default;
+.pin-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--year-up);
+  white-space: nowrap;
 }
+.pin-state .ph { font-size: 15px; }
+#achievement-sharing:focus { outline: none; }
 #achievements footer { padding: 14px 24px; border-top: 1px solid var(--card-border); }
 #save-pins { flex: none; }
 .badge-pins, .friend-badges { flex-wrap: wrap; }
-.badge-pins button { font-size: 12px; padding: 3px 8px; min-height: 36px; }
+.badge-pins { min-width: 0; }
+.badge-pins button { font-size: 12px; padding: 3px 8px; min-height: 36px; min-width: 0; max-width: 100%; }
+.badge-pins .pin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge-pins button .ph { flex: none; }
+#achievement-sharing > div { min-width: 0; }
 #achievement-status:not(:empty) { margin-top: 6px; font-weight: 500; }
 #achievement-status[data-tone="error"] { color: var(--danger); }
+#achievement-status[data-tone="dirty"] { color: var(--text-primary); font-weight: 600; }
 #achievement-sharing .pin-count { white-space: nowrap; }
 .friend-badges > span, .wrapped-badges > div { display: inline-flex; gap: 6px; align-items: center; }
 .friend-badges { font-size: 12px; gap: 6px 12px; }
