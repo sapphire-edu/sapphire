@@ -156,6 +156,14 @@
     justify-content: space-between;
   }
   #phone-work h2, #phone-sheet h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+  #phone-sheet > header {
+    position: sticky;
+    top: -12px;
+    z-index: 1;
+    padding-top: 12px;
+    margin-top: -12px;
+    background: var(--bg-secondary);
+  }
   #phone-work header { min-height: 28px; margin-bottom: 10px; }
   :root[data-ui="v2"] #phone-work header button { color: var(--phone-ink); font-size: 14px; margin-block: -10px; }
   #phone-work p { color: var(--text-secondary); margin: 0; font-size: 15px; }

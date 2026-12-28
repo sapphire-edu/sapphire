@@ -53,6 +53,7 @@
     <link rel="stylesheet" href="css/v2/study-insights.css" />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="sign-in-toast-viewport">
       <div class="sign-in-toast" id="sign-in-toast">
         <span class="sign-in-toast-icon" aria-hidden="true"></span>
@@ -117,17 +118,19 @@
           </button>
           <section id="notifications" popover aria-labelledby="notifications-title">
             <div class="notice-heading">
-              <h2 id="notifications-title">Notifications</h2>
-              <button class="icon-button" type="button" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications" autofocus>
-                <i class="ph lu lu-x" aria-hidden="true"></i>
-              </button>
+              <div class="notice-heading-row">
+                <h2 id="notifications-title">Notifications</h2>
+                <button class="icon-button" type="button" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications" autofocus>
+                  <i class="ph lu lu-x" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div id="notice-status" role="status"></div>
             </div>
             <div id="request-inbox"></div>
             <div id="calendar-inbox"></div>
             <div id="assessment-inbox"></div>
             <div id="reminder-inbox"></div>
             <div id="notice-empty">You're all caught up.</div>
-            <div id="notice-status" role="status"></div>
           </section>
           <button
             id="settings-open"
@@ -193,7 +196,7 @@
         </div>
       </header>
 
-      <main class="main">
+      <main class="main" id="main-content" tabindex="-1">
         <div class="phone-only" id="phone-heading">
           <div id="phone-date"></div>
           <h1 id="phone-title" tabindex="-1">Today</h1>
