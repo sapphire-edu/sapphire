@@ -387,7 +387,7 @@ function drawSubjectModalChart(subject) {
     });
     addTimelineEdgeLabels(points);
   }
-  drawLineChart(chartCanvas, points, { stroke: subject.color, showAxis: true });
+  drawLineChart(chartCanvas, points, { stroke: subject.color, showAxis: true, chartLabel: `${subject.name} mark history` });
 }
 
 function buildTargetStripHtml(subject) {

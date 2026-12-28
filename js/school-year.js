@@ -298,7 +298,7 @@ function yearMetrics(courses) {
 
 function comparisonRow(label, previous, current, options = {}) {
   const change = difference(current, previous);
-  const format = (value) => value === null ? '—' : options.count ? value : `${Number(value.toFixed(1))}%`;
+  const format = (value) => value === null ? '—' : options.count ? value : `${value.toFixed(1)}%`;
   const direction = change === null || Math.abs(change) < 0.05 ? 'flat' : change > 0 ? 'up' : 'down';
   const meter = options.subject && change !== null ? `
     <span aria-hidden="true" class="year-meter" data-dir="${direction}">
