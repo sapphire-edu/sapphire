@@ -20,19 +20,19 @@ const classReveal = (() => {
     const active = shared().length;
     return `<form class="cr-setup">
       <h3>${active ? 'Class sharing' : 'Who’s in your class?'}</h3>
-      <p>${active ? '' : 'Sharing is off. '}Only friends who share the same subject at your school and year can compare classes. They won’t see your timetable, rooms or teachers.</p>
-      ${data.courses.length ? `<div class="cr-fields">
-        <label class="field">School name<input required minlength="3" maxlength="100" name="school" autocomplete="off" value="${escapeAttr(data.school)}" placeholder="Full school name"></label>
-        <label class="field">Year level<input required type="number" min="1" max="12" name="grade" placeholder="11" value="${data.grade || ''}"></label>
-      </div>
-      <p>Use the same school spelling as your friends.</p>
+      <p>${active ? '' : 'Sharing is off. '}Only friends who also share a subject you choose can compare classes. They won’t see your timetable, rooms or teachers.</p>
+      ${data.courses.length ? `
+      ${friends.friends.length ? `<details class="cr-exclusions"><summary>${icon('school')} Different school ${icon('chevron-down')}</summary>
+        <p>We assume you go to the same school. Select friends at other schools to turn off comparisons for both of you.</p>
+        ${friends.friends.map(f => `<label class="cr-choice">${face(f)}<span>${escapeHtml(name(f))}<small>@${escapeHtml(f.username)}</small></span>
+          <input type="checkbox" name="excluded" value="${escapeAttr(f.friendship)}" ${data.excluded.includes(f.friendship) ? 'checked' : ''}></label>`).join('')}</details>` : ''}
       ${heading('Choose subjects', data.year)}
       ${data.courses.map((c,i) => `<label class="cr-choice">${courseLabel(c)}<input type="checkbox" name="course" value="${i}" ${c.id ? 'checked' : ''}></label>`).join('')}
       <p>Sharing ends when your timetable or school year changes.</p>
       <div class="cr-actions">${active ? button('cancel','Cancel') : ''}
         <button type="submit" class="primary-button" ${active ? '' : 'disabled'}>${active ? 'Save changes' : 'Share selected'}</button></div>`
         : `<p>Import and sync your ${data.year} timetable to choose subjects.</p>`}
-      ${data.revision ? button('off','Stop sharing all classes') : ''}
+      ${active ? button('off','Stop sharing all classes') : ''}
     </form>`;
   }
 
@@ -163,8 +163,8 @@ const classReveal = (() => {
     }
   }
 
-  function save(courses, school = '', grade = 0) {
-    load(() => backend.friends.shareClasses({courses, school, grade, year:data.year, revision:data.revision}));
+  function save(courses, excluded = data.excluded) {
+    load(() => backend.friends.shareClasses({courses, excluded, year:data.year, revision:data.revision}));
   }
 
   function click(event) {
@@ -208,12 +208,13 @@ const classReveal = (() => {
     elements.friendsList.replaceChildren(root);
     root.onclick = click;
     root.onchange = () => {
-      root.querySelector('[type=submit]').disabled = !root.querySelector(':checked') && !data.revision;
+      root.querySelector('[type=submit]').disabled = !root.querySelector('[name=course]:checked') && !shared().length;
     };
     root.onsubmit = event => {
       event.preventDefault();
       const form = new FormData(event.target);
-      save(form.getAll('course').map(i => data.courses[i].course),form.get('school').trim(),Number(form.get('grade')));
+      const excluded = data.excluded.filter(id => !root.querySelector(`[name=excluded][value="${CSS.escape(id)}"]`));
+      save(form.getAll('course').map(i => data.courses[i].course),excluded.concat(form.getAll('excluded')));
     };
     busy = editing = people = false;
     subjects = new Set();

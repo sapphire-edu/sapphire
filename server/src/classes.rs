@@ -18,6 +18,12 @@ fn key(text: &str) -> String {
         .to_uppercase()
 }
 
+fn grade(code: &str) -> Option<u8> {
+    let digits = code.trim_start_matches("YR").trim_start();
+    let end = digits.find(|c: char| !c.is_ascii_digit())?;
+    digits[..end].parse().ok().filter(|n| (1..=12).contains(n))
+}
+
 fn year(db: &Connection) -> Result<i64> {
     Ok(db.query_row(
         "SELECT CAST(strftime('%Y','now','+11 hours') AS INTEGER)",
@@ -69,7 +75,9 @@ fn catalog(db: &Connection, student: &str, year: i64) -> Result<BTreeMap<Course,
 
 fn revision(db: &Connection, student: &str) -> Result<Option<String>> {
     Ok(db.query_row(
-        "SELECT group_concat(id ORDER BY id) FROM class_shares WHERE student=?1",
+        "SELECT group_concat(id ORDER BY id) FROM (
+            SELECT id FROM class_shares WHERE student=?1
+            UNION ALL SELECT friendship FROM class_exclusions WHERE student=?1)",
         [student],
         |r| r.get(0),
     )?)
@@ -80,16 +88,12 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Valu
         let tx = db.transaction()?;
         let year = year(&tx)?;
         let mut courses = Vec::new();
-        let mut school = String::new();
-        let mut grade = 0i64;
+        let excluded=tx.prepare("SELECT friendship FROM class_exclusions WHERE student=?1")?
+            .query_map([&user.id], |r| r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
         for (course, label) in catalog(&tx, &user.id, year)? {
             let id: Option<String> = tx.query_row(
-                "SELECT id,school,grade FROM class_shares WHERE student=? AND year=? AND subject=? AND code=?",
-                params![user.id,year,course.subject,course.code], |r| {
-                    school=r.get(1)?;
-                    grade=r.get(2)?;
-                    r.get(0)
-                }).optional()?;
+                "SELECT id FROM class_shares WHERE student=? AND year=? AND subject=? AND code=?",
+                params![user.id,year,course.subject,course.code], |r| r.get(0)).optional()?;
             courses.push(json!({"course":course,"label":label,"id":id}));
         }
         let mut query = tx.prepare(
@@ -105,7 +109,7 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Valu
             Ok(json!({"friendship":r.get::<_,String>(0)?, "mine":r.get::<_,String>(1)?,
                 "theirs":r.get::<_,String>(2)?, "kind":if mutual {"same"} else {&kind},"confirmed":confirmed}))
         })?.collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(Json(json!({"year":year,"school":school,"grade":grade,"courses":courses,
+        Ok(Json(json!({"year":year,"excluded":excluded,"courses":courses,
             "revision":revision(&tx,&user.id)?,"matches":matches})))
     }).await
 }
@@ -113,8 +117,7 @@ pub(crate) async fn list(State(app): State<App>, user: User) -> Result<Json<Valu
 #[derive(Deserialize)]
 pub(crate) struct Sharing {
     year: i64,
-    school: String,
-    grade: i64,
+    excluded: Vec<String>,
     courses: Vec<Course>,
     revision: Option<String>,
 }
@@ -126,26 +129,29 @@ pub(crate) async fn share(
 ) -> Result<StatusCode> {
     app.db.run_write(move |db| {
         let tx=db.transaction()?;
-        let school=key(&input.school);
         if input.courses.is_empty() {
             tx.execute("DELETE FROM class_shares WHERE student=?",[&user.id])?;
         } else {
-            if !(3..=140).contains(&school.len()) || !(1..=12).contains(&input.grade) || input.courses.len()>64 {
+            if input.courses.len()>64 {
                 return Err(Error::new(StatusCode::BAD_REQUEST));
             }
             if year(&tx)? != input.year || revision(&tx,&user.id)? != input.revision {
                 return Err(Error::new(StatusCode::CONFLICT));
             }
             let available=catalog(&tx,&user.id,input.year)?;
-            tx.execute("DELETE FROM class_shares WHERE student=? AND (school!=? OR grade!=? OR year!=?)",
-                params![user.id,school,input.grade,input.year])?;
+            tx.execute("DELETE FROM class_shares WHERE student=? AND year!=?", params![user.id,input.year])?;
+            tx.execute("DELETE FROM class_exclusions WHERE student=? AND friendship NOT IN (SELECT value FROM json_each(?))",
+                params![user.id,json!(input.excluded).to_string()])?;
+            tx.execute("INSERT OR IGNORE INTO class_exclusions(friendship,student)
+                        SELECT id,?1 FROM friendships WHERE state='accepted' AND ?1 IN (requester,addressee)
+                        AND id IN (SELECT value FROM json_each(?2))",params![user.id,json!(input.excluded).to_string()])?;
             let mut keep=Vec::new();
             for course in input.courses {
                 if !available.contains_key(&course) {
                     return Err(Error::new(StatusCode::CONFLICT));
                 }
-                tx.execute("INSERT OR IGNORE INTO class_shares(student,school,grade,year,subject,code) VALUES(?,?,?,?,?,?)",
-                    params![user.id,school,input.grade,input.year,course.subject,course.code])?;
+                tx.execute("INSERT OR IGNORE INTO class_shares(student,grade,year,subject,code) VALUES(?,?,?,?,?)",
+                    params![user.id,grade(&course.code),input.year,course.subject,course.code])?;
                 let id:String=tx.query_row("SELECT id FROM class_shares WHERE student=? AND subject=? AND code=?",
                     params![user.id,course.subject,course.code],|r|r.get(0))?;
                 keep.push(id);

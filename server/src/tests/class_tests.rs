@@ -25,7 +25,7 @@ async fn timetable(app: &TestApp, token: &str, year: i64, code: &str) {
     assert_eq!(result.status(), StatusCode::NO_CONTENT);
 }
 
-async fn settings(app: &TestApp, token: &str, school: &str, grade: i32, skip: &str) -> Value {
+async fn settings(app: &TestApp, token: &str, skip: &str) -> Value {
     let data = app.get("/classes", token).await;
     let courses: Vec<_> = data["courses"]
         .as_array()
@@ -34,7 +34,7 @@ async fn settings(app: &TestApp, token: &str, school: &str, grade: i32, skip: &s
         .filter(|c| c["label"] != skip)
         .map(|c| &c["course"])
         .collect();
-    json!({"year":data["year"],"school":school,"grade":grade,"courses":courses,"revision":data["revision"]})
+    json!({"year":data["year"],"excluded":[],"courses":courses,"revision":data["revision"]})
 }
 
 #[tokio::test]
@@ -46,23 +46,26 @@ async fn class_privacy_and_mutual_confirmation() {
     timetable(&app, &a, year, "11PHY1").await;
     timetable(&app, &b, year, "11PHY2").await;
     let put = |token, body| app.send(Request::put("/classes"), token, body);
-    let first = settings(&app, &a, "North High", 11, "Secret").await;
+    let first = settings(&app, &a, "Secret").await;
     assert_eq!(
         put(&a, first.clone()).await.status(),
         StatusCode::NO_CONTENT
     );
     assert_eq!(put(&a, first).await.status(), StatusCode::CONFLICT);
     assert_eq!(app.get("/classes", &b).await["matches"], json!([]));
-    for (school, grade) in [("North High", 11), ("South High", 11), ("North High", 12)] {
-        let body = settings(&app, &b, school, grade, "English Standard").await;
-        assert_eq!(put(&b, body).await.status(), StatusCode::NO_CONTENT);
-        assert_eq!(app.get("/classes", &a).await["matches"], json!([]));
-        if school == "North High" && grade == 11 {
-            app.befriend(&a, "alice_one", &b, "bobby_two").await;
-        }
-    }
-    let shared = settings(&app, &b, "North High", 11, "English Standard").await;
+    let shared = settings(&app, &b, "English Standard").await;
     assert_eq!(put(&b, shared).await.status(), StatusCode::NO_CONTENT);
+    assert_eq!(app.get("/classes", &a).await["matches"], json!([]));
+    app.befriend(&a, "alice_one", &b, "bobby_two").await;
+    let friendship = app.get("/friends", &a).await["friends"][0]["friendship"].clone();
+    let mut excluded = settings(&app, &a, "Secret").await;
+    excluded["excluded"] = json!([friendship]);
+    assert_eq!(put(&a, excluded).await.status(), StatusCode::NO_CONTENT);
+    for token in [&a, &b] {
+        assert_eq!(app.get("/classes", token).await["matches"], json!([]));
+    }
+    let restored = settings(&app, &a, "Secret").await;
+    assert_eq!(put(&a, restored).await.status(), StatusCode::NO_CONTENT);
     let data = app.get("/classes", &a).await;
     let pairs = data["matches"].as_array().unwrap();
     assert_eq!(pairs.len(), 3);
@@ -119,18 +122,25 @@ async fn class_privacy_and_mutual_confirmation() {
             .to_string()
             .contains("possible")
     );
-    let mut off = settings(&app, &b, "North High", 11, "English Standard").await;
+    let mut off = settings(&app, &b, "English Standard").await;
     let restore = off.clone();
     off["courses"] = json!([]);
     assert_eq!(put(&b, off).await.status(), StatusCode::NO_CONTENT);
     assert_eq!(app.get("/classes", &a).await["matches"], json!([]));
     assert_eq!(put(&b, restore).await.status(), StatusCode::CONFLICT);
-    let body = settings(&app, &b, "North High", 11, "English Standard").await;
+    let body = settings(&app, &b, "English Standard").await;
     assert_eq!(put(&b, body).await.status(), StatusCode::NO_CONTENT);
-    timetable(&app, &b, year, "11PHY4").await;
+    timetable(&app, &b, year, "12PHY4").await;
     assert_eq!(app.get("/classes", &a).await["matches"], json!([]));
-    let body = settings(&app, &b, "North High", 11, "English Standard").await;
+    let body = settings(&app, &b, "English Standard").await;
     assert_eq!(put(&b, body).await.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        app.get("/classes", &a).await["matches"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     app.send(Request::put("/friends/bobby_two/block"), &a, Value::Null)
         .await;
     assert_eq!(app.get("/classes", &b).await["matches"], json!([]));
