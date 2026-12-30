@@ -262,6 +262,7 @@ function finishOnboarding(options) {
   }
   setOnboardingMessage('');
   render();
+  maybeIntroduceClasses();
 }
 
 function getSelectedElectives() {

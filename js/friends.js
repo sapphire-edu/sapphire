@@ -259,6 +259,7 @@ async function loadFriends({ quiet = false } = {}) {
 
 // Signing out must not leave the previous account's friends in memory on a shared computer.
 function clearFriends() {
+  document.getElementById('class-intro').close();
   friendsView = 'friends';
   study.disconnect();
   friendsLoadId++;
@@ -289,13 +290,28 @@ function closeFriendsEditor() {
   if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
 }
 
-function openFriendsEditor() {
+function maybeIntroduceClasses() {
+  const id = cloudState.user?.id;
+  if (!id || !cloudState.cloudReady || !backend.available || !socialProfile.loaded) return;
+  const key = `sapphire-class-intro:${id}`;
+  if (safeGetItem(key) || wrappedUi.open || document.querySelector('.modal.is-open, dialog[open]')) return;
+  if (CSS.supports('selector(:popover-open)') && document.querySelector('#notifications:popover-open')) return;
+  const dialog = document.getElementById('class-intro');
+  dialog.returnValue = '';
+  dialog.showModal();
+  safeSetItem(key, 'seen');
+  dialog.onclose = () => {
+    if (dialog.returnValue === 'open' && cloudState.user?.id === id) openFriendsEditor('classes');
+  };
+}
+
+function openFriendsEditor(view) {
   if (!elements.friendsModal) return;
   if (!cloudState.user || !backend.available) return;
   const opener = document.activeElement;
   friendsOpener = opener && opener !== document.body && elements.friendsModal.contains(opener) === false ? opener : null;
   setFriendsMessage('');
-  friendsView = friends.incoming.length ? 'requests' : 'friends';
+  friendsView = view === 'classes' ? 'classes' : friends.incoming.length ? 'requests' : 'friends';
   const copy = elements.friendsModal.querySelector('.handle-copy');
   const handle = `@${profileUsername()}`;
   copy.hidden = !profileUsername();
@@ -313,7 +329,8 @@ function openFriendsEditor() {
   renderFriends();
   openModal(elements.friendsModal);
   if (!phoneMedia.matches) {
-    if (!friends.incoming.length) elements.friendsAddInput?.focus();
+    if (friendsView === 'classes') document.querySelector('[data-view-friends="classes"]').focus();
+    else if (!friends.incoming.length) elements.friendsAddInput?.focus();
     else elements.friendsList.querySelector('button')?.focus();
   }
   loadFriends();
