@@ -164,6 +164,7 @@ body:has(#achievements[open]) { overflow: hidden; }
   background: transparent;
   cursor: help;
 }
+#profile-pins .profile-pin { min-height: 24px; }
 #profile-pins .achievement-icon { font-size: 9px; }
 #lb-popup-badges .achievement-icon { font-size: 12px; }
 .pin-tip {
