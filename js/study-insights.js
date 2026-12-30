@@ -44,10 +44,14 @@ function studySummary(history, subjects, now = Date.now()) {
     for (let day = studyDay(start); start < end; day++) {
       const until = day === last ? end : studyMidnight(day + 1);
       const elapsed = (until - start) / 1000;
-      if (!days.has(day)) days.set(day, { seconds: 0, courses: new Map() });
-      add(days.get(day), key, elapsed);
+      if (!days.has(day)) days.set(day, { seconds: 0, courses: new Map(), linked: new Map() });
+      const bucket = days.get(day);
+      add(bucket, key, elapsed);
       if (day >= monday) add(week, key, elapsed);
-      if (assessmentId) linked.set(assessmentId, (linked.get(assessmentId) || 0) + elapsed);
+      if (assessmentId) {
+        bucket.linked.set(assessmentId, (bucket.linked.get(assessmentId) || 0) + elapsed);
+        linked.set(assessmentId, (linked.get(assessmentId) || 0) + elapsed);
+      }
       start = until;
     }
   }

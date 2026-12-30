@@ -31,6 +31,7 @@ const study = (() => {
   let mode = 'pomodoro', minutes = 30, subjectId = '', assessmentId = '', circleId = '';
   let breakEnd = 0, retryAfter = 0;
   let notice = '';
+  let achievementReady = false, achievementLoad;
   const now = () => Date.now() + offset;
   const elapsed = session => studyElapsed(session, data.now, now());
   const expired = session => elapsed(session) >= (session.duration || 28800);
@@ -68,6 +69,9 @@ const study = (() => {
     manageId = '';
     pendingAction = '';
     connectionNotice = false;
+    achievementReady = false;
+    achievementLoad = undefined;
+    setStudyAchievementData(null);
     zen.close();
     join.close('cancel');
     delete join.dataset.user;
@@ -90,6 +94,51 @@ const study = (() => {
     return { session: null, goal: 0, history: [], circles: [], live: [] };
   }
 
+  function rememberAchievements(next) {
+    if (!next) return;
+    const current = studyAchievementData();
+    const local = !account;
+    setStudyAchievementData({
+      history: Array.isArray(next.history) ? next.history : current.history,
+      circles: Array.isArray(next.circles) ? next.circles : current.circles,
+      goal: Number(next.goal) || 0,
+      now: local ? Date.now() : (next.now || current.now || Date.now()),
+    });
+    if (Array.isArray(next.history) || local) achievementReady = true;
+  }
+
+  async function loadAchievementHistory() {
+    if (!account) {
+      const local = readLocal();
+      achievementReady = true;
+      setStudyAchievementData({ history: local.history, circles: local.circles, goal: local.goal, now: Date.now() });
+      return;
+    }
+    if (achievementLoad) return achievementLoad;
+    const user = account;
+    achievementLoad = (async () => {
+      try {
+        const full = await backend.study.list(true);
+        if (account !== user) return;
+        achievementReady = true;
+        setStudyAchievementData({
+          history: Array.isArray(full.history) ? full.history : [],
+          circles: Array.isArray(full.circles) ? full.circles : studyAchievementData().circles,
+          goal: Number(full.goal) || 0,
+          now: full.now || Date.now(),
+        });
+      } catch {}
+      finally { achievementLoad = undefined; }
+    })();
+    return achievementLoad;
+  }
+
+  async function announceStudy(before, wasReady) {
+    if (!wasReady) return;
+    await loadAchievementHistory();
+    notifyAchievements(before);
+  }
+
   function connect() {
     const user = cloudState.user;
     if (account === user && data) return;
@@ -110,12 +159,13 @@ const study = (() => {
     }
     if (!user) {
       data = readLocal();
+      rememberAchievements(data);
       render();
     } else {
       journal = studyJournal(user.id);
       restore();
       unsubscribe = backend.study.subscribe(scheduleRefresh);
-      request();
+      request().then(() => loadAchievementHistory());
     }
   }
 
@@ -342,6 +392,7 @@ const study = (() => {
       setBreak(data.now + (previous.duration - previous.elapsed + 300) * 1000 - offset);
     }
     data = next;
+    rememberAchievements(next);
     retryAfter = 0;
     const hadConnectionNotice = connectionNotice;
     connectionNotice = false;
@@ -811,12 +862,18 @@ const study = (() => {
     } else if (action === 'start') {
       await request({ action, mode, duration: mode === 'pomodoro' ? 1500 : mode === 'countdown' ? minutes * 60 : 0,
         subject: selected()?.name || 'General study', assessmentId: assessmentId || undefined, circleId: circleId || undefined });
-    } else if (action === 'finish') await finish();
+    } else if (action === 'finish') {
+      const ready = achievementReady;
+      const before = currentAchievementIds();
+      if (await finish()) await announceStudy(before, ready);
+    }
     else if (action === 'skip') {
       setBreak(0);
       render();
     } else if (['pause', 'resume', 'private'].includes(action)) {
-      await request({ action, startedAt: data.session.startedAt });
+      const ready = action === 'pause' && achievementReady;
+      const before = ready ? currentAchievementIds() : null;
+      if (await request({ action, startedAt: data.session.startedAt }) && ready) await announceStudy(before, ready);
     } else if (action === 'join') {
       const person = data.live.find(p => p.userId === value);
       if (!person) return;
@@ -851,6 +908,8 @@ const study = (() => {
     } else if (action === 'accept' || action === 'decline') {
       if (pendingAction) return;
       const beforeIds = new Set((data?.circles || []).map(c => c.id));
+      const ready = action === 'accept' && achievementReady;
+      const beforeAchievements = ready ? currentAchievementIds() : null;
       pendingAction = `${action}:${id}`;
       const controls = [...circle.querySelectorAll('[data-study="accept"], [data-study="decline"]')];
       controls.forEach(button => { button.disabled = true; });
@@ -861,6 +920,7 @@ const study = (() => {
         if (action === 'accept') {
           const added = data?.circles.find(c => !beforeIds.has(c.id));
           focusCircleAfterChange(added?.id || id);
+          if (ready) await announceStudy(beforeAchievements, ready);
         } else focusCirclesFallback();
       } else {
         controls.forEach(button => { if (button.isConnected) button.disabled = false; });
@@ -900,6 +960,8 @@ const study = (() => {
     const name = input.value.trim();
     if (!name) return;
     const beforeIds = new Set((data?.circles || []).map(c => c.id));
+    const ready = achievementReady;
+    const beforeAchievements = ready ? currentAchievementIds() : null;
     pendingAction = 'create';
     const submit = event.target.querySelector('button[type=submit]');
     const restore = setButtonPending(submit, 'Creating…');
@@ -911,6 +973,7 @@ const study = (() => {
       const added = data?.circles.find(c => !beforeIds.has(c.id));
       render();
       focusCircleAfterChange(added?.id);
+      if (ready) await announceStudy(beforeAchievements, ready);
     } else if (event.target.isConnected) {
       restore();
       input.readOnly = false;
@@ -963,6 +1026,7 @@ const study = (() => {
   });
   return {
     connect,
+    refreshAchievements: loadAchievementHistory,
     disconnect() { if (account || journal) disconnect(); },
     reset() { if (journal) safeRemoveItem(journal.key); disconnect(); safeRemoveItem(localKey); setBreak(0); },
     friendsChanged() {

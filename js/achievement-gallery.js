@@ -95,7 +95,7 @@ function bindAchievements() {
   const periods = document.getElementById('achievement-years');
   const sharing = document.getElementById('achievement-sharing');
   const status = document.getElementById('achievement-status');
-  let book, owner, pins, saving = false;
+  let book, owner, pins, saving = false, period = 0;
 
   function showPins() {
     if (!owner) {
@@ -137,6 +137,7 @@ function bindAchievements() {
   }
 
   function showPeriod(year) {
+    period = year || 0;
     for (const button of periods.children) button.setAttribute('aria-pressed', String(Number(button.dataset.period) === year));
     const collection = new Map(book.years.get(year || state.data.schoolYear));
     if (!year) {
@@ -168,6 +169,14 @@ function bindAchievements() {
     showPeriod(state.viewYear || 0);
     dialog.showModal();
     if (phoneMedia.matches) focusPhoneHeading(dialog);
+    const shown = period;
+    if (typeof study !== 'undefined' && study.refreshAchievements) {
+      study.refreshAchievements().then(() => {
+        if (!dialog.open || period !== shown) return;
+        book = achievementBook(state.data);
+        showPeriod(period);
+      });
+    }
   });
   document.getElementById('manage-pins').onclick = () => {
     closeAuthMenu();

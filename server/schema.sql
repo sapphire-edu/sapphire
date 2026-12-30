@@ -164,7 +164,8 @@ CREATE VIEW IF NOT EXISTS visible_calendar_items AS
 CREATE TABLE study_circles (
     id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
     owner TEXT NOT NULL REFERENCES profiles(user_id) ON DELETE CASCADE,
-    name TEXT NOT NULL
+    name TEXT NOT NULL,
+    created INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX study_owner ON study_circles(owner);
 
@@ -173,6 +174,7 @@ CREATE TABLE study_members (
     member TEXT NOT NULL REFERENCES profiles(user_id) ON DELETE CASCADE,
     friendship TEXT REFERENCES friendships(id) ON DELETE CASCADE,
     joined INTEGER NOT NULL DEFAULT 0 CHECK (joined IN (0,1)),
+    joined_at INTEGER,
     PRIMARY KEY(circle,member)
 );
 CREATE INDEX study_member ON study_members(member,circle);

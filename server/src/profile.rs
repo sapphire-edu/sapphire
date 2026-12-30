@@ -194,6 +194,19 @@ const BADGES: &[&str] = &[
     "thread",
     "armour",
     "ending",
+    "study-first",
+    "study-hour",
+    "study-ten",
+    "study-fifty",
+    "study-hundred",
+    "study-streak-three",
+    "study-streak-week",
+    "study-streak-month",
+    "study-circle",
+    "study-subjects-three",
+    "study-subjects-five",
+    "study-assessments",
+    "study-assessments-deep",
 ];
 
 pub(crate) fn badge_ids(value: &str) -> Vec<String> {
