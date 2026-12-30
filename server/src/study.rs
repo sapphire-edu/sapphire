@@ -144,7 +144,7 @@ pub(crate) fn reset(db: &Connection, user: &str) -> Result<()> {
 
 fn circles(db: &Connection, user: &str) -> Result<Vec<Value>> {
     let mut query = db.prepare_cached(
-        "SELECT c.id,c.name,p.username,a.joined,c.owner FROM study_members a
+        "SELECT c.id,c.name,p.username,a.joined,c.owner,c.created,a.joined_at FROM study_members a
          JOIN study_circles c ON c.id=a.circle JOIN profiles p ON p.user_id=c.owner
          WHERE a.member=?1 ORDER BY c.rowid DESC",
     )?;
@@ -159,6 +159,8 @@ fn circles(db: &Connection, user: &str) -> Result<Vec<Value>> {
     let rows = query.query_map([user], |r| {
         let id: String = r.get(0)?;
         let owner: String = r.get(4)?;
+        let created: i64 = r.get(5)?;
+        let joined_at: Option<i64> = r.get(6)?;
         let roster = members
             .query_map([user, &id, &owner], |m| {
                 Ok(json!({
@@ -167,9 +169,10 @@ fn circles(db: &Connection, user: &str) -> Result<Vec<Value>> {
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        let joined = if owner.as_str() == user { created } else { joined_at.unwrap_or(0) };
         Ok(
             json!({"id":id,"name":r.get::<_,String>(1)?,"ownerId":r.get::<_,String>(2)?,
-            "status":status(r.get(3)?),"members":roster}),
+            "status":status(r.get(3)?),"members":roster,"joinedAt":joined}),
         )
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -405,10 +408,10 @@ fn edit(db: &Connection, user: &str, action: Change, recorded: Option<i64>) -> R
                 return Err(invalid());
             }
             db.execute(
-                "INSERT INTO study_circles(owner,name)
-                SELECT user_id,?2 FROM profiles WHERE user_id=?1
+                "INSERT INTO study_circles(owner,name,created)
+                SELECT user_id,?2,?3 FROM profiles WHERE user_id=?1
                 AND (SELECT count(*) FROM study_circles WHERE owner=?1)<20",
-                [user, name.trim()],
+                params![user, name.trim(), time],
             )?
         }
         Invite { circle_id, friendship } => db.execute(
@@ -425,7 +428,10 @@ fn edit(db: &Connection, user: &str, action: Change, recorded: Option<i64>) -> R
              AND EXISTS (SELECT 1 FROM study_circles WHERE id=?2 AND owner=?1)",
             [user, &circle_id, &friendship],
         )?,
-        Accept { circle_id } => db.execute("UPDATE study_members SET joined=1 WHERE member=?1 AND circle=?2 AND joined=0", [user, &circle_id])?,
+        Accept { circle_id } => db.execute(
+            "UPDATE study_members SET joined=1,joined_at=?3 WHERE member=?1 AND circle=?2 AND joined=0",
+            params![user, &circle_id, time],
+        )?,
         Decline { circle_id } => db.execute("DELETE FROM study_members WHERE member=?1 AND circle=?2 AND joined=0", [user, &circle_id])?,
         Leave { circle_id } => db.execute(
             "DELETE FROM study_members WHERE member=?1 AND circle=?2 AND joined=1 AND friendship IS NOT NULL",

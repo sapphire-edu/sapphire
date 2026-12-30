@@ -23,11 +23,12 @@ const MIGRATIONS: &[(u32, &str)] = &[
     (8, include_str!("../migrations/008-calendar-dates.sql")),
     (9, include_str!("../migrations/009-study.sql")),
     (10, include_str!("../migrations/010-study-records.sql")),
+    (11, include_str!("../migrations/011-study-circle-dates.sql")),
 ];
 
 /// The version this binary writes and expects. A database at any lower version is upgraded at
 /// startup; a higher one means the file was written by a newer API and is left untouched.
-pub(crate) const SCHEMA_VERSION: u32 = 10;
+pub(crate) const SCHEMA_VERSION: u32 = 11;
 
 /// Connections held open for concurrent requests (`SAPPHIRE_DB_POOL` overrides it). Reads run in
 /// parallel in WAL mode; writes take one turn each through `run_write`.

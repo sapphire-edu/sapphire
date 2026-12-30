@@ -291,7 +291,7 @@ async function checkAchievements(page) {
     const gallery = document.getElementById('achievement-gallery');
     const toast = document.getElementById('achievement-toast');
     open.click();
-    if (!dialog.open || gallery.querySelectorAll('article').length !== 20 || gallery.textContent.includes('Déjà Vu'))
+    if (!dialog.open || gallery.querySelectorAll('article').length !== 33 || gallery.textContent.includes('Déjà Vu'))
       throw Error('Missing badges or unrevealed secrets exposed');
     dialog.close();
     openAssessmentModal('benign-subject');
