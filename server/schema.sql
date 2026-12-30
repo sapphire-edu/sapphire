@@ -278,4 +278,4 @@ CREATE TRIGGER study_ended AFTER DELETE ON study_sessions BEGIN
     INSERT OR REPLACE INTO study_versions(student) VALUES(OLD.student);
 END;
 
-PRAGMA user_version = 10;
+PRAGMA user_version = 11;

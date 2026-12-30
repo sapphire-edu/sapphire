@@ -26,6 +26,7 @@ const ORIGIN: &str = "https://sapphire.example";
 const ISSUER: &str = "https://clerk.example";
 
 mod study_tests;
+mod class_tests;
 
 fn keys() -> &'static (EncodingKey, String) {
     static KEYS: OnceLock<(EncodingKey, String)> = OnceLock::new();
