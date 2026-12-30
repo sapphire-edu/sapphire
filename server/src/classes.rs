@@ -20,7 +20,9 @@ fn key(text: &str) -> String {
 
 fn grade(code: &str) -> Option<u8> {
     let digits = code.trim_start_matches("YR").trim_start();
-    let end = digits.find(|c: char| !c.is_ascii_digit())?;
+    let end = digits
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
     digits[..end].parse().ok().filter(|n| (1..=12).contains(n))
 }
 

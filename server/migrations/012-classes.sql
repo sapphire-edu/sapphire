@@ -38,7 +38,9 @@ CREATE TRIGGER exclude_class_friend AFTER INSERT ON class_exclusions BEGIN
 END;
 CREATE VIEW class_pairs AS
 SELECT a.student, f.id friendship, a.id mine, b.id theirs, a.subject, a.code,
-    CASE WHEN a.code='' OR b.code='' THEN 'possible'
+    CASE WHEN a.code='' OR b.code=''
+         OR trim(replace(a.code,'YR',''))=CAST(a.grade AS TEXT)
+         OR trim(replace(b.code,'YR',''))=CAST(b.grade AS TEXT) THEN 'possible'
          WHEN a.code=b.code THEN 'same' ELSE 'different' END kind
 FROM friendships f
 JOIN class_shares a ON a.student IN (f.requester,f.addressee)

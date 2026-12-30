@@ -130,7 +130,7 @@ async fn class_privacy_and_mutual_confirmation() {
     assert_eq!(put(&b, restore).await.status(), StatusCode::CONFLICT);
     let body = settings(&app, &b, "English Standard").await;
     assert_eq!(put(&b, body).await.status(), StatusCode::NO_CONTENT);
-    timetable(&app, &b, year, "12PHY4").await;
+    timetable(&app, &b, year, "YR12").await;
     assert_eq!(app.get("/classes", &a).await["matches"], json!([]));
     let body = settings(&app, &b, "English Standard").await;
     assert_eq!(put(&b, body).await.status(), StatusCode::NO_CONTENT);
