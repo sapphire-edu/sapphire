@@ -314,6 +314,9 @@ function createClerkBackend(apiBase) {
       resolve(id) { return request(`/assessment-shares/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
     },
     friends: {
+      classes() { return get('/classes'); },
+      shareClasses(body) { return request('/classes', { method: 'PUT', body }); },
+      confirmClass(body) { return request('/classes', { method: 'POST', body }); },
       list() { return get('/friends'); },
       async request(username) {
         const response = await request('/friends', { method: 'POST', body: { username } });

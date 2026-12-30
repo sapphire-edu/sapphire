@@ -24,11 +24,12 @@ const MIGRATIONS: &[(u32, &str)] = &[
     (9, include_str!("../migrations/009-study.sql")),
     (10, include_str!("../migrations/010-study-records.sql")),
     (11, include_str!("../migrations/011-study-circle-dates.sql")),
+    (12, include_str!("../migrations/012-classes.sql")),
 ];
 
 /// The version this binary writes and expects. A database at any lower version is upgraded at
 /// startup; a higher one means the file was written by a newer API and is left untouched.
-pub(crate) const SCHEMA_VERSION: u32 = 11;
+pub(crate) const SCHEMA_VERSION: u32 = 12;
 
 /// Connections held open for concurrent requests (`SAPPHIRE_DB_POOL` overrides it). Reads run in
 /// parallel in WAL mode; writes take one turn each through `run_write`.
@@ -112,9 +113,10 @@ impl Database {
 
     #[cfg(test)]
     pub(crate) fn in_memory() -> Self {
-        let conn = Connection::open_in_memory().unwrap();
+        let mut conn = Connection::open_in_memory().unwrap();
         configure(&conn).unwrap();
         conn.execute_batch(include_str!("../schema.sql")).unwrap();
+        migrate(&mut conn).unwrap();
         conn.execute_batch(INDEXES).unwrap();
         Self::with_pool(None, 1, conn)
     }
@@ -122,13 +124,14 @@ impl Database {
     /// A file-backed pool for tests that need real concurrency (WAL, several connections).
     #[cfg(test)]
     pub(crate) fn pooled(path: &Path, capacity: usize) -> Self {
-        let conn = Connection::open_with_flags(
+        let mut conn = Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
         )
         .unwrap();
         configure(&conn).unwrap();
         conn.execute_batch(include_str!("../schema.sql")).unwrap();
+        migrate(&mut conn).unwrap();
         conn.execute_batch(INDEXES).unwrap();
         Self::with_pool(Some(path.to_path_buf()), capacity, conn)
     }

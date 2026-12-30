@@ -1,6 +1,7 @@
 mod api;
 mod auth;
 mod calendars;
+mod classes;
 mod db;
 mod flags;
 mod friends;
@@ -154,6 +155,7 @@ fn router(app: App, origin: HeaderValue) -> Router {
                 .delete(api::delete_mark),
         )
         .route("/friends", get(friends::list).post(friends::request))
+        .route("/classes", get(classes::list).put(classes::share).post(classes::confirm))
         .route("/calendars", get(calendars::list).post(calendars::create))
         .route("/calendars/{id}", get(calendars::detail).post(calendars::change))
         .route("/assessment-shares", get(invitations::list).post(invitations::send))

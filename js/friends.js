@@ -69,6 +69,7 @@ function renderFriends() {
   const tabs = document.getElementById('friends-tabs');
   const views = [
     ['friends', 'Friends', friends.friends.length],
+    ['classes', 'Classes', 0],
     ['requests', 'Requests', friends.incoming.length + friends.outgoing.length],
     ['blocked', 'Blocked', friends.blocked.length],
   ];
@@ -78,6 +79,14 @@ function renderFriends() {
       ${title}${count ? ` <span>${count}</span>` : ''}
     </button>`).join('');
   if (focused) tabs.querySelector('[aria-pressed=true]').focus();
+  elements.friendsModal.classList.toggle('show-classes', friendsView === 'classes');
+  if (friendsView === 'classes') {
+    renderFriendSummary();
+    renderLeaderboardBadges();
+    classReveal.open();
+    return;
+  }
+  classReveal.close();
   body.setAttribute('aria-busy', String(friends.loading && !friends.loaded));
   if (!friends.loaded && friends.loading) {
     body.innerHTML = `<p class="friends-state" role="status"><span class="friends-spinner" aria-hidden="true"></span>Loading friends…</p>`;
@@ -250,6 +259,7 @@ async function loadFriends({ quiet = false } = {}) {
 
 // Signing out must not leave the previous account's friends in memory on a shared computer.
 function clearFriends() {
+  friendsView = 'friends';
   study.disconnect();
   friendsLoadId++;
   closeModal(elements.friendsModal);
@@ -272,6 +282,7 @@ function clearFriends() {
 
 function closeFriendsEditor() {
   if (!elements.friendsModal) return;
+  classReveal.close();
   closeModal(elements.friendsModal);
   const opener = friendsOpener;
   friendsOpener = null;
@@ -438,6 +449,7 @@ function initFriends() {
     const tab = event.target.closest('button');
     if (!tab) return;
     friendsView = tab.dataset.viewFriends;
+    elements.friendsModal.querySelector('.friends-panel').scrollTop = 0;
     renderFriends();
   };
   for (const button of [elements.settingsFriendsOpen, elements.leaderboardFriendsOpen]) {
