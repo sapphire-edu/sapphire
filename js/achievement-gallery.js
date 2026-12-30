@@ -72,10 +72,34 @@ function notifyAchievements(before) {
   achievementTimer = setTimeout(() => toast.replaceChildren(), 4800);
 }
 
+const studyTimeBadgeIds = new Set([
+  'study-first', 'study-hour', 'study-ten', 'study-fifty', 'study-hundred',
+  'study-assessments', 'study-assessments-deep',
+]);
+
+function achievementStudyTime(seconds) {
+  const total = Math.max(0, Number(seconds) || 0);
+  if (total > 0 && total < 60) return 'under 1 min';
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
+}
+
+function achievementProgressText(badge) {
+  const { goal, best } = badge;
+  if (!goal) return null;
+  if (studyTimeBadgeIds.has(badge.id)) {
+    return `${achievementStudyTime(best)} of ${achievementStudyTime(goal)}`;
+  }
+  return `${Math.floor(best)} of ${goal}`;
+}
+
 function achievementCard(badge, sharing) {
-  const { date, name, rarity, goal, best } = badge;
+  const { date, name, rarity } = badge;
   const secret = !date && rarity === 'Secret';
-  const progress = goal ? `${best} of ${goal}` : 'Locked';
+  const progress = achievementProgressText(badge) ?? 'Locked';
   const detail = date ? `Earned ${formatDate(date)} ${date.slice(0, 4)}` : progress;
   return `<article class="achievement-card${date ? ' earned' : ''}">
     ${achievementIcon(badge, !date)}
