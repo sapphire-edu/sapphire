@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 CLERK_PLACEHOLDER = '<!-- clerk-sdk: replaced with the Clerk script tags by server/package_site.py -->'
-LOCAL_ASSET = re.compile(r'(src|href)="(js/[\w-]+\.js|css/[\w/-]+\.css|favicon\.png)"')
+LOCAL_ASSET = re.compile(r'(src|href)="(js/[\w-]+\.js|css/[\w/-]+\.(?:css|png)|favicon\.png)"')
 CSP_META = re.compile(r'<meta http-equiv="Content-Security-Policy" content="[^"]*" />')
 
 

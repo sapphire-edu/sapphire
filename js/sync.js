@@ -154,6 +154,7 @@ async function checkCloudSession({ recheck = false, attempt = 0 } = {}) {
     if (shouldSave) queueCloudSync(true);
     queueLeaderboardSync();
     autoUpdateImportedSchedules();
+    if (cloudState.user === user) maybeIntroduceClasses();
   } catch (error) {
     if (signingOut) return;
     const signedOut = error.code === 401 && !backend.auth.hasSession;
