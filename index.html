@@ -115,6 +115,10 @@
             <i class="ph ph-sparkle button-icon" aria-hidden="true"></i>
             Wrapped
           </button>
+          <button id="header-friends-open" class="ghost-button" type="button" aria-label="Friends" title="Friends" aria-haspopup="dialog" hidden>
+            <i class="ph lu lu-users" aria-hidden="true"></i>
+            <span class="friends-badge" id="header-friends-badge" hidden></span>
+          </button>
           <button id="notifications-open" class="ghost-button" type="button" aria-label="Notifications" popovertarget="notifications">
             <i class="ph lu lu-bell" aria-hidden="true"></i>
           </button>
@@ -1984,6 +1988,7 @@
             <i class="ph ph-x" aria-hidden="true"></i>
           </button>
         </div>
+        <div id="friends-tabs" role="group" aria-label="Show people"></div>
         <div class="modal-body">
           <form id="friends-add-form" class="friends-add" autocomplete="off" novalidate>
             <label class="friends-add-label" for="friends-add-input">Add a friend</label>
@@ -2011,7 +2016,6 @@
               Exact username. They accept before either of you shares anything.
             </p>
           </form>
-          <div id="friends-tabs" role="group" aria-label="Show people"></div>
           <div id="friends-list" class="friends-list" aria-live="polite"></div>
         </div>
       </div>

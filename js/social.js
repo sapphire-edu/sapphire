@@ -120,6 +120,7 @@ function renderProfilePreview() {
 function renderProfileSurfaces() {
   const username = profileUsername();
   const signedIn = Boolean(cloudState.user && backend.available);
+  elements.headerFriendsOpen.hidden = !signedIn;
   const pins = document.getElementById('profile-pins');
   pins.hidden = !signedIn || !username;
   document.getElementById('manage-pins').hidden = pins.hidden;
