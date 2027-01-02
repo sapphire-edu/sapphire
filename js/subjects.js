@@ -270,7 +270,6 @@ function openSubjectModal(subjectId) {
                 <div class="history-name">${escapeHtml(assessment.name)}${rel.best}</div>
                 <div class="history-meta">${assessment.score} / ${assessment.total} · ${percent.toFixed(1)}% · ${grade}${weight}${rel.z ? ` ${rel.z}` : ''}</div>
               </div>
-              ${classComparison(assessment, subject.color)}
               <div class="history-right">
                 <div class="history-date">${formatDate(assessment.date)}</div>
                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
@@ -1246,7 +1245,6 @@ function showPhoneSubject(id) {
           <span><strong>${escapeHtml(assessment.name)}</strong><small>${formatDate(assessment.date)}${assessment.weight == null ? '' : ` · ${escapeHtml(String(assessment.weight))}% weight`}</small></span>
           <span><strong>${percent.toFixed(1)}%</strong><small>${escapeHtml(String(assessment.score))} / ${escapeHtml(String(assessment.total))}</small></span>
           ${iconHtml('pencil-simple')}
-          ${classComparison(assessment, subject.color)}
         </button>`).join('') : '<p>No marks recorded yet.</p>'}
     </section>`);
 }
