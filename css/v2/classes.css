@@ -152,7 +152,15 @@ body:has(#class-intro[open]) { overflow: hidden; }
 }
 .cr-detail, .cr-info { background: var(--bg-tertiary); border-radius: 10px; padding: 12px; margin: 4px 0; }
 .cr-detail { flex-wrap: wrap; font-size: 13px; }
-.cr-detail p { width: 100%; margin: 0; }
+.cr .cr-detail p { width: 100%; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cr .cr-detail button { padding: 0 12px; min-height: 36px; background: var(--accent-control); border-radius: 9px; font-weight: 600; }
+.cr-status { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.cr-status > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, currentColor 12%, transparent); }
+.cr-status i.lu { display: block; }
+.cr-same > span { color: #14834b; }
+.cr-possible > span { color: #986207; }
+[data-theme=dark] .cr-same > span { color: #56dc99; }
+[data-theme=dark] .cr-possible > span { color: #ffc365; }
 .cr-info { overflow-wrap: anywhere; margin-top: 12px; }
 .cr-info .cr-detail { padding: 0; }
 .cr-strip { display: flex; overflow-x: auto; gap: 6px; padding: 2px 0; scrollbar-width: thin; }
@@ -185,10 +193,31 @@ body:has(#class-intro[open]) { overflow: hidden; }
 .cr-exclusions[open] summary i:last-child { transform: rotate(180deg); }
 .cr-exclusions .cr-choice span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
 .cr-choice { min-height: 55px; cursor: pointer; }
-.cr-choice input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
-.cr-actions { position: sticky; bottom: 0; background: var(--bg-primary); padding: 12px 0; }
+.cr-choice input[type=checkbox] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  padding: 0;
+  border: 1.5px solid var(--text-tertiary);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cr-choice input[type=checkbox]:checked { background: var(--accent); border-color: transparent; }
+.cr-choice input:checked::before {
+  content: "";
+  width: 10px;
+  height: 5px;
+  border: solid var(--bg-primary);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+:root[data-ui=v2] #friends-modal.modal .friends-panel .modal-body:has(.cr-setup) { padding-bottom: 0; scroll-padding-bottom: 80px; }
+.cr-actions { position: sticky; bottom: 0; z-index: 1; background: var(--bg-primary); padding: 14px 0; border-top: var(--line); margin-top: 18px; }
 .cr-actions .primary-button { flex: 1; }
-.cr button[data-cr=off] { width: 100%; color: var(--text-secondary); }
+.cr button[data-cr=off] { width: 100%; color: var(--danger); background: var(--danger-soft); border: 1px solid var(--danger-border); border-radius: 9px; margin: 2px 0 20px; }
 @media (hover:hover) {
   .cr button:not(:disabled,.primary-button,[aria-pressed=true]):hover { background: var(--bg-hover); }
 }

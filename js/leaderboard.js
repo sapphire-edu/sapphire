@@ -151,13 +151,18 @@ function isLeaderboardSummaryDoc(doc) {
 
 // Friends can read every leaderboard document directly, so privacy settings must change
 // what is uploaded, not just what the page shows.
-function leaderboardPayload(subject, assessment) {
+function leaderboardTaskOrder(subject) {
+  const marks = sortAssessments(subject.assessments.filter(isRecordedMark));
+  return new Map(marks.map((mark, index) => [mark.id, index + 1]));
+}
+
+function leaderboardPayload(subject, assessment, order = leaderboardTaskOrder(subject)) {
   const percent = (assessment.score / assessment.total) * 100;
   const hideRaw = getLeaderboardPrivacy().hideRawMarks;
   const rounded = Math.round(percent);
   return {
     subjectName: normalizeSubjectNameForLeaderboard(subject.name),
-    assessmentName: assessment.name,
+    assessmentName: hideRaw ? 'Private task' : `Task ${order.get(assessment.id)} · ${state.data.schoolYear}`,
     score: hideRaw ? rounded : assessment.score,
     total: hideRaw ? 100 : assessment.total,
     percent: hideRaw ? rounded : percent,
@@ -240,6 +245,7 @@ function buildDesiredLeaderboardEntries(removals = new Set()) {
       if (payload) entries.push({ docId: leaderboardSummaryDocIdFor(subject), subject, payload });
       continue;
     }
+    const order = leaderboardTaskOrder(subject);
     for (const assessment of subject.assessments) {
       if (!isRecordedMark(assessment)) continue;
       if (!autoShare && !assessment.leaderboardDocId) continue;
@@ -249,7 +255,7 @@ function buildDesiredLeaderboardEntries(removals = new Set()) {
         docId,
         subject,
         assessment,
-        payload: leaderboardPayload(subject, assessment),
+        payload: leaderboardPayload(subject, assessment, order),
       });
     }
   }
@@ -923,31 +929,24 @@ function studentName(user) {
   return String(user?.name || user?.username || '').trim() || 'Student';
 }
 
-// Fills the assessment filter for the chosen subject and returns the assessment it settled on.
-// With "All Subjects" or the core set there is no single subject to rank inside, so it hides.
+function leaderboardTaskLabel(doc) {
+  const match = /^Task (\d+) · (\d{4})$/.exec(doc.assessmentName);
+  return match && doc.total > 0 ? `Task ${match[1]} · /${doc.total} · ${match[2]}` : '';
+}
+
 function renderAssessmentOptions(docs, selectedSubject) {
   const select = elements.leaderboardAssessmentSelect;
   if (!select) return 'all';
-  if (selectedSubject === 'all' || selectedSubject === 'core') {
-    select.hidden = true;
-    select.innerHTML = '<option value="all">All assessments</option>';
-    return 'all';
-  }
-  const names = Array.from(
-    new Set(
-      docs
-        .map((doc) => doc.assessmentName)
-        .filter((name) => name && name !== LEADERBOARD_SUMMARY_NAME)
-    )
-  ).sort((a, b) => a.localeCompare(b));
+  const broad = selectedSubject === 'all' || selectedSubject === 'core';
+  const tasks = broad ? [] : [...new Set(docs.map(leaderboardTaskLabel).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const previous = select.value;
-  select.hidden = names.length === 0;
-  select.innerHTML =
-    '<option value="all">All assessments</option>' +
-    names
-      .map((name) => `<option value="${escapeAttr(name)}">${escapeHtml(name)}</option>`)
-      .join('');
-  select.value = names.includes(previous) ? previous : 'all';
+  select.hidden = false;
+  select.disabled = !tasks.length;
+  const prompt = broad ? 'Pick a subject for exams' : tasks.length ? 'All exams & tasks' : 'No comparable tasks';
+  select.innerHTML = `<option value="all">${prompt}</option>` + tasks
+    .map(task => `<option value="${escapeAttr(task)}">${escapeHtml(task)}</option>`).join('');
+  select.value = tasks.includes(previous) ? previous : 'all';
   return select.value;
 }
 
@@ -1149,7 +1148,7 @@ function renderLeaderboardBoard(docs, options = {}) {
   const selectedAssessment = renderAssessmentOptions(subjectDocs, selectedSubject);
   const filteredDocs = selectedAssessment === 'all'
     ? subjectDocs
-    : subjectDocs.filter((doc) => doc.assessmentName === selectedAssessment);
+    : subjectDocs.filter((doc) => leaderboardTaskLabel(doc) === selectedAssessment);
 
   if (filteredDocs.length === 0) {
     clearSummary();
@@ -1199,7 +1198,7 @@ function renderLeaderboardBoard(docs, options = {}) {
     user.tie = (sharing.get(user.rank) || 1) > 1;
   });
   // A cached board informs nothing: the baseline and the movement column stay as they were.
-  if (!cachedAt) updateLeaderboardRanks(selectedSubject, users);
+  if (!cachedAt) updateLeaderboardRanks(selectedAssessment === 'all' ? selectedSubject : `${selectedSubject}:${selectedAssessment}`, users);
 
   const isCurrentUser = (name) => Boolean(viewer) && usernameKey(name) === usernameKey(viewer);
   const avatarInitials = (name) => {
@@ -1207,12 +1206,12 @@ function renderLeaderboardBoard(docs, options = {}) {
     return letters ? escapeHtml(letters) : '?';
   };
   const v2RankHtml = (user) => {
-    if (user.tie) {
+    if (user.tie && user.rank > 3) {
       const others = sharing.get(user.rank) - 1;
       return `<span class="lb-rank-v2 v2-only lb-rank-tied" title="Tied with ${others} other${others === 1 ? '' : 's'}">=${user.rank}</span>`;
     }
     return user.rank <= 3
-      ? `<span class="lb-medal v2-only" data-place="${user.rank}" title="${user.rank === 1 ? '1st' : user.rank === 2 ? '2nd' : '3rd'}"><i class="ph ${user.rank === 1 ? 'ph-trophy' : 'ph-medal'}" aria-hidden="true"></i></span>`
+      ? `<span class="lb-medal v2-only" data-place="${user.rank}" title="${user.tie ? 'Tied ' : ''}${user.rank === 1 ? '1st' : user.rank === 2 ? '2nd' : '3rd'}"><i class="ph ${user.rank === 1 ? 'ph-trophy' : 'ph-medal'}" aria-hidden="true"></i></span>`
       : `<span class="lb-rank-v2 v2-only">${user.rank}</span>`;
   };
 
@@ -1264,9 +1263,7 @@ function renderLeaderboardBoard(docs, options = {}) {
   const aloneHtml = !friends.friends.length && users.length <= 1 ? leaderboardAloneHtml() : '';
   elements.leaderboardList.innerHTML = v2HeadHtml + users.map((user) => {
     const rank = user.rank;
-    const rankIcon = user.tie
-      ? ''
-      : rank === 1 ? '<i class="ph ph-fill ph-trophy" style="color: #f6b96e; font-size: 20px;"></i>'
+    const rankIcon = rank === 1 ? '<i class="ph ph-fill ph-trophy" style="color: #f6b96e; font-size: 20px;"></i>'
         : rank === 2 ? '<i class="ph ph-fill ph-medal" style="color: #a8b4c4; font-size: 20px;"></i>'
         : rank === 3 ? '<i class="ph ph-fill ph-medal" style="color: #cd7f32; font-size: 20px;"></i>'
         : `<span class="lb-rank-num">${rank}</span>`;
@@ -1407,7 +1404,7 @@ function openLeaderboardPopup(userData) {
       const rawHidden = isSummary || (a.total === 100 && a.score === Math.round(a.percent) && Number.isInteger(a.percent));
       return `
         <div class="lb-pop-row">
-          <span class="lb-pop-row-name">${escapeHtml(a.assessmentName || 'Assessment')}</span>
+          <span class="lb-pop-row-name">${escapeHtml(leaderboardTaskLabel(a) || 'Assessment')}</span>
           <span class="lb-pop-row-raw">${rawHidden ? '' : `${a.score} / ${a.total}`}</span>
           <span class="lb-pop-row-pct">${rawHidden && !isSummary ? a.percent : a.percent.toFixed(1)}%</span>
         </div>

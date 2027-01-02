@@ -473,7 +473,7 @@ function buildWrappedSlides(stats) {
     html: `
       <div class="w-frame">
         ${wrappedRise(wrappedHead('Your weighted average'), 0)}
-        ${wrappedRise(`<p class="w-big">${wrappedNumber(stats.overall)}<span class="w-unit">%</span></p>`, 1)}
+        ${wrappedRise(`<p class="w-big"><span data-count="${stats.overall}" data-decimals="1">${wrappedNumber(stats.overall)}</span><span class="w-unit">%</span></p>`, 1)}
         ${wrappedRise(`<div class="w-grade-line">
           <span class="w-stamp">${escapeHtml(stats.grade || '–')}</span>
           <p class="w-line">${stats.marks === 1 ? 'Based on one mark.' : `${stats.aboveAverage} of your ${stats.marks} marks were at or above your average.`}</p>
@@ -878,9 +878,15 @@ function renderWrappedDeck(startIndex = 0) {
   const slides = stats ? buildWrappedSlides(stats) : [wrappedEmptySlide(wrappedTargetYear())];
   wrappedUi.slides = slides;
   const spotlight = new Set(['cover', 'average', 'top', 'a-range', 'best', 'achievements']);
+  const dust = Array.from({ length: 190 }, () => {
+    const x = Math.random() * 100, y = Math.random() * 100;
+    const size = .6 + Math.random() * 1.2;
+    const color = ['#fff', '#9decff', '#abc3ff'][Math.floor(Math.random() * 3)];
+    return `<circle cx="${x.toFixed(2)}%" cy="${y.toFixed(2)}%" r="${size.toFixed(1)}" fill="${color}"/>`;
+  }).join('');
   const lights = `<div class="w-rig" aria-hidden="true">
     <div class="w-beam"></div><div class="w-beam w-beam--right"></div>
-    <div class="w-dust"></div><div class="w-pool"></div>
+    <svg class="w-dust" width="110%" height="110%">${dust}</svg><div class="w-pool"></div>
     <div class="w-cue"><i></i><i></i><i></i></div>
   </div>`;
   wrappedUi.track.innerHTML = slides.map(slide => `
@@ -979,13 +985,14 @@ function animateWrappedNumbers(slide) {
       element.textContent = wrappedNumber(target, decimals);
       return;
     }
-    const duration = 450;
-    const started = performance.now();
+    const reveal = slide.dataset.slide === 'average';
+    const duration = reveal ? 1550 : 450;
+    const started = performance.now() + (reveal ? 760 : 0);
     element.textContent = '0';
     const step = (now) => {
       if (token !== wrappedUi.animToken) return;
       const progress = Math.min(1, Math.max(0, (now - started) / duration));
-      const eased = 1 - Math.pow(1 - progress, 4);
+      const eased = 1 - Math.pow(1 - progress, reveal ? 2 : 4);
       element.textContent = (target * eased).toFixed(decimals);
       if (progress < 1) requestAnimationFrame(step);
       else element.textContent = wrappedNumber(target, decimals);

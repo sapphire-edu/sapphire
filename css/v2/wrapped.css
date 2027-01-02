@@ -137,8 +137,7 @@
 .w-slide:not(.w-spotlit) {
   --facet: color-mix(in srgb, var(--w-accent) 8%, transparent);
   background:
-    conic-gradient(from 14deg at 76% 0%, transparent 0 92deg, var(--facet) 92deg, transparent 128deg),
-    conic-gradient(from 0deg at 16% 100%, transparent 0 271deg, var(--facet) 271deg, transparent 318deg),
+    radial-gradient(ellipse at 82% 0%, var(--facet), transparent 54%),
     radial-gradient(ellipse at 50% -20%, var(--w-accent-soft), transparent 74%), var(--w-bg);
 }
 
@@ -302,10 +301,6 @@
 .w-dust {
   position: absolute;
   inset: -5%;
-  background:
-    radial-gradient(circle, #fff 0.8px, transparent 1.6px) 18px 33px / 137px 211px,
-    radial-gradient(circle, #9decff 1px, transparent 2px) 6px 0 / 239px 149px,
-    radial-gradient(circle, #abc3ff 0.6px, transparent 1px) 0 0 / 71px 93px;
   opacity: .62;
   mask-image: radial-gradient(ellipse, transparent 14%, black 55%, transparent 90%);
   transform: rotate(-7deg);
@@ -1280,6 +1275,9 @@
 .w-spotlit.is-current .w-grade-line .w-stamp {
   animation: w-stamp-in 280ms var(--w-ease) 180ms both;
 }
+.w-spotlit.is-current[data-slide="average"] .w-rise:nth-child(2) { animation-delay: 700ms; }
+.w-spotlit.is-current[data-slide="average"] .w-rise:nth-child(3) { animation-delay: 2250ms; }
+.w-spotlit.is-current[data-slide="average"] .w-grade-line .w-stamp { animation-delay: 2340ms; }
 .w-spotlit.is-current .wrapped-badges > div {
   animation: w-unveil 300ms var(--w-ease) calc(120ms + var(--badge) * 70ms) both;
 }

@@ -43,6 +43,7 @@
 }
 
 :root[data-ui="v2"] #notifications {
+  --popover-surface: color-mix(in srgb, var(--accent) 6%, var(--bg-primary));
   position: fixed;
   inset: 50px max(12px, calc((100% - 1200px) / 2 + 24px)) auto auto;
   width: min(364px, 100vw - 24px);
@@ -58,6 +59,21 @@
   font: 14px/1.45 var(--font-sans);
 }
 
+#notifications .notice-row .friend-avatar {
+  background: color-mix(in srgb, hsl(var(--tone) 80% 55%) 22%, var(--bg-primary));
+  color: color-mix(in srgb, hsl(var(--tone) 80% 55%) 40%, var(--text-primary));
+}
+#notifications .notice-row > i:first-child {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+#notifications .notice-row > i.lu-clock { color: color-mix(in srgb, #ed9b22 74%, var(--text-primary)); }
+#notifications .notice-row > i.lu-calendar-plus { color: color-mix(in srgb, #16bb92 74%, var(--text-primary)); }
 :root[data-ui="v2"] .notice-heading {
   padding: 10px 12px 10px 18px;
   position: sticky;
@@ -346,8 +362,28 @@
 #friends-tabs span { color: var(--text-secondary); }
 .friend-actions summary { width: 36px; height: 36px; font-size: 20px; list-style: none; }
 .friend-actions summary::-webkit-details-marker { display: none; }
-.friend-actions details[open] { display: flex; align-items: center; }
-.friend-actions details[open] summary { order: 1; }
+.friend-actions details { position: relative; }
+.friend-actions details[open] summary { color: var(--accent-text); background: var(--accent-control); border-radius: 9px; }
+.friend-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 3;
+  display: grid;
+  width: 150px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--popover-border);
+  background: var(--popover-surface);
+  box-shadow: var(--shadow-popover);
+}
+.above .friend-dropdown { bottom: calc(100% + 4px); top: auto; }
+#friends-list .friend-dropdown button { justify-content: start; min-height: 40px; border: none; background: transparent; }
+#friends-list .friend-dropdown button:hover { background: var(--bg-hover); }
+#friends-list .friend-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+#friends-list .friend-badges { gap: 1px; margin: 0; }
+#friends-list .profile-pin { min-width: 25px; min-height: 26px; }
+#friends-list .achievement-icon { font-size: 9px; }
 #friends-list .friend-section:only-child .friend-section-head { display: none; }
 #friends-list .friend-row {
   background: none;

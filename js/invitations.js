@@ -13,7 +13,8 @@ function setupAssessmentPicker(subject, item) {
     item.name === form.elements.upcomingName.value.trim() && normalizeUpcomingType(item.type) === 'assessment' &&
     String(item.weight ?? '') === form.elements.upcomingWeight.value;
   function refresh() {
-    assessmentPicker.hidden = !cloudState.user || !cloudState.cloudReady || form.elements.upcomingType.value !== 'assessment' ||
+    share.hidden = form.elements.upcomingType.value !== 'assessment';
+    assessmentPicker.hidden = !cloudState.user || !cloudState.cloudReady ||
       (date.value && isPastDate(date.value));
     share.querySelector('span').textContent = saved() ? 'Share' : 'Save & share';
   }
@@ -24,17 +25,17 @@ function setupAssessmentPicker(subject, item) {
     else form.requestSubmit(document.getElementById('save-to-share'));
   };
   document.getElementById('assessment-add').onclick = () => {
-    if (!form.reportValidity() || form.elements.upcomingType.value !== 'assessment' || isPastDate(date.value)) return;
+    if (!form.reportValidity() || isPastDate(date.value)) return;
     const title = form.elements.upcomingName.value.trim();
     const course = state.data.subjects.find(s => s.id === form.elements.subjectId.value);
     const weight = form.elements.upcomingWeight;
     if (!course) return setUpcomingMessage('Choose a subject first.');
-    if (!title || [...title].length > 200) return setUpcomingMessage('Enter an assessment name of up to 200 characters.');
+    if (!title || [...title].length > 200) return setUpcomingMessage('Enter a title of up to 200 characters.');
     if (weight.valueAsNumber > 100) return setUpcomingMessage('Shared assessments can weigh up to 100%.');
     setUpcomingMessage('');
     openCalendarPicker({
-      title, subject: calendarSubjectName(course.name), date: date.value,
-      weight: weight.value === '' ? null : weight.valueAsNumber,
+      title, type: normalizeUpcomingType(form.elements.upcomingType.value), subject: calendarSubjectName(course.name), date: date.value,
+      weight: form.elements.upcomingType.value === 'homework' || weight.value === '' ? null : weight.valueAsNumber,
     });
   };
 }
@@ -255,7 +256,7 @@ function invitationKey(name) {
 
 function alreadyScheduled(subject, invite) {
   return [...subject.upcoming, ...subject.assessments].some(item =>
-    normalizeUpcomingType(item.type) === 'assessment' && item.date === invite.date &&
+    normalizeUpcomingType(item.type) === normalizeUpcomingType(invite.type) && item.date === invite.date &&
     invitationKey(item.name) === invitationKey(invite.title));
 }
 

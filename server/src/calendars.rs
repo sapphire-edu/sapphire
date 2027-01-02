@@ -55,6 +55,8 @@ pub(crate) enum Change {
         subject: String,
         date: String,
         weight: Option<f64>,
+        #[serde(rename = "type")]
+        kind: Option<String>,
     },
     Erase {
         item: String,
@@ -149,12 +151,18 @@ pub(crate) async fn detail(
             })))?.collect::<rusqlite::Result<_>>()?;
         }
         let mut query = tx.prepare(
-            "SELECT id,title,subject,due,weight,date_revision FROM visible_calendar_items
+            "SELECT id,title,subject,due,weight,date_revision,kind FROM visible_calendar_items
              WHERE calendar=?1 AND viewer=?2 AND removed=0 ORDER BY due,title,id")?;
-        let items = query.query_map([&id,&user.id], |r| Ok(json!({
-            "id":r.get::<_,String>(0)?, "title":r.get::<_,String>(1)?, "subject":r.get::<_,String>(2)?,
-            "date":r.get::<_,String>(3)?, "weight":r.get::<_,Option<f64>>(4)?, "dateRevision":r.get::<_,i64>(5)?
-        })))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        let items = query.query_map([&id,&user.id], |r| {
+            let mut item = json!({
+                "id":r.get::<_,String>(0)?, "title":r.get::<_,String>(1)?, "subject":r.get::<_,String>(2)?,
+                "date":r.get::<_,String>(3)?, "weight":r.get::<_,Option<f64>>(4)?, "dateRevision":r.get::<_,i64>(5)?
+            });
+            if r.get::<_,String>(6)? == "homework" {
+                item["type"] = json!("homework");
+            }
+            Ok(item)
+        })?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(Json(json!({"id":id,"name":name,"role":access,"members":members,"items":items})))
     }).await
 }
@@ -191,7 +199,11 @@ pub(crate) async fn change(
             Change::Leave {} if !host && access!="pending" => tx.execute(
                 "DELETE FROM calendar_members WHERE calendar=?1 AND member=?2",[&id,&user.id])?,
             Change::Delete {} if host => tx.execute("DELETE FROM calendars WHERE id=?1",[&id])?,
-            Change::Save { item,title,subject,date,weight } if edit => {
+            Change::Save { item,title,subject,date,weight,kind } if edit => {
+                if !matches!(kind.as_deref(), None | Some("assessment" | "homework")) {
+                    return Err(Error::new(StatusCode::BAD_REQUEST));
+                }
+                let weight = if kind.as_deref() == Some("homework") { None } else { weight };
                 if [&title,&subject].iter().any(|v| v.trim().is_empty() || v.chars().count()>200)
                     || weight.is_some_and(|w| !(0.0..=100.0).contains(&w))
                     || date.len()!=10
@@ -200,14 +212,15 @@ pub(crate) async fn change(
                 }
                 let revision = next_revision(&tx,&id)?;
                 if let Some(item) = item {
-                    tx.execute("UPDATE calendar_items SET writer=?2,title=?3,subject=?4,due=?5,weight=?6,revision=?7,
+                    tx.execute("UPDATE calendar_items SET writer=?2,title=?3,subject=?4,due=?5,kind=coalesce(?9,kind),
+                        weight=CASE WHEN coalesce(?9,kind)='homework' THEN NULL ELSE ?6 END,revision=?7,
                         date_revision=CASE WHEN due<>?5 THEN ?7 ELSE date_revision END
                         WHERE id=?8 AND removed=0 AND id IN (SELECT id FROM visible_calendar_items WHERE calendar=?1 AND viewer=?2)",
-                        params![id,user.id,title.trim(),subject.trim(),date,weight,revision,item])?
+                        params![id,user.id,title.trim(),subject.trim(),date,weight,revision,item,kind])?
                 } else {
-                    tx.execute("INSERT INTO calendar_items(calendar,writer,title,subject,due,weight,revision)
-                        VALUES (?1,?2,?3,?4,?5,?6,?7)",
-                        params![id,user.id,title.trim(),subject.trim(),date,weight,revision])?
+                    tx.execute("INSERT INTO calendar_items(calendar,writer,title,subject,due,weight,revision,kind)
+                        VALUES (?1,?2,?3,?4,?5,?6,?7,coalesce(?8,'assessment'))",
+                        params![id,user.id,title.trim(),subject.trim(),date,weight,revision,kind])?
                 }
             }
             Change::Erase { item } if edit => tx.execute(
