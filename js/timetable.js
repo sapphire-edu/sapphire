@@ -49,6 +49,7 @@ function syncTimetableTodayProgressTicker() {
 function renderTodayTimetablePanelFromState() {
   if (!elements.timetableTodayList) return;
   const clock = schoolClock();
+  refreshLessonLinks(clock);
   if (phoneMedia.matches) {
     // The phone countdown changes only at minute boundaries. Keep controls mounted between ticks.
     if (phoneLessonMinute !== Math.floor(clock.getTime() / 60000)) {
@@ -589,7 +590,7 @@ function parseSentralIcsTimetable(content, sourceName = '') {
 
   lessons.forEach((lesson) => {
     const lessonDate = parseDateKeyLocal(lesson.dateKey);
-    const weekIndex = Math.floor((lessonDate.getTime() - anchorStamp) / (dayMs * 7));
+    const weekIndex = Math.floor(Math.round((lessonDate.getTime() - anchorStamp) / dayMs) / 7);
     lesson.weekType = weekIndex % 2 === 0 ? 'A' : 'B';
   });
 
@@ -782,6 +783,7 @@ function renderTimetable() {
   state.data.timetable = timetable;
 
   const hasLessons = timetable.lessons.length > 0;
+  refreshLessonLinks(schoolClock(), true);
   const preview = templatesOnly(timetable);
   const sourceName = timetable.sourceName || 'Uploaded file';
   const importedLabel = timetable.importedAt
@@ -1553,7 +1555,7 @@ function getWeekTypeForMonday(mondayDate, timetable) {
   const anchor = parseDateKeyLocal(timetable?.anchorMonday || '');
   if (Number.isNaN(anchor.getTime()) || Number.isNaN(mondayDate.getTime())) return 'A';
   const anchorMonday = getMondayOfWeek(anchor);
-  const diffWeeks = Math.floor((mondayDate.getTime() - anchorMonday.getTime()) / (7 * 24 * 60 * 60 * 1000));
+  const diffWeeks = Math.round((mondayDate.getTime() - anchorMonday.getTime()) / (7 * 24 * 60 * 60 * 1000));
   return ((diffWeeks % 2) + 2) % 2 === 0 ? 'A' : 'B';
 }
 
@@ -1720,6 +1722,8 @@ function findBestSubjectMatchForClass(label) {
     if (score > bestScore) {
       bestScore = score;
       best = subject;
+    } else if (score === bestScore) {
+      best = null;
     }
   });
   return bestScore >= 80 ? best : null;
