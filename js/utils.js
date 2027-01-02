@@ -296,7 +296,7 @@ function buildUpcomingList(items, options = {}) {
             <span class="upcoming-meta">${metaText}</span>
           </button>
           <div class="upcoming-right">
-            ${typeTagHtml}
+            ${isAssessment && options.showSubject ? lessonLink(item) : ''}${typeTagHtml}
             ${overdueTagHtml}
             ${completeHtml}
             ${removeHtml}

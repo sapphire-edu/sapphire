@@ -64,7 +64,7 @@ function renderExamCountdown() {
         <span class="countdown-meta">${meta.map((part) => `<span>${part}</span>`).join(' · ')}</span>
       </span>
       <span class="countdown-when${days <= 1 ? ' is-soon' : ''}">${when}</span>
-    </button>`;
+    </button>${lessonLink(item)}`;
   container.dataset.upcomingId = String(item.id);
   container.hidden = false;
   syncCountdownListRow();

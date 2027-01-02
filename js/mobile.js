@@ -123,7 +123,9 @@ function renderPhoneWork(upcoming) {
     edit.innerHTML = `<strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.subjectName)}</small>
       <span class="${overdue ? 'is-overdue' : ''}">${overdue ? 'Overdue' : escapeHtml(due)}</span>`;
     edit.onclick = () => openUpcomingEditor(item.subjectId, item.id);
-    row.append(action, edit);
+    row.append(action);
+    if (!homework) row.insertAdjacentHTML('beforeend', lessonLink(item));
+    row.append(edit);
     work.append(row);
   }
 }
