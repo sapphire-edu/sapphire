@@ -330,6 +330,33 @@ test('renaming and editing a mark while unsharing does not restore the old share
   assert.equal(a.buildDesiredLeaderboardEntries().length, 0);
 });
 
+test('year results count genuine zeros and repeated marks, not blanks or matched reminders', () => {
+  const a = app('2027-01-02T01:00:00Z');
+  const result = { name: 'Topic Test 7', date: '2026-12-09', score: 32, total: 44, weight: 5 };
+  const data = a.normalizeData({ schoolYear: 2026, subjects: [{
+    id: 'math', name: 'Mathematics',
+    assessments: [result, { ...result, score: 0 }, { ...result, name: 'Blank', score: null, date: '2026-03-01' }],
+    upcoming: [{ date: result.date, name: 'topic  test 7' }, { date: '2026-11-02', name: 'Project' }],
+  }] });
+  const courses = data.otherYears[2026];
+  a.state.data = data;
+  assert.equal(a.yearMetrics(a.periodCourses(courses, 'term2')).count, 1);
+  assert.equal(a.leaderboardSummaryPayload(courses[0]).weight, 10);
+  const saved = JSON.stringify(courses);
+  const stats = a.yearMetrics(courses);
+  assert.equal(stats.count, 2);
+  assert.equal(stats.average.toFixed(1), '36.4');
+  assert.equal(a.compareYears(data, '2027-01-02').baseline, stats.average);
+  const html = a.yearHistoryHtml(2026, courses);
+  assert.equal(html.match(/Topic Test 7/gi).length, 2);
+  assert.doesNotMatch(html, /Blank|topic  test 7/);
+  assert.match(html, /0\/44/);
+  assert.ok(html.indexOf('Project') >= 0 && html.indexOf('Project') < html.indexOf('Topic Test 7'));
+  assert.equal(JSON.stringify(courses), saved);
+  assert.match(a.comparisonTable(data, 'same', '2027-01-02'), /No marks through 2 Jan in either year/);
+  assert.match(a.comparisonTable(data, 'all', '2027-01-02'), /36.4%/);
+});
+
 test('same-date, all-year and term comparisons use different real marks and never pair changed electives', () => {
   const a = app('2027-03-05T01:00:00Z');
   a.state.data = a.normalizeData(legacy);

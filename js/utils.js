@@ -152,9 +152,13 @@ function sortAssessments(items) {
     });
 }
 
+function isRecordedMark(item) {
+  return Number.isFinite(item.score) && Number.isFinite(item.total) && item.total > 0;
+}
+
 // A running average lets the badge history use the same weighting as the gradebook.
 function includeInAverage(stats, item) {
-  if (item.total > 0) {
+  if (isRecordedMark(item)) {
     const weight = item.weight ?? 1;
     stats.sum += (item.score / item.total) * weight;
     stats.weight += weight;
