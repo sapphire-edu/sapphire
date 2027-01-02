@@ -156,8 +156,9 @@ function studyAssessmentsHtml({ week, linked, today }) {
         <span class="si-item-stat"><strong>${result}</strong><span>${marks && !time ? 'No linked time' : `${studyDuration(time || 0)} ${marks ? 'linked' : 'this week'}`}</span></span>
       </button>`;
     });
-    return `<div><h2>${title}</h2>${rows.slice(0, 3).join('') || `<p>${empty}</p>`}
-      ${rows.length > 3 ? `<details><summary>${iconHtml('lucide:chevron-down')}<span>Show ${rows.length - 3} more</span><span>Show fewer</span></summary>${rows.slice(3).join('')}</details>` : ''}</div>`;
+    return `<div><h2>${title}</h2>${rows.length
+      ? `<div class="si-list" role="region" aria-label="${title}">${rows.join('')}</div>`
+      : `<p>${empty}</p>`}</div>`;
   }
   return group('Coming up', upcoming, false, 'Add a deadline in Calendar to compare it with your study time this week.') +
     group('Recent marks', results, true, 'Log a mark in Subjects to see it alongside time linked to that assessment.');

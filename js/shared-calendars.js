@@ -116,7 +116,7 @@ function resolvePlannerDate(key, update) {
     }
     const fresh = plannerDateChanges().find(row => row.key === key && row.pending);
     if (fresh?.copy !== original.copy) {
-      noticeStatus.textContent = 'This assessment changed. Your planner hasn’t been updated.';
+      noticeStatus.textContent = 'This item changed. Your planner hasn’t been updated.';
       tracker?.dismiss();
       return;
     }
@@ -153,7 +153,7 @@ function renderCalendarNotices() {
           <small>@${escapeHtml(c.host)} invited you · ${sharedRoles[c.access]}</small>
           <div class="invite-actions">${sharedButton('decline', 'Decline', false, c.id)}
             ${sharedButton('join', 'Join', true, c.id)}</div>` : `
-          <small>${c.title ? `Updated: ${escapeHtml(c.title)} · ${escapeHtml(formatDate(c.date))}` : 'An assessment was removed'}</small>
+          <small>${c.title ? `Updated: ${escapeHtml(c.title)} · ${escapeHtml(formatDate(c.date))}` : 'An item was removed'}</small>
           <div class="invite-actions">${sharedButton('open', 'View calendar', false, c.id)}</div>`}
       </div>
     </div>`).join('');
@@ -198,7 +198,7 @@ function showSharedList() {
       <div class="shared-actions">${sharedButton('decline', 'Decline', false, c.id)}${sharedButton('join', 'Join', true, c.id)}</div>
     </div>`).join('')}</section>` : ''}
     ${joined.length ? `<div class="shared-tools"><h3>Your calendars</h3>${create}</div>` :
-      sharedEmpty('calendar-plus', 'Plan assessments together', 'Invite friends to share due dates. Choose what goes in your own planner.', create)}
+      sharedEmpty('calendar-plus', 'Plan assessments and homework together', 'Invite friends to share due dates. Choose what goes in your own planner.', create)}
     ${joined.map(c => `<button type="button" class="shared-row shared-link" data-shared="open" value="${escapeAttr(c.id)}">
       ${sharedCalendarIcon()}
       <span><strong>${escapeHtml(c.name)}</strong><small>${c.role === 'host' ? 'Hosted by you' : `Hosted by @${escapeHtml(c.host)}`}</small></span>
@@ -237,7 +237,7 @@ function showPeople() {
         <button type="button" class="icon-button" data-shared="remove" value="${escapeAttr(m.friendship)}" aria-label="Remove @${escapeAttr(m.username)}">${iconHtml('lucide:x')}</button>
       </div>`;
     }).join('')}
-    <p class="shared-note">${iconHtml('lucide:users')}Everyone can copy assessments. Editors can also add, edit and remove them. Only you can manage access.</p>`, 'detail', name);
+    <p class="shared-note">${iconHtml('lucide:users')}Everyone can copy assessments and homework. Editors can also add, edit and remove them. Only you can manage access.</p>`, 'detail', name);
 }
 
 function sharedSubjects(items) {
@@ -252,7 +252,7 @@ function sharedSubjects(items) {
   return courses;
 }
 
-async function openCalendarPicker({ title, subject, date, weight }) {
+async function openCalendarPicker({ title, subject, date, weight, type }) {
   const user = cloudState.user;
   if (!user || !cloudState.cloudReady) return;
   showSharingPicker('Add to shared calendar', title, subject + (weight == null ? '' : ` · ${weight}%`), date, `
@@ -272,7 +272,7 @@ async function openCalendarPicker({ title, subject, date, weight }) {
     status.textContent = 'Could not load calendars.';
     submit.disabled = false;
     submit.textContent = 'Retry';
-    submit.onclick = () => { if (current()) openCalendarPicker({ title, subject, date, weight }); };
+    submit.onclick = () => { if (current()) openCalendarPicker({ title, subject, date, weight, type }); };
     return;
   }
   if (!current()) return;
@@ -296,7 +296,7 @@ async function openCalendarPicker({ title, subject, date, weight }) {
     list.inert = submit.disabled = true;
     const adding = toast.progress('shared-add', 'Adding to shared calendar…');
     try {
-      await backend.calendars.change(calendar.id, { action: 'save', title, subject, date, weight });
+      await backend.calendars.change(calendar.id, { action: 'save', title, subject, date, weight, type });
       if (!current()) return adding.dismiss();
       status.textContent = '';
       adding.success('Added to shared calendar', { description: `${calendar.name} · your planner hasn’t changed.` });
@@ -306,7 +306,7 @@ async function openCalendarPicker({ title, subject, date, weight }) {
       if (!current()) return;
       status.textContent = error.code === 404 || error.code === 403
         ? 'Your access changed. Reopen to choose another calendar.'
-        : error.code === 400 ? 'Check the assessment details and due date.'
+        : error.code === 400 ? 'Check the item details and due date.'
           : 'Could not confirm the addition. Check the calendar before trying again.';
     }
     submit.textContent = 'Done';
@@ -322,9 +322,12 @@ function showSharedEditor(item) {
     const key = invitationKey(subject.name);
     if (!courses.has(key)) courses.set(key, { name: calendarSubjectName(subject.name) });
   }
-  sharedScreen(item ? 'Edit assessment' : 'New assessment', `
+  sharedScreen(item ? 'Edit item' : 'Create', `
     <form data-form="save" data-id="${escapeAttr(item?.id || '')}">
-      <label class="field">Assessment<input name="title" placeholder="e.g. Depth study" required pattern=".*\\S.*" maxlength="200" value="${escapeAttr(item?.title || '')}"></label>
+      <div class="shared-kind" role="radiogroup" aria-label="Item type">
+        ${['assessment', 'homework'].map(type => `<label><input type="radio" name="type" value="${type}" ${normalizeUpcomingType(item?.type) === type ? 'checked' : ''}>${type === 'assessment' ? 'Assessment' : 'Homework'}</label>`).join('')}
+      </div>
+      <label class="field">Title<input name="title" placeholder="e.g. Depth study" required pattern=".*\\S.*" maxlength="200" value="${escapeAttr(item?.title || '')}"></label>
       <label class="field">Subject<input name="subject" list="shared-subjects" required pattern=".*\\S.*" maxlength="200"
         placeholder="Choose or type a subject" value="${escapeAttr(calendarSubjectName(item?.subject))}"></label>
       <datalist id="shared-subjects">${Array.from(courses.values(), s => `<option value="${escapeAttr(s.name)}"></option>`).join('')}</datalist>
@@ -334,9 +337,18 @@ function showSharedEditor(item) {
       </div>
       <p class="shared-note">${iconHtml('lucide:users')}Everyone on this calendar sees these details. Marks and notes stay private.</p>
       <div class="shared-actions">${item ? sharedButton('erase', 'Remove', false, item.id, 'trash-2') : sharedButton('back', 'Cancel', false, 'detail')}
-        <button class="primary-button">${item ? 'Save changes' : 'Add assessment'}</button></div>
+        <button class="primary-button">${item ? 'Save changes' : 'Create'}</button></div>
     </form>`, 'detail', sharedCurrent.name);
-  sharedContent.querySelector('[name="title"]').focus();
+  const form = sharedContent.querySelector('form');
+  const syncKind = () => {
+    const homework = form.elements.type.value === 'homework';
+    form.elements.weight.disabled = homework;
+    form.elements.weight.closest('label').hidden = homework;
+    form.elements.title.placeholder = homework ? 'e.g. Chapter 4 exercises' : 'e.g. Depth study';
+  };
+  form.querySelector('.shared-kind').onchange = syncKind;
+  syncKind();
+  form.elements.title.focus();
 }
 
 function plannerCopy(item) {
@@ -356,7 +368,7 @@ function sharedAgenda(items, courses, edit, past) {
     const row = `
       ${subjectMarkHtml(match?.icon, name, color)}
       <span class="shared-name"><strong>${escapeHtml(item.title)}</strong>
-        <small>${escapeHtml(name)}${item.weight == null ? '' : ` · ${Number(item.weight)}%`}</small>
+        <small>${item.type === 'homework' ? 'Homework' : 'Assessment'} · ${escapeHtml(name)}${item.weight == null ? '' : ` · ${Number(item.weight)}%`}</small>
         ${added ? `<small class="shared-added">${iconHtml('lucide:check')} In your planner</small>` : ''}</span>`;
     const heading = item.date === items[index - 1]?.date ? '' : `<h3 class="shared-day">
       <time datetime="${escapeAttr(item.date)}">${date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</time>
@@ -387,7 +399,7 @@ function sharedMonth(items, month) {
   const year = first.getFullYear();
   const m = first.getMonth();
   const arrow = (target, label, icon) => `<button type="button" data-shared="month" value="${escapeAttr(target)}"
-    aria-label="${label} month with assessments" ${target ? '' : 'disabled'}>${iconHtml('lucide:chevron-' + icon)}</button>`;
+    aria-label="${label} month with deadlines" ${target ? '' : 'disabled'}>${iconHtml('lucide:chevron-' + icon)}</button>`;
   return `<div class="shared-month-head">
       ${arrow(months[index - 1], 'Previous', 'left')}<strong>${formatMonthYear(year, m)}</strong>${arrow(months[index + 1], 'Next', 'right')}
     </div>
@@ -400,7 +412,7 @@ function sharedMonth(items, month) {
         const todayAttr = key === today ? 'aria-current="date"' : '';
         if (!count) return `<span ${todayAttr}>${i + 1}</span>`;
         return `<button type="button" data-shared="day" value="${key}" ${todayAttr} aria-pressed="${key === sharedView.range}"
-          aria-label="${formatDate(key)}, ${count} assessment${count === 1 ? '' : 's'}">${i + 1}</button>`;
+          aria-label="${formatDate(key)}, ${count} item${count === 1 ? '' : 's'}">${i + 1}</button>`;
       }).join('')}
     </div>`;
 }
@@ -426,13 +438,13 @@ function showSharedDetail(calendar) {
   sharedScreen(calendar.name, `
     <div class="shared-workspace">
       <div class="shared-tools">
-        <div class="shared-period" role="group" aria-label="Assessment dates">
+        <div class="shared-period" role="group" aria-label="Due dates">
           <button type="button" data-shared="period" value="upcoming" aria-pressed="${!past}">Upcoming <span>${upcoming.length}</span></button>
           <button type="button" data-shared="period" value="past" aria-pressed="${past}">Past <span>${history.length}</span></button>
         </div>
         <div class="shared-actions">
           ${host ? sharedButton('people', 'People', false, '', 'users') : ''}
-          ${edit ? sharedButton('edit', 'Add assessment', true, '', 'plus') : ''}
+          ${edit ? sharedButton('edit', 'Create', true, '', 'plus') : ''}
         </div>
       </div>
       <div class="shared-layout">
@@ -447,11 +459,11 @@ function showSharedDetail(calendar) {
           ${month ? `<div id="shared-month" class="${expanded ? 'is-expanded' : ''}">${sharedMonth(period, month)}</div>` : ''}
           <div class="shared-footer">${sharedButton(host ? 'delete' : 'leave', host ? 'Delete calendar' : 'Leave calendar', false, '', host ? 'trash-2' : 'log-out')}</div>
         </aside>
-        <section class="shared-agenda" aria-label="Assessments">
-          ${range ? `<div class="shared-range">${visible.length} ${visible.length === 1 ? 'assessment' : 'assessments'}${sharedButton('reset-dates', 'All dates', false, '', 'x')}</div>` : ''}
+        <section class="shared-agenda" aria-label="Assessments and homework">
+          ${range ? `<div class="shared-range">${visible.length} ${visible.length === 1 ? 'item' : 'items'}${sharedButton('reset-dates', 'All dates', false, '', 'x')}</div>` : ''}
           ${visible.length ? sharedAgenda(visible, courses, edit, past) : sharedEmpty('calendar-days',
-            past ? 'No past assessments' : 'No upcoming assessments',
-            filter ? 'Try another subject or show all subjects.' : past ? 'Assessments move here after their due date.' :
+            past ? 'No past items' : 'No upcoming items',
+            filter ? 'Try another subject or show all subjects.' : past ? 'Items move here after their due date.' :
               edit ? 'Add a due date to share it with everyone on this calendar.' : 'New due dates will appear here when an editor adds them.')}
         </section>
       </div>
@@ -566,7 +578,7 @@ async function afterSharedChange(current, id, action, body = {}, tracker = null)
     } else {
       if (action === 'save') sharedView = { filter: '', past: false, range: '', expanded: false };
       showSharedDetail(detail);
-      if (action === 'save') notify('success', 'Assessment saved');
+      if (action === 'save') notify('success', body.type === 'homework' ? 'Homework saved' : 'Assessment saved');
       else if (action === 'join') notify('success', 'Joined calendar');
     }
   } catch {
@@ -613,7 +625,7 @@ function copyShared(id, subjectId) {
     }
     const added = !plannerCopy(item) && !alreadyScheduled(subject, item);
     if (added) {
-      subject.upcoming.push({ id: `shared-${id}`, name: item.title, type: 'assessment', date: item.date,
+      subject.upcoming.push({ id: `shared-${id}`, name: item.title, type: normalizeUpcomingType(item.type), date: item.date,
         weight: item.weight, notes: '', createdAt: Date.now(), sharedDateRevision: item.dateRevision || 0 });
       saveData(state.data, { skipLeaderboardSync: true });
       render();
@@ -629,7 +641,7 @@ function copyShared(id, subjectId) {
     requestAnimationFrame(() => target.focus());
     if (added) tracker?.success('Added to your planner');
     else tracker?.info('Already in your planner');
-  }, 'Checking the assessment…');
+  }, 'Checking the item…');
 }
 
 function handleSharedClick(event) {
@@ -691,7 +703,7 @@ function handleSharedClick(event) {
     delete: ['Delete calendar', 'Everyone will lose access to this calendar. Personal copies will stay in each planner.'],
     leave: ['Leave calendar', 'You’ll need another invitation to rejoin. Your personal copies will stay in your planner.'],
     remove: ['Remove member', `@${sharedCurrent.members.find(m => m.friendship === value)?.username} will lose access to this calendar.`],
-    erase: ['Remove assessment', 'This removes the assessment for everyone. Personal copies will stay in each planner.'],
+    erase: ['Remove item', 'This removes the item for everyone. Personal copies will stay in each planner.'],
   };
   if (!prompts[action]) return;
   const [label, message] = prompts[action];
@@ -760,7 +772,7 @@ sharedContent.onsubmit = event => {
   if (action === 'save') {
     body.subject = calendarSubjectName(body.subject);
     body.item = form.dataset.id || null;
-    body.weight = body.weight === '' ? null : Number(body.weight);
+    body.weight = body.type === 'homework' || body.weight === '' ? null : Number(body.weight);
   }
   changeShared({ action, ...body });
 };

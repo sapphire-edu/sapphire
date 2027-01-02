@@ -51,12 +51,6 @@ function renderProfilePins(container, ids) {
   }
 }
 
-function friendBadgesHtml(ids) {
-  const pins = pinnedBadges(ids);
-  if (!pins.length) return '';
-  return `<span class="friend-badges">${pins.map(b => `<span>${achievementIcon(b)}${b.name}</span>`).join('')}</span>`;
-}
-
 function currentAchievementIds() {
   return new Set(earnedInYear(achievementBook(state.data), state.data.schoolYear).map(b => b.id));
 }

@@ -45,7 +45,7 @@ const classReveal = (() => {
     const kind = pair?.kind || 'none';
     const action = pair?.confirmed ? 'Undo confirmation' : 'Confirm same class';
     return `<div class="cr-detail">${courseLabel(c)}
-      <span>${symbol[kind] || icon('check')} ${status[kind]}</span>
+      <span class="cr-status cr-${kind}"><span>${symbol[kind] || icon('check')}</span>${status[kind]}</span>
       ${kind === 'possible' || pair?.confirmed ? `<p>${kind === 'possible' ? 'Both of you need to confirm. ' : ''}${button(`confirm:${data.matches.indexOf(pair)}`, action)}</p>` : ''}
     </div>`;
   }

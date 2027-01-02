@@ -31,15 +31,16 @@ function friendRowHtml(name, actions, options = {}) {
   const shown = String(options.name || '').trim();
   const status = String(options.status || '').trim();
   const letters = usernameInitials(shown || username);
-  const identity = shown
-    ? `<span class="friend-name">${escapeHtml(shown)}</span><span class="friend-handle">@${escapeHtml(username)}</span>`
-    : `<span class="friend-name">@${escapeHtml(username)}</span>`;
+  const display = shown || `@${username}`;
+  const identity = `<span class="friend-line"><span class="friend-name">${escapeHtml(display)}</span>
+    ${options.badges?.length ? `<span class="friend-badges" id="friend-pins-${escapeAttr(username)}"></span>` : ''}</span>` + (shown
+    ? `<span class="friend-handle">@${escapeHtml(username)}</span>`
+    : '');
   return `
     <div class="friend-row${options.pending ? ' friend-row--pending' : ''}" data-username="${escapeAttr(username)}">
       <span class="friend-avatar" aria-hidden="true">${escapeHtml(letters || '?')}</span>
       <span class="friend-identity">
         ${identity}
-        ${friendBadgesHtml(options.badges)}
         ${status ? `<span class="friend-status">${escapeHtml(status)}</span>` : ''}
       </span>
       <span class="friend-actions">${actions}</span>
@@ -129,8 +130,8 @@ function renderFriends() {
           friendRowHtml(
             friend.username,
             `<details name="manage-friend"><summary aria-label="Manage @${escapeAttr(friend.username)}">${iconHtml('lucide:ellipsis')}</summary>
-              ${button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username)}
-              ${button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username)}</details>`,
+              <span class="friend-dropdown">${button('remove', 'Remove', 'ghost-button ghost-button--small', friend.username)}
+              ${button('block', 'Block', 'ghost-button ghost-button--small is-danger', friend.username)}</span></details>`,
             { name: friend.name, badges: friend.badges },
           ),
         )
@@ -173,6 +174,10 @@ function renderFriends() {
       <p class="friends-empty-hint">Send a request or give a classmate your username. Once you’re friends, you can share assessments.</p>
     </div>
   `;
+  for (const friend of friends.friends) {
+    const pins = document.getElementById(`friend-pins-${friend.username}`);
+    if (pins) renderProfilePins(pins, friend.badges);
+  }
   renderFriendSummary();
   renderLeaderboardBadges();
 }
@@ -476,7 +481,23 @@ function initFriends() {
     if (button) button.addEventListener('click', openFriendsEditor);
   }
   if (elements.friendsModal) {
+    const manage = () => elements.friendsModal.querySelector('details[name=manage-friend][open]');
+    elements.friendsModal.addEventListener('keydown', event => {
+      const menu = manage();
+      if (menu && event.key === 'Escape') {
+        event.stopPropagation();
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
     elements.friendsModal.addEventListener('click', (event) => {
+      const menu = manage();
+      if (menu && !event.target.closest('summary')) menu.open = false;
+      const trigger = event.target.closest('details[name=manage-friend] summary');
+      if (trigger) {
+        const bottom = elements.friendsModal.querySelector('.modal-body').getBoundingClientRect().bottom;
+        trigger.parentElement.classList.toggle('above', bottom - trigger.getBoundingClientRect().bottom < 110);
+      }
       if (event.target.closest('[data-action="close-friends"]')) {
         closeFriendsEditor();
         return;

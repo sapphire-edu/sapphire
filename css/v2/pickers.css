@@ -154,7 +154,7 @@
 #people-picker footer button { flex: none; min-width: 90px; }
 .people-status { margin: 0; order: 5; }
 #people-picker footer { order: 6; }
-.people-status:empty, #people-picker [hidden], #assessment-picker[hidden], #shared-open[hidden], .handle-copy[hidden] { display: none; }
+.people-status:empty, #people-picker [hidden], #assessment-picker[hidden], #assessment-picker button[hidden], #shared-open[hidden], .handle-copy[hidden] { display: none; }
 .shared-member { border-top: 1px solid var(--card-border); padding: 14px 0; }
 .shared-member .choice-button { flex: none; }
 .shared-member .icon-button:hover { color: var(--danger); }
@@ -163,8 +163,6 @@
   #people-picker[open] { gap: 12px; }
   #friends-tabs { gap: 14px; }
   #friends-tabs button { font-size: 12px; }
-  #friends-list .friend-row:has(details[open]) { flex-wrap: wrap; }
-  #friends-list .friend-row:has(details[open]) .friend-actions { width: 100%; justify-content: end; }
   #friends-list .friend-action { height: 40px; }
   #friends-add-button, #people-picker .friends-add button, #assessment-picker button, .people-tools button {
     font-size: 13px;

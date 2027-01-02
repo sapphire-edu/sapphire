@@ -460,9 +460,9 @@ const study = (() => {
     const link = session && assessments(subjects().find(s => s.name === session.subject)).find(a => a.id === session.assessmentId);
     return `<div class="study-instrument">
       <button class="study-expand" data-study="expand" aria-label="${full ? 'Exit full screen' : 'Full screen'}">${icon(full ? 'minimize' : 'maximize')}</button>
-      ${!active() ? `<div class="study-switch study-modes" role="group" aria-label="Timer mode">
+      <div class="study-switch study-modes" ${active() ? 'inert' : ''} role="group" aria-label="Timer mode">
         ${Object.entries(modes).map(([key, name]) => `<button data-study="mode" value="${key}" aria-pressed="${mode === key}">${name}</button>`).join('')}
-      </div>` : ''}
+      </div>
       ${dial(session)}
       ${session ? `<div class="study-running">
         ${link ? `<span>${icon('notebook-pen')}${escapeHtml(link.name)}</span>` : ''}
@@ -491,14 +491,18 @@ const study = (() => {
   function renderLive() {
     const list = panel.querySelector('#study-live');
     if (!list || !data) return;
-    const people = data.live.filter(person => !expired(person));
+    const people = data.live.filter(person => person.userId !== data.userId && !expired(person));
+    if (data.session && !expired(data.session)) {
+      const name = socialProfile.realName || cloudState.user?.name || state.data.userName || data.userId || 'Private session';
+      people.unshift({ ...data.session, self: true, name });
+    }
     if (join.open && !people.some(p => p.userId === join.dataset.user && !p.paused)) join.close('cancel');
     list.hidden = view === 'circles' && !people.length;
     list.innerHTML = `<div class="study-row"><h2>Studying now</h2>${view === 'focus' ? button('circles', 'My circles', 'users') : ''}</div>
       ${people.map(p => `<div class="study-row study-person">
         <span class="study-avatar ${p.paused ? '' : 'studying'}">${escapeHtml(usernameInitials(p.name || p.userId))}</span>
-        <div><strong>${escapeHtml(p.name || p.userId)}</strong><small>${escapeHtml(p.subject)}${p.paused ? ' · Paused' : ''}</small></div>
-        <b data-live="${escapeAttr(p.userId)}">${time(p)}</b>
+        <div><strong>${escapeHtml(p.name || p.userId)}${p.self ? '<span class="study-you">You</span>' : ''}</strong><small>${escapeHtml(p.subject)}${p.paused ? ' · Paused' : ''}</small></div>
+        <b data-live="${p.self ? '' : escapeAttr(p.userId)}">${time(p)}</b>
         ${active() || p.hostId || p.paused ? '' : button('join', 'Join', 'play', p.userId)}
         </div>`).join('') || `<p>${memberCircles().length ? 'No friends are sharing a session right now.' : 'Study alongside friends in a private circle.'}</p>`}`;
   }
@@ -735,7 +739,7 @@ const study = (() => {
       label.textContent = studyTime(session.credited + elapsed(session) - session.elapsed);
     }
     for (const label of panel.querySelectorAll('[data-live]')) {
-      const person = data.live.find(p => p.userId === label.dataset.live);
+      const person = label.dataset.live ? data.live.find(p => p.userId === label.dataset.live) : session;
       if (!person || expired(person)) return renderLive();
       label.textContent = time(person);
     }
@@ -850,8 +854,14 @@ const study = (() => {
       zen.showModal();
       tick();
     } else if (action === 'mode') {
+      if (mode === value || active()) return;
       mode = value;
       render();
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        (zen.open ? zen : panel).querySelector('.study-dial').animate([
+          { opacity: .45, transform: 'scale(.98)' }, { opacity: 1, transform: 'scale(1)' },
+        ], { duration: 210, easing: 'ease-out' });
+      }
       (zen.open ? zen : panel).querySelector(`[value="${mode}"]`).focus({ preventScroll: true });
     } else if (action === 'alongside') {
       circleId = value;
