@@ -733,6 +733,18 @@ function closeSubjectModal() {
   whatIfState = { subjectId: null, open: false, rows: [] };
 }
 
+function preserveClassPercentage() {
+  const fields = elements.assessmentForm.elements;
+  const subject = state.data.subjects.find(item => item.id === fields.subjectId.value);
+  const original = subject?.assessments.find(item => item.id === fields.assessmentId.value);
+  const average = original?.classAverage;
+  const total = assessmentComponents.length ? 100 : fields.total.valueAsNumber;
+  if (average?.unit !== 'marks' || fields.classUnit.value !== 'marks' ||
+      fields.classAverage.valueAsNumber !== average.value || original.total === total) return;
+  fields.classUnit.value = 'percent';
+  fields.classAverage.value = Number((average.value / original.total * 100).toFixed(10));
+}
+
 function openAssessmentModal(subjectId, options = {}) {
   if (!elements.assessmentModal || !elements.assessmentForm) return;
   const subject = state.data.subjects.find((item) => item.id === subjectId);
@@ -2204,6 +2216,7 @@ function bindSubjectsEvents() {
   }
 
   if (elements.assessmentForm) {
+    elements.assessmentForm.elements.total.addEventListener('change', preserveClassPercentage);
     elements.assessmentForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const formData = new FormData(elements.assessmentForm);
@@ -2327,6 +2340,7 @@ function bindSubjectsEvents() {
   if (elements.addAssessmentComponent) {
     elements.addAssessmentComponent.addEventListener('click', () => {
       assessmentComponents.push({ name: '', score: null, total: null, weight: null });
+      preserveClassPercentage();
       renderAssessmentComponents();
     });
   }
