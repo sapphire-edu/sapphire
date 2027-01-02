@@ -108,7 +108,7 @@ async function shareAssessmentToLeaderboard(subjectId, assessmentId) {
   const user = cloudState.user;
   const subject = state.data.subjects.find(s => s.id === subjectId);
   const assessment = subject?.assessments.find(a => a.id === assessmentId);
-  if (!assessment || !(Number(assessment.total) > 0)) return;
+  if (!assessment || !isRecordedMark(assessment)) return;
   if (assessment.leaderboardDocId) {
     const average = getLeaderboardPrivacy().averagesOnly;
     const confirmed = await showConfirm({
@@ -173,7 +173,7 @@ function leaderboardSummaryPayload(subject, sharedAssessments = subject.assessme
   const average = weightedAverage(sharedAssessments);
   if (average === null) return null;
   const weight = sharedAssessments.reduce(
-    (sum, a) => (Number(a.total) > 0 ? sum + (a.weight == null ? 1 : Number(a.weight)) : sum),
+    (sum, a) => (isRecordedMark(a) ? sum + (a.weight == null ? 1 : Number(a.weight)) : sum),
     0
   );
   return {
@@ -235,13 +235,13 @@ function buildDesiredLeaderboardEntries(removals = new Set()) {
   for (const subject of state.data.subjects) {
     if (!isSubjectShareable(subject.id)) continue;
     if (privacy.averagesOnly) {
-      const shared = subject.assessments.filter((a) => a.leaderboardDocId && !removals.has(a.leaderboardDocId) && Number(a.total) > 0);
+      const shared = subject.assessments.filter((a) => a.leaderboardDocId && !removals.has(a.leaderboardDocId) && isRecordedMark(a));
       const payload = leaderboardSummaryPayload(subject, shared);
       if (payload) entries.push({ docId: leaderboardSummaryDocIdFor(subject), subject, payload });
       continue;
     }
     for (const assessment of subject.assessments) {
-      if (!(Number(assessment.total) > 0)) continue;
+      if (!isRecordedMark(assessment)) continue;
       if (!autoShare && !assessment.leaderboardDocId) continue;
       const docId = assessment.leaderboardDocId || leaderboardDocIdFor(assessment);
       if (removals.has(docId)) continue;
@@ -455,7 +455,7 @@ async function syncMyLeaderboardEntries({ removeOrphans = false } = {}) {
         if (privacy.averagesOnly) {
           // No per-mark docs here: the marker just records that the mark counts towards the
           // subject average. "Keep everything shared" adds new marks to it automatically.
-          if (autoShare && !assessment.leaderboardDocId && Number(assessment.total) > 0) {
+          if (autoShare && !assessment.leaderboardDocId && isRecordedMark(assessment)) {
             assessment.leaderboardDocId = leaderboardDocIdFor(assessment);
             localChanged = true;
           }
@@ -714,7 +714,7 @@ async function shareAllAssessmentsToLeaderboard() {
   const user = cloudState.user;
   const pending = state.data.subjects
     .filter(subject => canShareSubjectMarks(subject.id))
-    .flatMap(subject => subject.assessments.filter(a => !a.leaderboardDocId && Number(a.total) > 0));
+    .flatMap(subject => subject.assessments.filter(a => !a.leaderboardDocId && isRecordedMark(a)));
   if (!pending.length) return;
   const revision = leaderboardRevision;
   const confirmed = await showConfirm({

@@ -101,8 +101,8 @@ function v2GradeBadge(grade, extraClass = '') {
 
 function buildAnalyticsSubjectRowV2(subject) {
   const stats = subjectStats(subject);
-  const count = subject.assessments.length;
-  const sorted = sortAssessments(subject.assessments);
+  const sorted = sortAssessments(subject.assessments.filter(isRecordedMark));
+  const count = sorted.length;
   const latest = sorted[sorted.length - 1];
   const previousAverage = sorted.length > 1 ? weightedAverage(sorted.slice(0, -1)) : null;
   const delta = stats.average !== null && previousAverage !== null ? stats.average - previousAverage : null;
@@ -157,7 +157,7 @@ function buildAnalyticsSubjectRowV2(subject) {
 
 function renderAnalyticsV2() {
   bindAnalyticsV2Controls();
-  const allAssessments = getAllAssessments();
+  const allAssessments = getAllAssessments().filter(isRecordedMark);
   const sorted = sortAssessments(allAssessments);
   const timeline = buildOverallTimelinePoints(sorted);
   const overallAverage = weightedAverage(allAssessments);
@@ -360,7 +360,7 @@ function termPlansBySubject(markedSubjects) {
 
 function assignMarksToTerms(subject, plan) {
   const placed = new Map();
-  const marks = sortAssessments(subject.assessments.filter((assessment) => assessment.total > 0));
+  const marks = sortAssessments(subject.assessments.filter(isRecordedMark));
   const slots = [...plan].sort((x, y) => x - y);
   const loose = [];
   marks.forEach((assessment) => {
@@ -411,7 +411,7 @@ function renderAnalyticsTermsV2() {
   const desc = document.getElementById('analytics-terms-desc');
 
   const yearOf = (assessment) => new Date(assessmentDateValue(assessment)).getUTCFullYear();
-  const dated = getAllAssessments().filter((assessment) => assessment.total > 0 && assessmentDateValue(assessment));
+  const dated = getAllAssessments().filter((assessment) => isRecordedMark(assessment) && assessmentDateValue(assessment));
   if (!dated.length) {
     container.innerHTML = '<div class="empty-state">No marks yet. Your term-by-term averages will show up here.</div>';
     if (desc) desc.textContent = `Your weighted average in each ${view}.`;
@@ -419,7 +419,7 @@ function renderAnalyticsTermsV2() {
   }
   const year = Math.max(...dated.map(yearOf));
   const yearSubjects = state.data.subjects
-    .map((subject) => ({ ...subject, assessments: subject.assessments.filter((assessment) => assessment.total > 0 && assessmentDateValue(assessment) && yearOf(assessment) === year) }))
+    .map((subject) => ({ ...subject, assessments: subject.assessments.filter((assessment) => isRecordedMark(assessment) && assessmentDateValue(assessment) && yearOf(assessment) === year) }))
     .filter((subject) => subject.assessments.length);
   const plans = termPlansBySubject(yearSubjects);
   const periods = view === 'semester' ? SEMESTER_PERIODS : TERM_PERIODS;
@@ -617,7 +617,7 @@ function markSpread(percents) {
 
 function allMarksWithSubjects() {
   return state.data.subjects.flatMap((subject) => subject.assessments
-    .filter((assessment) => assessment.total > 0)
+    .filter(isRecordedMark)
     .map((assessment) => ({ subject, assessment, percent: (assessment.score / assessment.total) * 100 })));
 }
 
@@ -636,7 +636,7 @@ const SPREAD_KEY_OUTLIER = '<span class="an-spread-key-item"><span class="an-spr
 
 function subjectPercents(subject) {
   return subject.assessments
-    .filter((assessment) => assessment.total > 0)
+    .filter(isRecordedMark)
     .map((assessment) => (assessment.score / assessment.total) * 100);
 }
 
@@ -760,7 +760,7 @@ function renderAnalyticsSubjectSpreadV2() {
   rows.forEach((row) => {
     const flagged = new Set(row.spread.outliers);
     row.subject.assessments
-      .filter((assessment) => assessment.total > 0 && overallOutliers.has(assessment.id))
+      .filter((assessment) => isRecordedMark(assessment) && overallOutliers.has(assessment.id))
       .forEach((assessment) => flagged.add((assessment.score / assessment.total) * 100));
     if (row.spread.n < 2 || flagged.size === row.spread.outliers.length) return;
     const percents = subjectPercents(row.subject).sort((x, y) => x - y);
@@ -878,7 +878,7 @@ function renderAnalyticsGradesV2(allAssessments) {
 
   const counts = new Map(gradeOrder.map((grade) => [grade, 0]));
   allAssessments
-    .filter((assessment) => assessment.total > 0)
+    .filter(isRecordedMark)
     .forEach((assessment) => {
       const grade = getLetterGrade((assessment.score / assessment.total) * 100);
       counts.set(grade, counts.get(grade) + 1);
@@ -1010,7 +1010,7 @@ function renderOverallChartV2(sorted, points) {
 
 function renderOverallChart() {
   if (!elements.overallChart) return;
-  const sorted = sortAssessments(getAllAssessments());
+  const sorted = sortAssessments(getAllAssessments().filter(isRecordedMark));
   const points = buildOverallTimelinePoints(sorted);
   renderOverallChartV2(sorted, points);
 }

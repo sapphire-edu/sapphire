@@ -267,14 +267,13 @@ function subjectYearHint(subject) {
 }
 
 function periodCourses(courses, range, date) {
-  const marked = courses.filter((course) => course.assessments.some((item) => item.total > 0));
-  const plans = range.startsWith('term') ? termPlansBySubject(marked) : null;
-  return courses.map((course) => {
+  const marked = courses.map(course => ({ ...course, assessments: course.assessments.filter(isRecordedMark) }));
+  if (range === 'all') return marked;
+  const plans = range.startsWith('term') ? termPlansBySubject(marked.filter(course => course.assessments.length)) : null;
+  return marked.map((course) => {
     const plan = plans?.get(course.id);
     const placed = plan && assignMarksToTerms(course, plan);
     const assessments = course.assessments.filter((item) => {
-      if (!(item.total > 0)) return false;
-      if (range === 'all') return true;
       if (range === 'same') return normalizeDateKey(item.date) && item.date.slice(5) <= date.slice(5);
       return placed?.get(item.id)?.term === Number(range.slice(-1)) - 1;
     });
@@ -283,7 +282,7 @@ function periodCourses(courses, range, date) {
 }
 
 function yearMetrics(courses) {
-  const marks = courses.flatMap((course) => course.assessments);
+  const marks = courses.flatMap((course) => course.assessments).filter(isRecordedMark);
   const scores = marks.map((item) => item.score / item.total * 100).sort((a, b) => a - b);
   const count = scores.length;
   const middle = Math.floor(count / 2);
@@ -296,20 +295,33 @@ function yearMetrics(courses) {
   };
 }
 
-function comparisonRow(label, previous, current, options = {}) {
+function yearPercent(value) {
+  return value === null ? '' : `${value.toFixed(1)}%`;
+}
+
+function yearMetric(label, key, before, after, year) {
+  const previous = before.count ? before[key] : null;
+  const current = after.count ? after[key] : null;
+  const count = key === 'count';
   const change = difference(current, previous);
-  const format = (value) => value === null ? '—' : options.count ? value : `${value.toFixed(1)}%`;
-  const direction = change === null || Math.abs(change) < 0.05 ? 'flat' : change > 0 ? 'up' : 'down';
-  const meter = options.subject && change !== null ? `
-    <span aria-hidden="true" class="year-meter" data-dir="${direction}">
-      <span style="width:${clamp(current, 0, 100)}%"></span><i style="left:${clamp(previous, 0, 100)}%"></i>
-    </span>` : '';
-  const delta = options.count ? current - previous : yearDelta(change);
-  return `<tr>
-    <th scope="row">${label}${meter}</th>
-    <td>${format(previous)}</td><td>${format(current)}</td>
-    <td>${options.count ? `${delta > 0 ? '+' : ''}${delta}` : delta || options.missing || '—'}</td>
-  </tr>`;
+  const format = count ? String : yearPercent;
+  const delta = count && change !== null ? `(${change > 0 ? '+' : ''}${change})` : yearDelta(change);
+  return `<div><span>${label}</span><strong>${format(after.count ? current : previous) || 'N/A'}</strong>
+    ${!before.count || !after.count ? '' : `<small><span>${year - 1}: ${format(previous) || 'N/A'}</span>${delta}</small>`}</div>`;
+}
+
+function yearSubjectRow({ course, left, right, change, isNew }, year) {
+  const bar = value => `<span style="width:${clamp(value ?? 0, 0, 100)}%"></span>`;
+  const status = isNew ? 'New' : (right === null ? year - 1 : year) + ' only';
+  const label = `${course.name}, ${year - 1}: ${yearPercent(left) || 'No marks'}, ${year}: ${yearPercent(right) || 'No marks'}, ` +
+    (change === null ? status : `change ${Number(change.toFixed(1))} percentage points`);
+  return `<button class="year-subject" type="button" aria-label="${escapeAttr(label)}" data-action="open-subject" data-id="${escapeAttr(course.id)}" style="--course-color:${safeColor(course.color)}">
+    ${subjectMarkHtml(course.icon, course.name, course.color)}
+    <span>${escapeHtml(course.name)}</span>
+    <span class="year-bars" aria-hidden="true">${bar(left)}${bar(right)}</span>
+    <span>${yearPercent(left)}</span><strong>${yearPercent(right)}</strong>
+    ${yearDelta(change) || `<small>${status}</small>`}
+  </button>`;
 }
 
 function comparisonTable(data, range, date) {
@@ -318,54 +330,62 @@ function comparisonTable(data, range, date) {
   const previous = periodCourses(yearSubjects(data, year - 1), range, date);
   const before = yearMetrics(previous);
   const after = yearMetrics(current);
+  const period = range === 'same' ? `through ${formatDate(date)}` : range === 'all' ? 'overall' : `in Term ${range.slice(-1)}`;
+  if (!before.count && !after.count) {
+    return `<p class="year-caption">No marks ${period} in either year. Choose another period or open ${year - 1} results below.</p>`;
+  }
+
+  const both = before.count && after.count;
+  const metric = (label, key) => yearMetric(label, key, before, after, year);
+  const summary = `<div class="year-metrics">
+    ${metric('Weighted average', 'average')}${metric('Median mark', 'median')}${metric('Best mark', 'best')}
+    ${metric('A range (85%+)', 'high')}${metric('Marks recorded', 'count')}
+  </div>`;
+  if (!both) {
+    return `<p class="year-caption"><b>${after.count ? year : year - 1} results</b> · No marks ${period} in ${after.count ? year - 1 : year}.</p>${summary}`;
+  }
+
   const rows = current.map((course) => {
     const match = previousCourse(data, course);
     const past = match && previous.find((other) => other.id === match.id);
     const left = past ? weightedAverage(past.assessments) : null;
     const right = weightedAverage(course.assessments);
     return { course, left, right, change: difference(right, left), isNew: !match };
-  });
-  const ranked = rows.filter((row) => row.change !== null).sort((a, b) => b.change - a.change);
-  const lift = ranked.find((row) => row.change >= 0.05);
-  const fall = ranked.slice().reverse().find((row) => row.change <= -0.05);
-  const highlights = [
-    lift && `<span>Biggest gain: <b>${escapeHtml(lift.course.name)}</b> ${yearDelta(lift.change)}</span>`,
-    fall && `<span>Biggest drop: <b>${escapeHtml(fall.course.name)}</b> ${yearDelta(fall.change)}</span>`,
-  ].filter(Boolean);
-  const header = (title) => `<tr><th scope="col">${title}</th><th scope="col">${year - 1}</th><th scope="col">${year}</th><th scope="col">Change</th></tr>`;
-  const summary = range === 'same' ? `Through ${formatDate(date)} in both years` : range === 'all' ? 'All recorded marks in each year' : 'Terms follow the By term table';
-  return `<p class="year-caption">${summary}. Changes in percentage points (pp).</p>
-    ${highlights.length ? `<div class="year-highlights">${highlights.join('')}</div>` : ''}
-    <div class="year-tables">
-    <table class="year-table" aria-label="Year comparison">
-      <thead>${header('Results')}</thead>
-      <tbody>
-        ${comparisonRow('Weighted average', before.average, after.average)}
-        ${comparisonRow('Median mark', before.median, after.median)}
-        ${comparisonRow('Best mark', before.best, after.best)}
-        ${comparisonRow('A range (85%+)', before.high, after.high)}
-        ${comparisonRow('Marks recorded', before.count, after.count, { count: true })}
-      </tbody>
-    </table>
-    ${rows.length ? `<table class="year-table" aria-label="Subject averages">
-      <thead>${header('Subjects')}</thead>
-      <tbody>${rows.map(({ course, left, right, isNew }) => comparisonRow(
-        `<button type="button" data-action="open-subject" data-id="${escapeAttr(course.id)}">${subjectMarkHtml(course.icon, course.name, course.color)}${escapeHtml(course.name)}</button>`,
-        left, right, { subject: true, missing: isNew ? 'New' : '—' }
-      )).join('')}</tbody>
-    </table>` : ''}
-    </div>
-    ${!after.count || !before.count ? `<p class="year-caption">No marks for this period in ${!after.count ? year : year - 1}. Try another period or add a mark.</p>` : ''}
-    <p class="year-caption">${ranked.length ? `The line marks your ${year - 1} average. ` : ''}Overall results include all subjects, even if your electives changed.</p>`;
+  }).filter(row => row.left !== null || row.right !== null)
+    .sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
+  return `<p class="year-caption"><b>${year} ${period}</b> · Compared with ${year - 1} across all subjects. Changes in percentage points (pp).</p>
+    ${summary}
+    ${rows.length ? `<div class="year-columns"><span>Subject averages</span><span>${year - 1}</span><span>${year}</span><span>Change</span></div>
+      ${rows.map(row => yearSubjectRow(row, year)).join('')}` : ''}`;
+}
+
+function yearCourseHtml(course) {
+  const marks = course.assessments;
+  const plans = pendingSubjectItems(course);
+  const count = `${marks.length} mark${marks.length === 1 ? '' : 's'}`;
+  const rows = sortAssessments([...marks, ...plans]);
+  const title = `${subjectMarkHtml(course.icon, course.name, course.color)}<span>${escapeHtml(course.name)}
+    <small>${count}${plans.length ? ` · ${plans.length} planned` : ''}</small></span>`;
+  if (!rows.length) return `<div class="year-unused">${title}</div>`;
+  return `<details class="year-course">
+    <summary>${title}<strong>${yearPercent(weightedAverage(marks))}</strong>${iconHtml('lucide:chevron-down', '')}</summary>
+    <div class="year-entry year-labels"><span>Date</span><span>Assessment</span><span>Score</span><span>Weight</span><span>Result</span></div>
+    ${rows.map(item => `<div class="year-entry">
+      <span>${escapeHtml(formatDate(item.date))}</span><span>${escapeHtml(item.name)}</span>
+      <span>${isRecordedMark(item) ? `${item.score}/${item.total}` : item.type === 'homework' ? 'Homework' : 'Planned'}</span>
+      <span>${item.weight == null ? '—' : `${escapeHtml(String(item.weight))}%`}</span>
+      <strong>${isRecordedMark(item) ? yearPercent(item.score / item.total * 100) : ''}</strong>
+    </div>`).join('')}
+  </details>`;
 }
 
 function yearHistoryHtml(year, courses) {
-  const average = weightedAverage(getAllAssessments(courses));
+  const results = periodCourses(courses, 'all');
+  const { average, count } = yearMetrics(results);
   return `<details class="year-archive">
-    <summary>${iconHtml('lucide:book-open', '')}${year} subjects and marks${average === null ? '' : ` (${average.toFixed(1)}%)`}${iconHtml('lucide:chevron-down', '')}</summary>
-    ${courses.map((course) => `<div class="year-course"><strong>${escapeHtml(course.name)}</strong>
-      ${course.assessments.map((item) => `<div>${escapeHtml(formatDate(item.date))} — ${escapeHtml(item.name)}: ${item.score}/${item.total}${item.weight == null ? '' : ` (${escapeHtml(String(item.weight))}% weight)`}</div>`).join('')}
-      ${course.upcoming.map((item) => `<div>${escapeHtml(formatDate(item.date))} — ${escapeHtml(item.name)}</div>`).join('')}</div>`).join('')}
+    <summary>${iconHtml('lucide:book-open', '')}<span>${year} results<small>${courses.length} subject${courses.length === 1 ? '' : 's'} · ${count} mark${count === 1 ? '' : 's'}</small></span>
+      <strong>${yearPercent(average)}</strong>${iconHtml('lucide:chevron-down', '')}</summary>
+    ${results.map(yearCourseHtml).join('')}
   </details>`;
 }
 
@@ -378,8 +398,7 @@ function renderSchoolYear() {
   if (history.hidden) return;
   const range = history.querySelector('select')?.value || 'same';
   const prior = data.schoolYear - 1;
-  const compare = yearSubjects(data, prior).some((course) => course.assessments.length);
-  const changes = compareYears(data, today);
+  const compare = yearSubjects(data, prior).some((course) => course.assessments.some(isRecordedMark));
   history.innerHTML = `${compare ? `
     <div class="year-head">
       <h2>${iconHtml('lucide:trending-up-down', '')}${prior} vs ${data.schoolYear}</h2>
@@ -389,10 +408,6 @@ function renderSchoolYear() {
         ${[1, 2, 3, 4].map((term) => `<option value="term${term}">Term ${term}</option>`).join('')}
       </select>
     </div>
-    ${changes.overall === null ? '' : `<div class="year-totals">
-      <span>Same time last year ${yearDelta(changes.period) || '—'}</span>
-      <span>Overall ${yearDelta(changes.overall)}</span>
-    </div>`}
     <div class="year-comparison" aria-live="polite"></div>` : ''}
     ${years.map((year) => yearHistoryHtml(year, data.otherYears[year])).join('')}`;
   if (compare) {
