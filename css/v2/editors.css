@@ -143,7 +143,7 @@
 :root[data-ui="v2"] #assessment-form > .field:has(input[name="assessment"]),
 :root[data-ui="v2"] #upcoming-form > :not(.field),
 :root[data-ui="v2"] #upcoming-form > .field:has(input[name="upcomingName"]),
-:root[data-ui="v2"] #upcoming-form > .field:has(input[name="upcomingNotes"]),
+:root[data-ui="v2"] #upcoming-form > .field:has(textarea[name="upcomingNotes"]),
 :root[data-ui="v2"] #upcoming-form > #upcoming-weight-field[hidden] + .field {
   grid-column: 1 / -1;
 }
