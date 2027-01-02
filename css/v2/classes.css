@@ -64,8 +64,6 @@ body:has(#class-intro[open]) { overflow: hidden; }
 }
 
 #friends-modal.show-classes .friends-add { display: none; }
-#friends-modal.show-classes .friends-panel { --modal-width-small: 640px; }
-#friends-modal.show-classes .modal-body { margin-top: 0; }
 @media (max-width: 430px) {
   #friends-modal #friends-tabs button { gap: 3px; font-size: 13px; }
   #friends-modal #friends-tabs button:not([data-view-friends=requests]) span { display: none; }

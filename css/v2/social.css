@@ -11,13 +11,23 @@
   flex-wrap: wrap;
 }
 
-:root[data-ui="v2"] #notifications-open {
+:root[data-ui="v2"] :is(#notifications-open, #header-friends-open):not([hidden]) {
   position: relative;
   display: grid;
   place-items: center;
   width: 32px;
   padding: 0;
   font-size: 16px;
+}
+
+:root[data-ui="v2"] #header-friends-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
 }
 
 :root[data-ui="v2"] #notifications-open.has-unread::after {
@@ -286,8 +296,21 @@
    hairline; only the request section carries a surface, because it is the one that asks for
    something. */
 
-:root[data-ui="v2"] .friends-panel {
-  --modal-width: 600px;
+:root[data-ui="v2"] #friends-modal .friends-panel {
+  --modal-width-small: 640px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+:root[data-ui="v2"] .friends-panel { height: min(720px, 88dvh); }
+
+:root[data-ui="v2"] #friends-modal.modal .friends-panel .modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(-1 * var(--modal-padding));
+  padding: 16px var(--modal-padding) max(var(--modal-padding), env(safe-area-inset-bottom));
 }
 
 #friends-modal :is(.modal-body, .friends-add, .friends-list, .friend-section) {

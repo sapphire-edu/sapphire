@@ -22,7 +22,7 @@
   }
   :root[data-ui="v2"] .brand-title { font-size: 17px; letter-spacing: -.035em; }
   :root[data-ui="v2"] .app-actions { gap: 0; margin-right: -6px; }
-  :root[data-ui="v2"] .app-actions :is(#auth-button, #notifications-open) {
+  :root[data-ui="v2"] .app-actions :is(#auth-button, #header-friends-open, #notifications-open):not([hidden]) {
     display: grid;
     place-items: center;
     width: 44px;
@@ -37,6 +37,7 @@
     color: var(--text-primary);
     font-size: 20px;
   }
+  :root[data-ui="v2"] #header-friends-badge { top: 3px; right: 2px; }
   :root[data-ui="v2"] #notifications-open.has-unread::after {
     top: 10px;
     right: 11px;

@@ -186,7 +186,10 @@ function renderFriendSummary() {
     if (counts.requests) parts.push(`${counts.requests} request${counts.requests === 1 ? '' : 's'}`);
     elements.settingsFriendsSummary.textContent = parts.join(' · ');
   }
-  for (const badge of [elements.friendsBadge, elements.leaderboardFriendsBadge]) {
+  elements.headerFriendsOpen.setAttribute('aria-label', counts.requests
+    ? `Friends, ${counts.requests} pending request${counts.requests === 1 ? '' : 's'}`
+    : 'Friends');
+  for (const badge of [elements.headerFriendsBadge, elements.friendsBadge, elements.leaderboardFriendsBadge]) {
     if (!badge) continue;
     badge.hidden = counts.requests === 0;
     badge.textContent = String(counts.requests);
@@ -328,11 +331,11 @@ function openFriendsEditor(view) {
   if (elements.friendsAddInput) elements.friendsAddInput.value = '';
   renderFriends();
   openModal(elements.friendsModal);
-  if (!phoneMedia.matches) {
-    if (friendsView === 'classes') document.querySelector('[data-view-friends="classes"]').focus();
-    else if (!friends.incoming.length) elements.friendsAddInput?.focus();
-    else elements.friendsList.querySelector('button')?.focus();
-  }
+  elements.friendsModal.querySelector('.modal-body').scrollTop = 0;
+  if (phoneMedia.matches || friendsView === 'classes') {
+    document.querySelector('#friends-tabs [aria-pressed=true]').focus({ preventScroll: true });
+  } else if (!friends.incoming.length) elements.friendsAddInput?.focus();
+  else elements.friendsList.querySelector('button')?.focus();
   loadFriends();
 }
 
@@ -466,10 +469,10 @@ function initFriends() {
     const tab = event.target.closest('button');
     if (!tab) return;
     friendsView = tab.dataset.viewFriends;
-    elements.friendsModal.querySelector('.friends-panel').scrollTop = 0;
+    elements.friendsModal.querySelector('.modal-body').scrollTop = 0;
     renderFriends();
   };
-  for (const button of [elements.settingsFriendsOpen, elements.leaderboardFriendsOpen]) {
+  for (const button of [elements.headerFriendsOpen, elements.settingsFriendsOpen, elements.leaderboardFriendsOpen]) {
     if (button) button.addEventListener('click', openFriendsEditor);
   }
   if (elements.friendsModal) {

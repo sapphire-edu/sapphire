@@ -30,6 +30,8 @@ const elements = {
   leaderboardList: document.getElementById('leaderboard-list'),
   leaderboardAutoShare: document.getElementById('leaderboard-auto-share'),
   leaderboardPrivacyOpen: document.getElementById('leaderboard-privacy-open'),
+  headerFriendsOpen: document.getElementById('header-friends-open'),
+  headerFriendsBadge: document.getElementById('header-friends-badge'),
   leaderboardFriendsOpen: document.getElementById('leaderboard-friends-open'),
   leaderboardFriendsBadge: document.getElementById('leaderboard-friends-badge'),
   leaderboardPrivacyModal: document.getElementById('leaderboard-privacy-modal'),
