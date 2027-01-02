@@ -150,6 +150,13 @@ function createEmptyData() {
   };
 }
 
+function normalizeClassAverage(average, total) {
+  if (!Number.isFinite(average?.value) || average.value < 0) return null;
+  const limit = average.unit === 'marks' ? total : average.unit === 'percent' ? 100 : 0;
+  if (!Number.isFinite(limit) || limit <= 0 || average.value > limit) return null;
+  return { value: average.value, unit: average.unit };
+}
+
 function normalizeSubjects(sourceSubjects, todayValue) {
   return sourceSubjects.map((subject, index) => {
     const assessments = Array.isArray(subject.assessments) ? subject.assessments : [];
@@ -175,6 +182,7 @@ function normalizeSubjects(sourceSubjects, todayValue) {
           name: assessment.name || 'Assessment',
           score: Number.isFinite(assessment.score) ? assessment.score : null,
           total: Number.isFinite(assessment.total) ? assessment.total : 0,
+          classAverage: normalizeClassAverage(assessment.classAverage, assessment.total),
           weight: assessment.weight === undefined ? null : assessment.weight,
           date,
           // Optional school term (1–4) the student picked; null means Analytics works it out.

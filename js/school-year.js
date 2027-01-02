@@ -375,6 +375,7 @@ function yearCourseHtml(course) {
       <span>${isRecordedMark(item) ? `${item.score}/${item.total}` : item.type === 'homework' ? 'Homework' : 'Planned'}</span>
       <span>${item.weight == null ? '—' : `${escapeHtml(String(item.weight))}%`}</span>
       <strong>${isRecordedMark(item) ? yearPercent(item.score / item.total * 100) : ''}</strong>
+      ${classComparison(item, course.color)}
     </div>`).join('')}
   </details>`;
 }

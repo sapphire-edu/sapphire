@@ -148,6 +148,63 @@
   grid-column: 1 / -1;
 }
 
+.class-average-field,
+#class-average {
+  min-width: 0;
+}
+
+.class-average-controls,
+.class-average-controls [role="radiogroup"] {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.class-average-controls [role="radiogroup"] {
+  background: var(--bg-secondary);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 3px;
+  gap: 2px;
+  flex: none;
+}
+
+.class-average-controls label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.class-average-controls label:has(:checked) {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px #0002, 0 0 0 1px var(--card-border);
+}
+
+.class-average-controls label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+#assessment-form .class-average-controls input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .class-average-field { grid-column: 1 / -1; }
+}
+
 /* Optional components. */
 :root[data-ui="v2"] .assessment-components-panel {
   display: grid;

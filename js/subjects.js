@@ -219,6 +219,22 @@ function closeAddSubjectPopup() {
   setSubjectMessage('');
 }
 
+function classComparison(assessment, color) {
+  const average = assessment.classAverage;
+  if (!average || !isRecordedMark(assessment)) return '';
+  const score = assessment.score / assessment.total * 100;
+  const mean = average.unit === 'marks' ? average.value / assessment.total * 100 : average.value;
+  const difference = Number((score - mean).toFixed(10));
+  const gap = Math.abs(difference);
+  const amount = gap < 0.1 ? '&lt;0.1' : Number(gap.toFixed(1));
+  const label = difference === 0 ? 'At average' :
+    `${amount} ${amount === 1 ? 'pt' : 'pts'} ${difference > 0 ? 'above' : 'below'}`;
+  return `<span class="class-comparison" style="--mark-color:${safeColor(color)};--mark:${score}%;--mean:${mean}%">
+    <span class="class-scale" aria-hidden="true"></span>
+    <span>Class avg ${Number(mean.toFixed(1))}%</span><strong title="Difference in percentage points">${label}</strong>
+  </span>`;
+}
+
 function openSubjectModal(subjectId) {
   if (!elements.subjectModal) return;
   const subject = state.data.subjects.find((item) => item.id === subjectId);
@@ -717,6 +733,18 @@ function closeSubjectModal() {
   whatIfState = { subjectId: null, open: false, rows: [] };
 }
 
+function preserveClassPercentage() {
+  const fields = elements.assessmentForm.elements;
+  const subject = state.data.subjects.find(item => item.id === fields.subjectId.value);
+  const original = subject?.assessments.find(item => item.id === fields.assessmentId.value);
+  const average = original?.classAverage;
+  const total = assessmentComponents.length ? 100 : fields.total.valueAsNumber;
+  if (average?.unit !== 'marks' || fields.classUnit.value !== 'marks' ||
+      fields.classAverage.valueAsNumber !== average.value || original.total === total) return;
+  fields.classUnit.value = 'percent';
+  fields.classAverage.value = Number((average.value / original.total * 100).toFixed(10));
+}
+
 function openAssessmentModal(subjectId, options = {}) {
   if (!elements.assessmentModal || !elements.assessmentForm) return;
   const subject = state.data.subjects.find((item) => item.id === subjectId);
@@ -734,6 +762,8 @@ function openAssessmentModal(subjectId, options = {}) {
   activeSubjectId = subjectId;
   elements.assessmentForm.reset();
   assessmentComponents = editItem?.components ? [...editItem.components] : [];
+  elements.assessmentForm.elements.classAverage.value = editItem?.classAverage?.value ?? '';
+  elements.assessmentForm.elements.classUnit.value = editItem?.classAverage?.unit ?? 'percent';
   renderAssessmentComponents();
 
   if (elements.assessmentId) {
@@ -1373,7 +1403,7 @@ function buildAssessmentRowV2(row) {
           <span class="v2-an-subject-name">${escapeHtml(assessment.subjectName)}</span>
         </span>
       </td>
-      <td class="v2-an-cell-name">${name}${rel.best}</td>
+      <td class="v2-an-cell-name"><span>${name}${rel.best}</span>${classComparison(assessment, assessment.subjectColor)}</td>
       <td class="v2-an-num v2-an-cell-score">${assessment.score}<span class="v2-an-of"> / ${assessment.total}</span></td>
       <td class="v2-an-num v2-an-cell-weight">${assessment.weight ?? '<span class="v2-an-none">—</span>'}</td>
       <td class="v2-an-num v2-an-cell-percent">${percent.toFixed(1)}%</td>
@@ -2186,6 +2216,7 @@ function bindSubjectsEvents() {
   }
 
   if (elements.assessmentForm) {
+    elements.assessmentForm.elements.total.addEventListener('change', preserveClassPercentage);
     elements.assessmentForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const formData = new FormData(elements.assessmentForm);
@@ -2248,6 +2279,14 @@ function bindSubjectsEvents() {
         return setAssessmentMessage('Weighting is required when converting an upcoming assessment.');
       }
 
+      const input = formData.get('classAverage');
+      const unit = formData.get('classUnit');
+      const classAverage = input === '' ? null : normalizeClassAverage({ value: Number(input), unit }, total);
+      if (input !== '' && !classAverage) {
+        elements.assessmentForm.elements.classAverage.focus();
+        return setAssessmentMessage(`Enter a class average between 0 and ${unit === 'marks' ? `${total} marks` : '100%'}.`);
+      }
+
       const before = currentAchievementIds();
       if (assessmentId) {
         const existing = subject.assessments.find((a) => a.id === assessmentId);
@@ -2255,6 +2294,7 @@ function bindSubjectsEvents() {
           existing.name = assessmentName;
           existing.score = score;
           existing.total = total;
+          existing.classAverage = classAverage;
           existing.weight = weight;
           existing.date = date;
           existing.term = term;
@@ -2271,6 +2311,7 @@ function bindSubjectsEvents() {
           name: assessmentName,
           score,
           total,
+          classAverage,
           weight,
           date,
           term,
@@ -2299,6 +2340,7 @@ function bindSubjectsEvents() {
   if (elements.addAssessmentComponent) {
     elements.addAssessmentComponent.addEventListener('click', () => {
       assessmentComponents.push({ name: '', score: null, total: null, weight: null });
+      preserveClassPercentage();
       renderAssessmentComponents();
     });
   }
