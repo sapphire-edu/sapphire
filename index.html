@@ -1197,6 +1197,17 @@
             </select>
             <small>Which term the task was for. Analytics uses it for the By term table.</small>
           </label>
+          <div class="field class-average-field">
+            <label for="class-average">Class average</label>
+            <div class="class-average-controls">
+              <input id="class-average" name="classAverage" type="number" inputmode="decimal" min="0" step="any" placeholder="Optional" aria-describedby="class-average-hint" />
+              <div role="radiogroup" aria-label="Class average unit">
+                <label><input type="radio" name="classUnit" value="percent" checked />%</label>
+                <label><input type="radio" name="classUnit" value="marks" />Marks</label>
+              </div>
+            </div>
+            <small id="class-average-hint">From your teacher · Only visible to you</small>
+          </div>
           <div class="assessment-components-panel" id="assessment-components-panel">
             <div class="section-eyebrow" style="margin-top: 1rem;">Components (Optional)</div>
             <div id="assessment-components-list" class="assessment-components-list" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;"></div>

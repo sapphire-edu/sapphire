@@ -149,6 +149,103 @@
   font-weight: 500;
 }
 
+.class-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  grid-column: 1 / -1;
+}
+
+.class-comparison strong {
+  font-weight: 550;
+  color: var(--text-primary);
+}
+
+.class-scale {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mark-color) 16%, var(--card-border));
+}
+
+.class-scale::before,
+.class-scale::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+
+.class-scale::before {
+  inset: 0;
+  width: var(--mark);
+  background: var(--mark-color);
+}
+
+.class-scale::after {
+  inset: -3px auto -3px clamp(0px, var(--mean) - 1px, 100% - 2px);
+  width: 2px;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--bg-primary);
+}
+
+.v2-an-cell-name .class-comparison {
+  margin-top: 9px;
+}
+
+@media (min-width: 701px) {
+  :root[data-ui="v2"] #assessment-table td.v2-an-cell-name:has(.class-comparison) {
+    padding-block: 12px;
+  }
+
+  .history-item:has(.class-comparison) > :first-child {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .history-item .class-comparison {
+    flex: 0 0 30%;
+    margin-right: 3%;
+  }
+
+  .v2-an-cell-name .class-comparison {
+    min-width: 195px;
+    max-width: 260px;
+  }
+
+  .year-entry .class-comparison {
+    grid-column: 2 / -1;
+    max-width: 280px;
+  }
+}
+
+@media (max-width: 700px) {
+  :root[data-ui="v2"] #assessment-table td.v2-an-cell-name:has(.class-comparison) {
+    display: contents;
+  }
+
+  :root[data-ui="v2"] #assessment-table tr:has(.class-comparison) {
+    grid-template-areas:
+      "name percent grade"
+      "meta score relative"
+      "comparison comparison comparison"
+      "date actions actions";
+  }
+
+  .v2-an-cell-name .class-comparison { grid-area: comparison; }
+  .v2-an-cell-name > span:first-child { grid-area: name; }
+  .history-item .class-comparison { order: 1; width: 100%; }
+  .history-item:has(.class-comparison) { flex-wrap: wrap; }
+  .phone-mark .class-comparison { font-size: 14px; }
+}
+
 /* Assessment history: date sits beside the row's actions rather than floating above them. */
 :root[data-ui="v2"] .subject-history .history-right {
   grid-auto-flow: column;

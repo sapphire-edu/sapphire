@@ -20,6 +20,33 @@ function app(instant) {
 
 const mark = (date, score, weight = 30) => ({ id: date, name: date, date, score, total: 100, weight });
 
+test('class averages survive private gradebook sync without affecting marks or shared results', () => {
+  const a = app('2026-12-25T01:00:00Z');
+  const result = { ...mark('2026-02-01', 19), total: 25 };
+  a.state.data = a.normalizeData({ subjects: [{ name: 'Maths', assessments: [result] }] });
+  const subject = a.state.data.subjects[0];
+  const saved = subject.assessments[0];
+  assert.equal(a.classComparison(saved), '');
+  const shared = a.leaderboardPayload(subject, saved);
+  const summary = a.leaderboardSummaryPayload(subject);
+  for (const [unit, value, expected] of [
+    ['marks', 15.5, '14 pts above'], ['percent', 76, 'At average'],
+    ['percent', 82.5, '6.5 pts below'], ['marks', 0, '76 pts above'],
+  ]) {
+    saved.classAverage = { unit, value };
+    const copy = a.normalizeData(JSON.parse(JSON.stringify(a.buildCloudPayload())));
+    const restored = copy.subjects[0].assessments[0];
+    assert.equal(restored.classAverage.value, value);
+    assert.ok(a.classComparison(restored).includes(expected));
+    assert.equal(a.weightedAverage([restored]), 76);
+    assert.deepEqual(a.leaderboardPayload(subject, restored), shared);
+    assert.deepEqual(a.leaderboardSummaryPayload(subject), summary);
+  }
+  assert.equal(a.normalizeClassAverage({ unit: 'marks', value: 26 }, 25), null);
+  assert.equal(a.normalizeClassAverage({ unit: 'percent', value: 101 }, 25), null);
+  assert.equal(a.normalizeClassAverage({ unit: 'percent', value: -1 }, 25), null);
+});
+
 test('a logged result suppresses only the matching assessment reminder without deleting it', () => {
   const a = app('2026-12-26T01:00:00Z');
   const reminder = { date: '2026-12-09', name: 'Topic Test 7', type: 'assessment' };
