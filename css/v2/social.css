@@ -43,7 +43,7 @@
 }
 
 :root[data-ui="v2"] #notifications {
-  --popover-surface: color-mix(in srgb, var(--accent) 6%, var(--bg-primary));
+  --popover-surface: var(--bg-primary);
   position: fixed;
   inset: 50px max(12px, calc((100% - 1200px) / 2 + 24px)) auto auto;
   width: min(364px, 100vw - 24px);
